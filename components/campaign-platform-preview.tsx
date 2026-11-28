@@ -74,14 +74,14 @@ export function CampaignPlatformPreview() {
     const j = await r.json(); if (!r.ok) { setMsg(j.error ?? "Sign-in failed"); return; }
     setWho(j.email); setPw(""); setMsg("");
     const c = await fetch("/api/campaign-platform/campaigns").then((x) => x.json()).catch(() => ({}));
-    if (c.campaigns?.[0]) setTenant(c.campaigns[0]); else setMsg(c.error ? `Could not load saved campaigns: ${c.error}` : "No saved campaign on this account yet. Create one below and it will save automatically.");
+    if (c.campaigns?.[0]) setTenant(c.campaigns[0]); else { setTenant(null); localStorage.removeItem(KEY); setMsg(c.error ? `Could not load saved campaigns: ${c.error}` : "No saved campaign on this account yet. Create one below and it will save automatically."); }
   }
   async function register() {
     const r = await fetch("/api/campaign-platform/register", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: em, password: pw }) });
     const j = await r.json(); if (!r.ok) { setMsg(j.error ?? "Could not create account"); return; }
     setWho(j.email); setPw(""); setMsg("Account created. Upload your file to build your first campaign.");
   }
-  async function signOut() { await fetch("/api/campaign-platform/login", { method: "DELETE" }); setWho(null); setTenant(null); setGt(null); setMsg(""); }
+  async function signOut() { await fetch("/api/campaign-platform/login", { method: "DELETE" }); setWho(null); setTenant(null); setGt(null); setMsg(""); localStorage.removeItem(KEY); }
   async function saveRemote(t: TenantRecord | null = tenant, auto = false) {
     if (!t) return false;
     try {
@@ -142,7 +142,8 @@ export function CampaignPlatformPreview() {
       ) : (
         <>
           <div className="flex items-center justify-between">
-            <h2 className="text-2xl font-semibold">{tenant.name}</h2>
+            <div className="flex items-center gap-2"><h2 className="text-2xl font-semibold">{tenant.name}</h2>
+              <button className="text-xs underline text-gray-500" onClick={async () => { const n = window.prompt("Campaign title", tenant.name); if (!n || !n.trim()) return; const t = { ...tenant, name: n.trim().slice(0, 120) }; setTenant(t); localStorage.setItem(KEY, JSON.stringify(t)); if (who) await saveRemote(t); }}>Rename</button></div>
             <button onClick={reset} className="text-sm underline text-gray-500">Start over</button>
           </div>
           <div className="grid gap-3 sm:grid-cols-4">
