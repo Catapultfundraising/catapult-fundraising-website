@@ -8,6 +8,7 @@ import {
   GIFT_FIELDS, SAMPLE_GIFTS_CSV, TEMPLATE_CSV, autoMap, buildDashboard, buildGifts, buildProspects, readTable,
   type FieldMap, type TenantRecord,
 } from "@/lib/campaign-platform/tenant";
+import { withInfo } from "@/lib/campaign-platform/campaign-info";
 import { DemoDataDashboard, type DashboardData } from "@/components/demo-data-dashboard";
 import { tenantToDonors, applyEdit, applyNotes, addPerson, addGift } from "@/lib/campaign-platform/adapter";
 import { enrichTenant, enrichedCsv, sampleProvider } from "@/lib/campaign-platform/enrich";
@@ -118,6 +119,7 @@ export function CampaignPlatformPreview() {
     org: tenant.name, campaign: "Campaign", asOf: new Date().toLocaleDateString("en-US"), goal: tenant.goal, donors: tenantToDonors(tenant),
     tenant: {
       onAssign: (id, patch) => commit(applyEdit(tenant, id, patch)), onNotes: (id, notes) => commit(applyNotes(tenant, id, notes)),
+      info: withInfo({ orgName: tenant.name, ...tenant.info }), raised: dash?.raised ?? 0, onInfo: (i) => commit({ ...tenant, info: i }), onGoal: (g) => commit({ ...tenant, goal: g }),
       onAddPerson: (n, x) => commit(addPerson(tenant, n, x)), onAddGift: (d, a, k, dt) => commit(addGift(tenant, d, a, k, dt)),
     },
   } : null), [tenant, who]); // eslint-disable-line react-hooks/exhaustive-deps

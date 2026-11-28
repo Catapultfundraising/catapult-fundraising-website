@@ -17,6 +17,8 @@ import {
 import { DEMO_TABS, DEMO_HELP_TOPICS, demoSearch, demoTopicForTab, type DemoTab } from "@/lib/demo-dashboard/help";
 import { downloadTable, type Cell, type ExportBrand } from "@/lib/demo-dashboard/export";
 import { exampleRatings, RATING_DONE, RATING_MEMBERS } from "@/lib/demo-dashboard/ratings";
+import { CampaignInfoPanel, CaseFaqPanel, SurveyPanel, WebsitePanel } from "@/components/campaign-planning";
+import type { CampaignInfo } from "@/lib/campaign-platform/campaign-info";
 import { FIELDS, DEFAULT_SETUP, runReport, seatGiftChart, type FieldKey, type ReportSetup } from "@/lib/demo-dashboard/logic";
 
 const NAVY = "#15212e";
@@ -32,6 +34,7 @@ export interface DashboardData {
   org: string; campaign: string; asOf: string; goal: number; donors: Donor[];
   /** Present only for real client dashboards (tenant-scoped, persisted by the host page). */
   tenant?: { onAssign: (cptid: number, patch: { solicitor?: string; solicitor2?: string; ask?: number; stage?: string }) => void; onNotes: (cptid: number, notes: Note[]) => void;
+    info?: CampaignInfo; onInfo?: (i: CampaignInfo) => void; onGoal?: (g: number) => void; raised?: number;
     onAddPerson: (name: string, extra: { city?: string; email?: string; ask?: number; solicitor?: string }) => void; onAddGift: (donor: string, amount: number, kind: "gift" | "pledge", date: string | null) => void };
 }
 const DEFAULT_DATA: DashboardData = { org: DEMO_ORG_LABEL, campaign: DEMO_CAMPAIGN, asOf: DEMO_AS_OF, goal: 5_000_000, donors: DEMO_DONORS };
@@ -271,10 +274,12 @@ function GiftChartTab() {
       <Table title="Gift Chart and Prospects" rows={seated} cols={[
         { key: "lvl", label: "Gift level", get: (s) => (s.row.level ? usd(s.row.level) : `Under ${usd(s.row.under ?? 0)}`) },
         { key: "need", label: "Gifts needed", get: (s) => s.row.gifts ?? "Many" },
+        { key: "pn", label: "Prospects needed", get: (s) => s.row.prospects ?? "" },
         { key: "val", label: "Level total", get: (s) => s.row.value, money: true },
         { key: "com", label: "Committed (#)", get: (s) => s.committed.length },
         { key: "comv", label: "Committed ($)", get: (s) => sum(s.committed.map((d) => d.pledge!.amount)), money: true },
         { key: "pro", label: "Open prospects", get: (s) => s.prospects.length },
+        { key: "gap", label: "Prospect gap", get: (s) => (s.row.prospects == null ? "" : Math.max(s.row.prospects - s.prospects.length - s.committed.length, 0)) },
       ]} rowClick={(s) => nav.drillIds(s.row.level ? `Gift level ${usd(s.row.level)}` : "Smaller gifts", "Committed donors, then open prospects", [...s.committed, ...s.prospects].map(byId))} />
     </Card>
   );
@@ -604,7 +609,7 @@ export function DemoDataDashboard({ data = DEFAULT_DATA }: { data?: DashboardDat
   const DEMO_DONORS = data.donors; const tenant = data.tenant;
   const BY_ID = useMemo(() => new Map(DEMO_DONORS.map((d) => [d.cptid, d])), [DEMO_DONORS]);
   const DEMO_ORG_LABEL = data.org; const DEMO_AS_OF = data.asOf;
-  const TABS = useMemo(() => (tenant ? DEMO_TABS.filter((t) => t !== "Prospect Ratings") : DEMO_TABS), [tenant]);
+  const TABS = useMemo(() => (tenant ? [...DEMO_TABS.filter((t) => t !== "Prospect Ratings"), ...(tenant.info ? ["Campaign Info", "Case + FAQ", "Survey Call", "Website"] : [])] : DEMO_TABS) as unknown as readonly DemoTab[], [tenant]);
   const [tab, setTab] = useUrlState<DemoTab>("tab", "Overview", TABS);
   const [rec, setRec] = useState<number | null>(null);
   const [drill, setDrill] = useState<{ title: string; sub: string; ids: number[] } | null>(null);
@@ -713,6 +718,8 @@ export function DemoDataDashboard({ data = DEFAULT_DATA }: { data?: DashboardDat
           {tab === "Add + Upload" && (tenant ? <TenantAdd /> : <AddUpload />)}
           {tab === "Prospect Ratings" && <Ratings />}
           {tab === "Campaign Prospects" && <CampaignProspects />}
+          {tenant?.info && tenant.onInfo && tenant.onGoal && (() => { const pp = { info: tenant.info, goal: data.goal, raised: tenant.raised ?? 0, onInfo: tenant.onInfo, onGoal: tenant.onGoal }; return <>
+            {(tab as string) === "Campaign Info" && <CampaignInfoPanel {...pp} />}{(tab as string) === "Case + FAQ" && <CaseFaqPanel {...pp} />}{(tab as string) === "Survey Call" && <SurveyPanel {...pp} />}{(tab as string) === "Website" && <WebsitePanel {...pp} />}</>; })()}
         </SafeBoundary>
         {!tenant && <p className="mt-10 text-xs text-[rgb(var(--ink))]/50">Sample dashboard for demonstration. All names, figures, emails and phone numbers are fictional. Campaign commitments are shown separately from historical giving.</p>}
       </div>

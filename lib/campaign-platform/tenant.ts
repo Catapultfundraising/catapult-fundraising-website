@@ -6,7 +6,9 @@ import { campaignByLevel, type PortalGift, type CampaignLevel } from "@/lib/port
 
 export type TenantRecord = { id: string; name: string; goal: number; createdAt: string; gifts: Gift[]; prospects: Prospect[]; constituents?: Constituent[];
   /** Manual edits made in the dashboard, keyed by constituent key. They always win over imported values. */
-  edits?: Record<string, ConstituentEdit>; notes?: Record<string, TenantNote[]> };
+  edits?: Record<string, ConstituentEdit>; notes?: Record<string, TenantNote[]>;
+  /** Campaign information, case/FAQ inputs, survey call questions and responses. */
+  info?: import("./campaign-info").CampaignInfo };
 export type ConstituentEdit = { solicitor?: string; solicitor2?: string; ask?: number; stage?: string };
 export type TenantNote = { id: string; cptid: number; date: string; kind: string; note: string; by: string; at: string; editedBy?: string; editedAt?: string };
 export type Constituent = { name: string; state: string; given: number; profile?: Record<string, string>; lifetime?: number; largest?: number; excluded?: string; ds?: DsResult; manual?: boolean };
