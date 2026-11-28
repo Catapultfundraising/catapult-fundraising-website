@@ -4,8 +4,12 @@ import { parseCsv } from "@/lib/portal-v2/csv-parse";
 import { buildGiftChart, type GiftChart } from "@/lib/gift-chart";
 import { campaignByLevel, type PortalGift, type CampaignLevel } from "@/lib/portal-v2/clients";
 
-export type TenantRecord = { id: string; name: string; goal: number; createdAt: string; gifts: Gift[]; prospects: Prospect[]; constituents?: Constituent[] };
-export type Constituent = { name: string; state: string; given: number; profile?: Record<string, string>; lifetime?: number; largest?: number; excluded?: string; ds?: DsResult };
+export type TenantRecord = { id: string; name: string; goal: number; createdAt: string; gifts: Gift[]; prospects: Prospect[]; constituents?: Constituent[];
+  /** Manual edits made in the dashboard, keyed by constituent key. They always win over imported values. */
+  edits?: Record<string, ConstituentEdit>; notes?: Record<string, TenantNote[]> };
+export type ConstituentEdit = { solicitor?: string; solicitor2?: string; ask?: number; stage?: string };
+export type TenantNote = { id: string; cptid: number; date: string; kind: string; note: string; by: string; at: string; editedBy?: string; editedAt?: string };
+export type Constituent = { name: string; state: string; given: number; profile?: Record<string, string>; lifetime?: number; largest?: number; excluded?: string; ds?: DsResult; manual?: boolean };
 export type DsResult = { rating: string; capacity: number; source: "sample" | "donorsearch"; confidence: "high" | "review" };
 export type Gift = { donor: string; amount: number; kind: "gift" | "pledge"; date: string | null };
 export type Prospect = { name: string; capacity: number; ds?: DsResult; given?: number };

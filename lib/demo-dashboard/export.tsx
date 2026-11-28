@@ -4,17 +4,20 @@ import { DEMO_ORG_LABEL } from "./data";
 
 export const SAMPLE_MARK = "SAMPLE - fictional demo data";
 export type Cell = string | number;
-export interface ExportTable { title: string; subtitle?: string; cols: { label: string; money?: boolean }[]; rows: Cell[][] }
+/** brand overrides the sample watermark/org for real client dashboards. */
+export interface ExportBrand { org: string; mark: string }
+export interface ExportTable { brand?: ExportBrand; title: string; subtitle?: string; cols: { label: string; money?: boolean }[]; rows: Cell[][] }
 
 /** Rows of the Excel sheet: watermark and title lines first, then the header and data. Exported for tests. */
 export function sheetRows(t: ExportTable): Cell[][] {
-  return [[SAMPLE_MARK], [`${DEMO_ORG_LABEL} - ${t.title}`], ...(t.subtitle ? [[t.subtitle]] : []), [], t.cols.map((c) => c.label), ...t.rows];
+  const org = t.brand?.org ?? DEMO_ORG_LABEL, mark = t.brand ? t.brand.mark : SAMPLE_MARK;
+  return [...(mark ? [[mark]] : []), [`${org} - ${t.title}`], ...(t.subtitle ? [[t.subtitle]] : []), [], t.cols.map((c) => c.label), ...t.rows];
 }
 
 export async function xlsxBlob(t: ExportTable): Promise<Blob> {
   const XLSX = await import("xlsx");
   const ws = XLSX.utils.aoa_to_sheet(sheetRows(t));
-  const head = t.subtitle ? 4 : 3;
+  const head = (t.brand && !t.brand.mark ? 0 : 1) + 1 + (t.subtitle ? 1 : 0) + 1;
   t.cols.forEach((c, ci) => {
     if (!c.money) return;
     for (let r = 0; r < t.rows.length; r++) {
@@ -24,7 +27,7 @@ export async function xlsxBlob(t: ExportTable): Promise<Blob> {
   });
   ws["!cols"] = t.cols.map((c) => ({ wch: Math.max(12, c.label.length + 4) }));
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "Sample data");
+  XLSX.utils.book_append_sheet(wb, ws, t.brand ? "Data" : "Sample data");
   const buf = XLSX.write(wb, { type: "array", bookType: "xlsx" });
   return new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
 }
@@ -44,17 +47,17 @@ export async function pdfBlob(t: ExportTable): Promise<Blob> {
   const doc = (
     <Document title={`${t.title} (sample)`}>
       <Page size="LETTER" orientation={t.cols.length > 6 ? "landscape" : "portrait"} style={s.page}>
-        <Text fixed style={s.mark}>SAMPLE DATA</Text>
+        {!t.brand && <Text fixed style={s.mark}>SAMPLE DATA</Text>}
         <View style={s.band}>
-          <Text style={{ fontSize: 7, color: "#B28C46" }}>{SAMPLE_MARK.toUpperCase()}</Text>
+          <Text style={{ fontSize: 7, color: "#B28C46" }}>{(t.brand ? t.brand.mark : SAMPLE_MARK).toUpperCase()}</Text>
           <Text style={{ fontSize: 13, marginTop: 2 }}>{t.title}</Text>
-          <Text style={{ fontSize: 8, marginTop: 2 }}>{DEMO_ORG_LABEL}{t.subtitle ? ` · ${t.subtitle}` : ""}</Text>
+          <Text style={{ fontSize: 8, marginTop: 2 }}>{t.brand?.org ?? DEMO_ORG_LABEL}{t.subtitle ? ` · ${t.subtitle}` : ""}</Text>
         </View>
         <View style={s.th} fixed>{t.cols.map((c, i) => <Text key={i} style={[s.cell, c.money ? { textAlign: "right" } : {}]}>{c.label}</Text>)}</View>
         {t.rows.map((r, ri) => (
           <View key={ri} style={s.row} wrap={false}>{r.map((v, ci) => <Text key={ci} style={[s.cell, t.cols[ci]?.money ? { textAlign: "right" } : {}]}>{String(fmtCell(v, t.cols[ci]?.money))}</Text>)}</View>
         ))}
-        <Text fixed style={{ position: "absolute", bottom: 14, left: 28, fontSize: 7, color: "#5A6675" }} render={({ pageNumber, totalPages }) => `${SAMPLE_MARK} · Prepared by Catapult Fundraising · Page ${pageNumber} of ${totalPages}`} />
+        <Text fixed style={{ position: "absolute", bottom: 14, left: 28, fontSize: 7, color: "#5A6675" }} render={({ pageNumber, totalPages }) => `${t.brand ? t.brand.mark : SAMPLE_MARK}${t.brand && !t.brand.mark ? "" : " · "}Prepared by Catapult Fundraising · Page ${pageNumber} of ${totalPages}`} />
       </Page>
     </Document>
   );
@@ -65,7 +68,7 @@ export async function downloadTable(t: ExportTable, format: "xlsx" | "pdf") {
   const blob = format === "xlsx" ? await xlsxBlob(t) : await pdfBlob(t);
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `SAMPLE ${t.title.replace(/[^\w\s-]/g, "")}.${format}`;
+  a.download = `${t.brand ? "" : "SAMPLE "}${t.title.replace(/[^\w\s-]/g, "")}.${format}`;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }

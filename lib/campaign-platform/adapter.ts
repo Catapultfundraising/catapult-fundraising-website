@@ -1,0 +1,73 @@
+// Tenant adapter: turns one client's TenantRecord into the Donor[] shape the shared dashboard components read.
+// Pure and tenant-local: it only ever sees the record it is given. Manual edits and notes are layered on top and always win.
+import type { Donor, Gift, Pledge, Stage } from "@/lib/demo-dashboard/data";
+import { STAGES } from "@/lib/demo-dashboard/data";
+import { prospectsOf, type Constituent, type TenantNote, type TenantRecord } from "./tenant";
+
+export const CPTID_BASE = 100001;
+export const keyOf = (c: Constituent) => (c.profile?.id || c.name).trim().toLowerCase();
+const capLabel = (c: number) => (c >= 1e6 ? `$${c / 1e6}M+` : c >= 1e3 ? `$${Math.round(c / 1e3)}K+` : c > 0 ? `$${c}` : "Not rated");
+const RATING_NAMES: Record<string, string> = { A: "A", B: "B", C: "C", D: "D", E: "E", F: "F", G: "G" };
+
+export function tenantToDonors(t: TenantRecord): Donor[] {
+  const list = t.constituents ?? [];
+  const caps = new Map(prospectsOf(t).map((p) => [p.name, p]));
+  return list.map((c, i) => {
+    const cptid = CPTID_BASE + i;
+    const k = keyOf(c);
+    const e = t.edits?.[k] ?? {};
+    const mine = t.gifts.filter((g) => g.donor === c.name);
+    const gifts: Gift[] = c.lifetime && c.lifetime > 0 ? [{ date: "", amount: c.lifetime, kind: "Prior giving" }] : [];
+    let pledge: Pledge | null = null;
+    if (mine.length) {
+      const amount = mine.reduce((s, g) => s + g.amount, 0);
+      const first = mine.map((g) => g.date ?? "").filter(Boolean).sort()[0] ?? "";
+      const payments = mine.filter((g) => g.kind === "gift").map((g) => ({ date: g.date ?? "", amount: g.amount }));
+      pledge = { amount, date: first, years: 1, payments };
+    }
+    const p = c.profile ?? {};
+    const open = !c.excluded && caps.get(c.name);
+    const defaultAsk = open && !pledge ? open.capacity : 0;
+    const ask = e.ask ?? defaultAsk;
+    const stage = (STAGES as readonly string[]).includes(e.stage ?? "") ? (e.stage as Stage) : pledge ? "Pledged" : "Identified";
+    const flags: string[] = [];
+    if (!p.email) flags.push("Missing email");
+    if (c.excluded) flags.push(c.excluded);
+    if (c.ds?.confidence === "review") flags.push("Check rating match");
+    const capacity = c.ds?.capacity ?? 0;
+    return {
+      cptid, name: c.name, type: /foundation|trust|fund\b/i.test(c.name) ? "Foundation" : /\b(inc|llc|corp|company|bank)\b/i.test(c.name) ? "Corporation" : "Individual",
+      city: [p.city, c.state].filter(Boolean).join(", "), email: p.email ?? "", phone: p.homePhone || p.cell || "",
+      stage, solicitor: e.solicitor ?? "", solicitor2: e.solicitor2 ?? "", capacity, capacityLabel: capLabel(capacity),
+      rating: c.ds ? `${RATING_NAMES[c.ds.rating] ?? c.ds.rating}` : "Not rated", ask: c.excluded ? 0 : ask,
+      gifts, pledge, notes: [...(t.notes?.[k] ?? [])].sort((a, b) => b.date.localeCompare(a.date)), flags,
+    };
+  });
+}
+
+/** Solicitor names available for assignment: everyone already assigned plus what the client types. */
+export function solicitorNames(donors: Donor[]): string[] {
+  return [...new Set(donors.flatMap((d) => [d.solicitor, d.solicitor2 ?? ""]).filter(Boolean))].sort();
+}
+
+export function applyEdit(t: TenantRecord, cptid: number, patch: { solicitor?: string; solicitor2?: string; ask?: number; stage?: string }): TenantRecord {
+  const c = (t.constituents ?? [])[cptid - CPTID_BASE]; if (!c) return t;
+  const k = keyOf(c);
+  return { ...t, edits: { ...(t.edits ?? {}), [k]: { ...(t.edits?.[k] ?? {}), ...patch } } };
+}
+export function applyNotes(t: TenantRecord, cptid: number, notes: TenantNote[]): TenantRecord {
+  const c = (t.constituents ?? [])[cptid - CPTID_BASE]; if (!c) return t;
+  return { ...t, notes: { ...(t.notes ?? {}), [keyOf(c)]: notes } };
+}
+/** Manual people and gifts are appended, never replacing imported rows. */
+export function addPerson(t: TenantRecord, name: string, extra: { city?: string; email?: string; ask?: number; solicitor?: string }): TenantRecord {
+  const n = name.trim(); if (!n || (t.constituents ?? []).some((c) => c.name.toLowerCase() === n.toLowerCase())) return t;
+  const c: Constituent = { name: n, state: "", given: 0, manual: true, profile: { ...(extra.city ? { city: extra.city } : {}), ...(extra.email ? { email: extra.email } : {}), id: `manual-${Date.now().toString(36)}` } };
+  const out = { ...t, constituents: [...(t.constituents ?? []), c] };
+  const cptid = CPTID_BASE + out.constituents!.length - 1;
+  return applyEdit(out, cptid, { ...(extra.ask ? { ask: extra.ask } : {}), ...(extra.solicitor ? { solicitor: extra.solicitor } : {}) });
+}
+export function addGift(t: TenantRecord, donor: string, amount: number, kind: "gift" | "pledge", date: string | null): TenantRecord {
+  if (!(amount > 0) || !(t.constituents ?? []).some((c) => c.name === donor)) return t;
+  return { ...t, gifts: [...t.gifts, { donor, amount, kind, date }], constituents: (t.constituents ?? []).map((c) => (c.name === donor ? { ...c, given: c.given + amount } : c)) };
+}

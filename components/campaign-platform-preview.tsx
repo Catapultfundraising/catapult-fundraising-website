@@ -8,6 +8,8 @@ import {
   GIFT_FIELDS, SAMPLE_GIFTS_CSV, TEMPLATE_CSV, autoMap, buildDashboard, buildGifts, buildProspects, readTable,
   type FieldMap, type TenantRecord,
 } from "@/lib/campaign-platform/tenant";
+import { DemoDataDashboard, type DashboardData } from "@/components/demo-data-dashboard";
+import { tenantToDonors, applyEdit, applyNotes, addPerson, addGift } from "@/lib/campaign-platform/adapter";
 import { enrichTenant, enrichedCsv, sampleProvider } from "@/lib/campaign-platform/enrich";
 
 const NAVY = "#15212e"; const GOLD = "#b28c46";
@@ -110,6 +112,15 @@ export function CampaignPlatformPreview() {
   function reset() { localStorage.removeItem(KEY); setTenant(null); setGt(null); setProblems([]); }
 
   const dash = useMemo(() => (tenant ? buildDashboard(tenant) : null), [tenant]);
+  // Every manual change updates the tenant record, keeps a browser copy, and saves to the signed-in account.
+  const commit = (t: TenantRecord) => { setTenant(t); try { localStorage.setItem(KEY, JSON.stringify(t)); } catch {} if (who) void saveRemote(t, true); };
+  const data: DashboardData | null = useMemo(() => (tenant ? {
+    org: tenant.name, campaign: "Campaign", asOf: new Date().toLocaleDateString("en-US"), goal: tenant.goal, donors: tenantToDonors(tenant),
+    tenant: {
+      onAssign: (id, patch) => commit(applyEdit(tenant, id, patch)), onNotes: (id, notes) => commit(applyNotes(tenant, id, notes)),
+      onAddPerson: (n, x) => commit(addPerson(tenant, n, x)), onAddGift: (d, a, k, dt) => commit(addGift(tenant, d, a, k, dt)),
+    },
+  } : null), [tenant, who]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <main className="mx-auto max-w-5xl p-6 space-y-6" style={{ color: NAVY }}>
@@ -146,37 +157,11 @@ export function CampaignPlatformPreview() {
               <button className="text-xs underline text-gray-500" onClick={async () => { const n = window.prompt("Campaign title", tenant.name); if (!n || !n.trim()) return; const t = { ...tenant, name: n.trim().slice(0, 120) }; setTenant(t); localStorage.setItem(KEY, JSON.stringify(t)); if (who) await saveRemote(t); }}>Rename</button></div>
             <button onClick={reset} className="text-sm underline text-gray-500">Start over</button>
           </div>
-          <div className="grid gap-3 sm:grid-cols-4">
-            {[["Goal", formatDollars(tenant.goal)], ["Campaign credit", formatDollars(dash.raised)], ["Of goal", `${(dash.pctOfGoal * 100).toFixed(1)}%`], ["Donors", String(dash.donors)]].map(([k, v]) => (
-              <div key={k} className="rounded-lg border bg-white p-4"><p className="text-xs text-gray-500">{k}</p><p className="text-xl font-semibold">{v}</p></div>
-            ))}
+          <DemoDataDashboard data={data!} />
+          <div className="flex items-center gap-4 text-xs text-gray-500">
+            <button className="underline" onClick={() => download("enriched-constituents.csv", enrichedCsv(tenant))}>Download enriched file</button>
+            <span>Ratings in this preview are fictitious samples. PIR ordering from this screen comes in a later step.</span>
           </div>
-          <div className="h-3 rounded bg-gray-200 overflow-hidden"><div className="h-full" style={{ width: `${Math.min(100, dash.pctOfGoal * 100)}%`, background: GOLD }} /></div>
-
-          <section className="rounded-lg border bg-white p-5">
-            <h3 className="font-semibold mb-2">Gift chart progress</h3>
-            <table className="w-full text-sm">
-              <thead><tr className="text-left text-gray-500"><th>Level</th><th>Needed</th><th>Secured</th><th>Open</th><th className="text-right">Still to raise</th></tr></thead>
-              <tbody>{dash.levels.map((l) => (
-                <tr key={l.level} className="border-t"><td>{formatDollars(l.level)}</td><td>{l.gifts}</td><td>{l.secured}</td><td>{l.remaining}</td><td className="text-right">{formatDollars(l.remainingValue)}</td></tr>
-              ))}</tbody>
-            </table>
-          </section>
-
-          <section className="rounded-lg border bg-white p-5">
-            <h3 className="font-semibold mb-2">Gift Chart to Prospects</h3>
-            {dash.seats.length + dash.unseated.length === 0 ? <p className="text-sm text-gray-500">Upload and screen your constituent file to see ranked prospects seated at open gift levels.</p> : (
-              <>
-                <table className="w-full text-sm">
-                  <thead><tr className="text-left text-gray-500"><th>Seat at level</th><th>Prospect</th><th>DS rating</th><th>Review</th><th className="text-right">Ask capacity</th></tr></thead>
-                  <tbody>{dash.seats.map((s, i) => <tr key={i} className="border-t"><td>{formatDollars(s.level)}</td><td>{s.prospect.name}</td><td>{s.prospect.ds?.rating ?? ""}</td><td>{s.prospect.ds?.confidence === "review" ? "Check match" : ""}</td><td className="text-right">{formatDollars(s.prospect.capacity)}</td></tr>)}</tbody>
-                </table>
-                {dash.unseated.length > 0 && <p className="text-xs text-gray-500 mt-2">No open level fits: {dash.unseated.map((p) => p.name).join(", ")}</p>}
-              </>
-            )}
-            <button className="text-xs underline text-gray-500 mt-3" onClick={() => download("enriched-constituents.csv", enrichedCsv(tenant))}>Download enriched file</button>
-            <p className="text-xs text-gray-500 mt-1">Ratings here are fictitious samples. Prospects who already gave are left out. PIR ordering from this screen comes in a later step.</p>
-          </section>
         </>
       )}
     </main>

@@ -2,7 +2,7 @@
 // exists in components/demo-data-dashboard.tsx; simulated features are labeled as such.
 import type { HelpTopic } from "@/lib/dashboard-help";
 
-export const DEMO_TABS = ["Donor Lookup", "Overview", "Gift Pyramid", "Gift Chart + GC2P", "Prospects", "Reports", "Board", "Database Health", "Campaign Donors", "Add + Upload", "Prospect Ratings"] as const;
+export const DEMO_TABS = ["Donor Lookup", "Overview", "Gift Pyramid", "Gift Chart + GC2P", "Prospects", "Campaign Prospects", "Reports", "Board", "Database Health", "Campaign Donors", "Add + Upload", "Prospect Ratings"] as const;
 export type DemoTab = (typeof DEMO_TABS)[number];
 
 const SESSION = "Edits in this demo are kept only in this browser tab and are not shared with anyone else. Closing the tab or clicking Reset demo discards them (notes and saved report setups).";
@@ -50,6 +50,12 @@ export const DEMO_HELP_TOPICS: HelpTopic[] = [
     summary: "Open campaign prospects by stage, with proposed asks.",
     steps: ["Use the stage buttons to filter.", "Search or click a column header to sort; click again to reverse.", "Click a name to open the record.", "Use Excel or PDF to download the rows shown."],
     related: ["downloads"],
+  },
+  {
+    id: "campaign-prospects", kind: "section", tab: "Campaign Prospects", title: "Campaign Prospects",
+    summary: "Everyone with a primary or secondary solicitor, with their ask, stage and notes.",
+    steps: ["Choose a solicitor to see one portfolio, or leave All solicitors.", "Click a name to open the record, where the solicitors, ask and stage can be changed in your own dashboard.", "Use Excel or PDF to download the list with each prospect's notes."],
+    related: ["record"],
   },
   {
     id: "reports", kind: "section", tab: "Reports", title: "Reports",
