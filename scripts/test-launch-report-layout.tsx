@@ -45,7 +45,7 @@ async function main() {
   const landscape: ExportTable = { ...empty, brand: { ...brand, currency: "CAD" }, title: "Wide report", cols: Array.from({ length: 8 }, (_, i) => ({ label: `Column ${i+1}`, money: i === 7 })), rows: [["A", "B", "C", "D", "E", "F", "G", 123456]] };
   const wideWb = new ExcelJS.Workbook(); await wideWb.xlsx.load(new Uint8Array(await (await xlsxBlob(landscape)).arrayBuffer()) as unknown as ExcelJS.Buffer);
   assert.equal(wideWb.worksheets[0].pageSetup.orientation, "landscape");
-  assert.equal(wideWb.worksheets[0].getCell(6,8).value, 123456); assert.equal(wideWb.worksheets[0].getCell(6,8).numFmt, '\"CAD\" #,##0');
+  assert.equal(wideWb.worksheets[0].getCell(6,8).value, 123456); assert.equal(wideWb.worksheets[0].getCell(6,8).numFmt, '\"$\"#,##0');
   const widePdf = new Uint8Array(await (await pdfBlob(landscape)).arrayBuffer());
   const { PDFDocument } = await import("pdf-lib"); const wideDoc = await PDFDocument.load(widePdf);
   assert.ok(wideDoc.getPage(0).getWidth() > wideDoc.getPage(0).getHeight());
@@ -95,7 +95,7 @@ async function main() {
   assert.ok(ws.headerFooter.firstFooter?.includes(POWERED_BY));
   for (let ri=0; ri<table.rows.length; ri++) for (let ci=0; ci<table.cols.length; ci++) assert.equal(ws.getCell(ri+6,ci+1).value, table.rows[ri][ci]);
   assert.notDeepEqual(ws.getCell(6,1).fill, ws.getCell(7,1).fill, "cream alternating row banding");
-  assert.equal(ws.getCell(6,1).numFmt, '"USD" #,##0');
+  assert.equal(ws.getCell(6,1).numFmt, '"$"#,##0');
   if (process.env.PRINT_XLSX === "1") {
     const printed = path.join(out, "printed"); await fs.mkdir(printed, { recursive: true });
     execFileSync("soffice", [`-env:UserInstallation=file://${path.join(out, "office-profile")}`, "--headless", "--convert-to", "pdf", "--outdir", printed, path.join(out, "launch-multipage.xlsx")], { stdio: "pipe" });

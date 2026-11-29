@@ -1,3 +1,4 @@
+import { launchMoney, launchMoneyText, launchDocument } from "./us-currency";
 // Campaign planning kit: campaign information -> case for support, FAQ, survey call, public website page.
 // Everything here is built ONLY from what the client entered or approved. Missing facts become visible [ADD: ...] markers; nothing is invented.
 import { publicPhotos } from "./narrative";
@@ -31,10 +32,10 @@ export const EMPTY_INFO: CampaignInfo = {
 };
 export const withInfo = (i?: Partial<CampaignInfo>): CampaignInfo => ({ ...EMPTY_INFO, ...(i ?? {}), survey: { questions: i?.survey?.questions?.length ? i.survey.questions : defaultSurvey(i?.orgName), responses: i?.survey?.responses ?? [] } });
 
-export const usd = (n: number) => "$" + Math.round(n).toLocaleString("en-US");
+export const usd = launchMoney;
 const todo = (what: string) => `[ADD: ${what}]`;
 const has = (s: string) => s.trim().length > 0;
-const clean = (s: string) => s.trim().replace(/\s+/g, " ");
+const clean = (s: string) => launchMoneyText(s.trim().replace(/\s+/g, " "));
 
 /** What is still missing before the drafts can go to donors. */
 export function missing(i: CampaignInfo): string[] {
@@ -70,7 +71,7 @@ export type CaseDoc = { title: string; sections: { heading: string; paras: strin
 
 /** Catapult case summary structure: need, proven pathway, impact, what the campaign does, leadership, mission. */
 export function generateCase(i: CampaignInfo, goal: number): CaseDoc {
-  if (i.caseDraft?.document) return i.caseDraft.document;
+  if (i.caseDraft?.document) return launchDocument(i.caseDraft.document);
   const org = i.orgName || todo("organization name");
   const setup = i.setup?.values ?? {};
   const sections: CaseDoc["sections"] = [];
@@ -88,7 +89,7 @@ export function generateCase(i: CampaignInfo, goal: number): CaseDoc {
   if (i.facts.length) sections.push({ heading: "By the Numbers", paras: i.facts.map(clean) });
   sections.push({ heading: "Leadership Committed to Success", paras: i.leadership.length ? i.leadership.map((l) => `${l.name}${l.role ? `, ${l.role}` : ""}: ${clean(l.bio)}`) : [todo("board chair, executive director or campaign chair and a short bio")] });
   sections.push({ heading: "Mission", paras: [i.mission ? clean(i.mission) : todo("mission statement")] });
-  return { title: `${org} Case Summary`, sections };
+  return launchDocument({ title: `${org} Case Summary`, sections });
 }
 
 export function generateFaq(i: CampaignInfo, goal: number, chart?: GiftChart): Faq[] {
@@ -111,7 +112,7 @@ export function generateFaq(i: CampaignInfo, goal: number, chart?: GiftChart): F
     { q: "How can I help?", a: `Consider a gift or pledge, introduce us to someone who cares about this work, or join the campaign effort. Contact ${i.contactName || todo("contact name")}${i.contactEmail ? ` at ${i.contactEmail}` : ""}.` },
     ...i.extraFaqs.filter((f) => has(f.q) && has(f.a)),
   ];
-  return faq;
+  return faq.map(f => ({ q: launchMoneyText(f.q), a: launchMoneyText(f.a) }));
 }
 
 export function defaultSurvey(org?: string): SurveyQuestion[] {
@@ -149,10 +150,10 @@ export function coverage(goal: number, openSeats: Record<number, number>, seated
   });
 }
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
+const esc = (s: string) => launchMoneyText(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 /** Self-contained public campaign page. Contains only approved public content: no donor, prospect or private data. */
 export function websiteHtml(i: CampaignInfo, goal: number, raised: number | null, showThermometer: boolean): string {
-  const cs = i.websiteDraft?.document ?? generateCase(i, goal), faq = generateFaq(i, goal).filter((f) => !f.a.includes("[ADD:"));
+  const cs = launchDocument(i.websiteDraft?.document ?? generateCase(i, goal)), faq = generateFaq(i, goal).filter((f) => !f.a.includes("[ADD:"));
   const pct = goal > 0 && raised !== null ? Math.min(100, Math.round((raised / goal) * 100)) : 0;
   const body = cs.sections.filter((s) => !s.paras.some((p) => p.includes("[ADD:"))).map((s) => `${s.heading ? `<h2>${esc(s.heading)}</h2>` : ""}${s.paras.map((p) => `<p>${esc(p)}</p>`).join("")}`).join("");
   const pictures = (placement: "hero" | "story") => publicPhotos(i).filter(p => p.placement === placement).map(p => `<figure><img src="${p.data}" alt="${esc(p.alt)}" style="max-width:100%;height:auto;border-radius:6px">${p.caption ? `<figcaption>${esc(p.caption)}</figcaption>` : ""}</figure>`).join("");
@@ -168,5 +169,5 @@ ${pictures("hero")}${cta}${body}${pictures("story")}<h2>Frequently Asked Questio
 
 export function surveyScript(i: CampaignInfo): string {
   const intro = `Thank you for sharing your perspective${i.projectName ? ` on ${i.projectName}` : ""}. Your responses will help assess community support and philanthropic potential. Please select the response that best reflects your views.`;
-  return [`${i.orgName || "Organization"} Donor Assessment Survey Call`, "", intro, "", ...i.survey.questions.flatMap((q, n) => [`${n + 1}. ${q.text}`, ...(q.options ? ["   " + q.options.map((o) => `☐ ${o}`).join("   ")] : []), "   Comments: ____________________________________", ""])].join("\n");
+  return launchMoneyText([`${i.orgName || "Organization"} Donor Assessment Survey Call`, "", intro, "", ...i.survey.questions.flatMap((q, n) => [`${n + 1}. ${q.text}`, ...(q.options ? ["   " + q.options.map((o) => `☐ ${o}`).join("   ")] : []), "   Comments: ____________________________________", ""])].join("\n"));
 }

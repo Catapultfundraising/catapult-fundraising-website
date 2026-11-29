@@ -1,4 +1,5 @@
 "use client";
+import { launchDocument } from "@/lib/campaign-platform/us-currency";
 import { useEffect, useRef, useState } from "react";
 import type { CampaignInfo, CaseDoc } from "@/lib/campaign-platform/campaign-info";
 import { generateCase } from "@/lib/campaign-platform/campaign-info";
@@ -44,7 +45,7 @@ export function NarrativeEditor({ kind, ...props }: Props & { kind: DraftKind })
       if (pending.current === controller) pending.current = null;
     }
   };
-  const doc = saved?.document ?? generateCase({ ...info, caseDraft: undefined }, goal);
+  const doc = launchDocument(saved?.document ?? generateCase({ ...info, caseDraft: undefined }, goal));
   const stale = saved && saved.source !== narrativeSource(info, goal, kind);
   return <div className="my-4 space-y-3 rounded-md border border-[#DCE1E7] bg-[#F5F2EC] p-4">
     <div className="flex flex-wrap items-center gap-3"><button className={button} type="button" disabled={readOnly || !campaignId || busy} onClick={() => void generate()}>{busy ? "Drafting with AI…" : saved ? "Redraft with AI" : `Draft ${kind === "case" ? "case summary" : "website"} with AI`}</button>

@@ -1,3 +1,4 @@
+import { LAUNCH_CURRENCY } from "./us-currency";
 // Private, versioned campaign setup. Optional on old records; no migration rewrites.
 import { seatGiftChart } from "@/lib/demo-dashboard/gift-chart-seating";
 import type { CampaignInfo, NamingOpp } from "./campaign-info";
@@ -8,11 +9,11 @@ export const MAX_CAMPAIGN_BYTES = 3_500_000;
 export const MAX_ATTACHMENT_BYTES = 2_000_000;
 export type SetupAttachment = { id: string; name: string; type: string; size: number; data: string; category: string; visibility: "internal" | "approved" };
 export type CampaignSetup = { version: 1; step: number; completed?: boolean; values: Record<string, string>; logo?: string; attachments: SetupAttachment[] };
-export const setupOf = (i?: Partial<CampaignInfo>): CampaignSetup => ({ version: 1, step: 0, values: {}, attachments: [], ...i?.setup });
+export const setupOf = (i?: Partial<CampaignInfo>): CampaignSetup => ({ version: 1, step: 0, attachments: [], ...i?.setup, values: { ...i?.setup?.values, currency: LAUNCH_CURRENCY } });
 export const safeColor = (s?: string, fallback = "#0E1E31") => /^#[0-9a-f]{6}$/i.test(s ?? "") ? s! : fallback;
 export const safeLogo = (s?: string) => typeof s === "string" && s.length <= 350_000 && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(s) ? s : undefined;
 export function safeWebUrl(s?: string): string | undefined { try { const u = new URL(s ?? ""); return ["https:", "http:"].includes(u.protocol) && !u.username && !u.password ? u.href : undefined; } catch { return undefined; } }
-export const clientBrand = (i: Partial<CampaignInfo> | undefined, org: string) => ({ org: i?.orgName || org, mark: "", launch: true, logo: safeLogo(i?.setup?.logo), primary: safeColor(i?.setup?.values.primary), accent: safeColor(i?.setup?.values.accent, "#B28C46"), currency: /^[A-Z]{3}$/.test(i?.setup?.values.currency ?? "") ? i!.setup!.values.currency : "USD", campaign: i?.projectName || "" });
+export const clientBrand = (i: Partial<CampaignInfo> | undefined, org: string) => ({ org: i?.orgName || org, mark: "", launch: true, logo: safeLogo(i?.setup?.logo), primary: safeColor(i?.setup?.values.primary), accent: safeColor(i?.setup?.values.accent, "#B28C46"), currency: LAUNCH_CURRENCY, campaign: i?.projectName || "" });
 export function essentialGaps(i: CampaignInfo, goal: number): string[] {
  const v = setupOf(i).values;
  return [!i.orgName.trim() && "Organization name", !i.projectName.trim() && "Campaign name", !(goal >= 100_000 && goal <= 500_000_000) && "Goal ($100,000–$500,000,000)", !i.contactName.trim() && "Campaign contact", !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(i.contactEmail) && "Valid contact email", !v.phase && "Campaign phase", !v.goalStatus && "Preliminary or approved goal"].filter(Boolean) as string[];

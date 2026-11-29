@@ -1,4 +1,5 @@
 "use client";
+import { launchMoneyText } from "@/lib/campaign-platform/us-currency";
 // One Campaign Studio companion, mounted above screen/tab content. Conversation
 // stays in memory while the drawer closes, and is discarded on account/campaign change.
 import { useEffect, useRef, useState } from "react";
@@ -124,7 +125,7 @@ function EdgeConversation({ campaignId, signedIn, ownerTenant, onDenied }: { cam
               <div role="log" aria-label="Conversation with CAT" aria-live="polite" aria-relevant="additions text" className="space-y-4">
                 {msgs.map((m, i) => <div key={i} className={m.role === "user" ? "ml-5 bg-[rgb(var(--navy))] px-3 py-3 text-sm leading-relaxed text-white" : "mr-2 border-l-2 border-[rgb(var(--brass))] bg-[rgb(var(--paper))] px-3 py-3 text-sm leading-relaxed"}>
                   <p className={`mb-1 text-xs font-semibold ${m.role === "user" ? "text-white/70" : "text-[rgb(var(--ink))]/55"}`}>{m.role === "user" ? "You" : "CAT"}</p>
-                  {m.role === "user" ? <p className="whitespace-pre-wrap break-words">{m.content}</p> : <div className="break-words"><Answer text={m.content} /></div>}
+                  {m.role === "user" ? <p className="whitespace-pre-wrap break-words">{m.content}</p> : <div className="break-words"><Answer text={launchMoneyText(m.content)} /></div>}
                 </div>)}
               </div>
               {busy && <p role="status" className="mt-4 text-sm text-[rgb(var(--ink))]/65">CAT is thinking…</p>}

@@ -48,7 +48,7 @@ export interface BrandedXlsxOptions {
   /** Extra plain sheets (navy header row, cream banding) after the main one. */
   extraSheets?: { name: string; cols: ExportCol[]; rows: (string | number | null)[][] }[];
   /** Optional client edition; absent for every existing live dashboard. No Catapult logo/network fetch. */
-  presentation?: { primary: string; accent: string; ink: string; logo?: string; logoSize: { width: number; height: number }; currency: string; attribution: string };
+  presentation?: { primary: string; accent: string; ink: string; logo?: string; logoSize: { width: number; height: number }; currency: string; currencySymbol?: string; moneyFormat?: string; attribution: string };
 }
 
 export async function buildBrandedWorkbook(opts: BrandedXlsxOptions): Promise<ExcelJS.Workbook> {
@@ -107,7 +107,7 @@ export async function buildBrandedWorkbook(opts: BrandedXlsxOptions): Promise<Ex
         const cell = ws.getCell(r, i + 1);
         cell.value = (xmlSafe(row[i] ?? "") as string | number);
         const f = FMT[col.kind ?? "text"];
-        if (f && typeof row[i] === "number") cell.numFmt = client && col.kind === "usd" ? `"${client.currency}" #,##0` : f;
+        if (f && typeof row[i] === "number") cell.numFmt = client && col.kind === "usd" ? client.moneyFormat ?? `"${client.currency}" #,##0` : f;
         if (band % 2) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: CREAM } };
         cell.border = { bottom: { style: "thin", color: { argb: "FFD6CDBA" } } };
         cell.font = { ...(client ? { name: "Arial" } : {}), size: 10, color: { argb: client ? "FF0E1E31" : NAVY } };
@@ -123,7 +123,7 @@ export async function buildBrandedWorkbook(opts: BrandedXlsxOptions): Promise<Ex
     let w = c.label.length + (client ? 3 : 0);
     for (const s of opts.sections) for (const row of s.rows.slice(0, 400)) {
       const rendered = client && c.kind === "usd" && typeof row[i] === "number"
-        ? `${client.currency} ${Math.round(Number(row[i])).toLocaleString("en-US")}` : String(row[i] ?? "");
+        ? `${client.currencySymbol ?? client.currency}${client.currencySymbol ? "" : " "}${Math.round(Number(row[i])).toLocaleString("en-US")}` : String(row[i] ?? "");
       w = Math.max(w, client ? rendered.length + 3 : rendered.length + (c.kind === "usd" ? 4 : 0));
     }
     ws.getColumn(i + 1).width = Math.min(48, Math.max(10, w + 2));
@@ -154,7 +154,7 @@ export async function buildBrandedWorkbook(opts: BrandedXlsxOptions): Promise<Ex
     x.rows.forEach((row, ri) => x.cols.forEach((col, i) => {
       const cell = sh.getCell(ri + 2, i + 1);
       cell.value = xmlSafe(row[i] ?? "") as string | number;
-      const f = FMT[col.kind ?? "text"]; if (f && typeof row[i] === "number") cell.numFmt = client && col.kind === "usd" ? `"${client.currency}" #,##0` : f;
+      const f = FMT[col.kind ?? "text"]; if (f && typeof row[i] === "number") cell.numFmt = client && col.kind === "usd" ? client.moneyFormat ?? `"${client.currency}" #,##0` : f;
       if (ri % 2) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: CREAM } };
       cell.font = { size: 10, color: { argb: NAVY } }; cell.alignment = { vertical: "top", wrapText: true };
     }));

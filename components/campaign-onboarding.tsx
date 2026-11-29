@@ -1,4 +1,5 @@
 "use client";
+import { launchMoney } from "@/lib/campaign-platform/us-currency";
 import { authorizeCampaignDownload } from "@/lib/campaign-platform/client-access";
 import { useState } from "react";
 import type { TenantRecord } from "@/lib/campaign-platform/tenant";
@@ -29,7 +30,7 @@ export function CampaignOnboarding({ tenant, onChange, onClose, saveStatus, onRe
   const val = options.core ? String(info[options.core] ?? "") : v[key] ?? (key === "primary" ? "#0E1E31" : key === "accent" ? "#B28C46" : key === "budget" ? info.budget.map(b=>`${b.label} | ${b.amount}`).join("\n") : key === "naming" ? info.naming.map(n=>`${n.name} | ${n.amount} | ${n.status ?? "available"}`).join("\n") : "");
   return <label key={key} className={options.area ? "block sm:col-span-2" : "block"}><span className="text-sm font-semibold">{label}{options.required ? " *" : ""}</span>{options.choices ? <select className={input} value={val} onChange={e => value(key,e.target.value,options.core)}><option value="">Choose / skip for now</option>{options.choices.map(x => <option key={x} value={x}>{x}</option>)}</select> : options.area ? <textarea className={input} rows={3} maxLength={15000} value={val} onChange={e => value(key,e.target.value,options.core)} /> : <input className={input} type={options.type ?? "text"} maxLength={1000} value={val} onChange={e => value(key,e.target.value,options.core)} />}{options.hint && <span className="mt-1 block text-xs text-gray-600">{options.hint}</span>}</label>;
  };
- const money = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: /^[A-Z]{3}$/.test(v.currency ?? "") ? v.currency : "USD", maximumFractionDigits: 0 });
+ const money = launchMoney;
  const funding = fundingSummary(tenant), gaps = essentialGaps(info,tenant.goal);
  const urlErrors = ["website","campaignUrl","givingUrl"].filter(k => v[k] && !safeWebUrl(v[k]));
  const files = setup.attachments;
@@ -55,7 +56,7 @@ export function CampaignOnboarding({ tenant, onChange, onClose, saveStatus, onRe
   </>}
   {step===1 && <>
    {field("projectName","Campaign name",{core:"projectName",required:true})}
-   <label className="text-sm font-semibold">Campaign goal *<input className={input} type="number" min={100000} max={500000000} value={tenant.goal || ""} onChange={e => onChange({...tenant,goal:Number(e.target.value)})}/><span className="block text-xs font-normal text-gray-600">100,000–500,000,000 in your reporting currency</span></label>
+   <label className="text-sm font-semibold">Campaign goal *<input className={input} type="number" min={100000} max={500000000} value={tenant.goal || ""} onChange={e => onChange({...tenant,goal:Number(e.target.value)})}/><span className="block text-xs font-normal text-gray-600">$100,000–$500,000,000 in U.S. dollars</span></label>
    {field("goalStatus","Goal status",{required:true,choices:["preliminary","approved"]})}{field("phase","Campaign phase",{required:true,choices:["planning","feasibility","quiet","public"]})}
    {field("campaignType","Campaign type",{hint:"Building, endowment, program, comprehensive, or your own description"})}{field("timeline","Timeline / milestones",{core:"timeline"})}
    {field("location","Campaign location",{core:"location"})}{field("campaignUrl","Existing campaign URL",{type:"url"})}{field("givingUrl","Existing giving-page URL",{type:"url",hint:"Link only. Never enter payment card or banking data."})}{field("pledgeContact","Pledge inquiry contact")}
@@ -79,7 +80,7 @@ export function CampaignOnboarding({ tenant, onChange, onClose, saveStatus, onRe
   </>}
   {step===5 && <>
    {field("team","Internal leadership, board and solicitor roles",{area:true,hint:"Planning-only. Does not grant login access or add these people to the public campaign page."})}{field("approvals","Who approves case, budget, recognition and other materials?",{area:true})}{field("studyFindings","Feasibility / donor assessment findings",{area:true})}
-   {field("fiscalYear","Fiscal year / year-end")}{field("currency","Reporting currency (3-letter ISO code)",{hint:"For example USD, CAD or GBP. Used on downloaded table reports, not a currency conversion; Studio planning guidance currently uses dollar notation."})}{field("reportingContact","Reporting contact and email")}
+   {field("fiscalYear","Fiscal year / year-end")}<p className="text-sm"><strong>Reporting currency</strong><br/>U.S. dollars ($). Catapult Launch supports U.S. campaigns only; amounts are not converted.</p>{field("reportingContact","Reporting contact and email")}
   </>}
   {step===6 && <div className="sm:col-span-2 space-y-5">
    <div className="border-b-4 p-5" style={{borderColor:safeColor(v.accent,"#B28C46")}}>{safeLogo(setup.logo)&&<img src={setup.logo} alt="Your client logo" className="mb-4 max-h-20 max-w-[240px] object-contain"/>}<h3 className="text-xl font-semibold" style={{color:safeColor(v.primary)}}>{info.orgName}</h3><p>{info.projectName || "Campaign name not entered"} · {money(tenant.goal)} · {v.goalStatus || "Goal status needed"}</p><p className="text-sm text-gray-600">{v.phase || "Phase not entered"} · {info.timeline || "Timeline not entered"} · {info.contactName} {info.contactEmail}</p></div>
@@ -87,11 +88,10 @@ export function CampaignOnboarding({ tenant, onChange, onClose, saveStatus, onRe
    {gaps.length>0&&<p className="text-sm text-amber-800">Essentials still needed: {gaps.join(", ")}</p>}
    {urlErrors.length>0&&<p role="alert" className="text-red-700 text-sm">Correct or clear these URLs: {urlErrors.join(", ")}. Use http:// or https://.</p>}
    <div><h3 className="font-semibold">Sample branded gift chart</h3><p className="text-sm text-gray-600 mb-3">Uses your current goal. The same branding applies to reports and Gift Chart to Prospects. Attribution stays on every printed page.</p><div className="flex gap-2">{(["pdf","xlsx"] as const).map(format=><button key={format} className={button} onClick={async()=>{setBusy(true);setErr("");try{await downloadTable({brand:clientBrand(info,tenant.name),suggestedGiftChart:{goal:tenant.goal,rows:setupGiftChartRows(tenant.goal)},title:"Suggested Gift Chart",cols:[{label:"Gifts"},{label:"Gift level",money:true},{label:"Value",money:true},{label:"Cumulative",money:true},{label:"Prospects"},{label:"Giving tier"}],rows:setupGiftChartRows(tenant.goal).map(r=>[r.gifts??"Many",r.level??`Under ${money(r.under??0)}`,r.value,r.cumulative,r.prospects??"Many",r.tier==="leadership"?"Leadership gifts":r.tier==="major"?"Major gifts":r.tier==="base"?"Broad base":"Many smaller gifts"])},format);}catch{setErr("Could not prepare this download. Please try again.");}finally{setBusy(false);}}}>Download sample {format.toUpperCase()}</button>)}</div></div>
-   {v.currency&&!/^[A-Z]{3}$/.test(v.currency)&&<p role="alert" className="text-red-700 text-sm">Enter a three-letter uppercase currency code, or clear the field to use USD.</p>}
    <p className="text-sm">{files.length} supporting files retained privately. Approval labels do not publish files. Review all donor materials before sharing.</p>
   </div>}
   </div>{[2,3,4,5].includes(step)&&attachments}{step===5&&donorUpload}</fieldset>
   {err&&<p role="alert" className="text-red-700 text-sm">{err}</p>}
-  <div className="flex flex-wrap justify-between gap-3 border-t pt-4"><button className="underline text-sm disabled:opacity-40" disabled={step===0||busy} onClick={()=>patch({step:step-1})}>Back</button>{step<6 ? <button className={button} disabled={busy} onClick={()=>patch({step:step+1})}>Save & next{step>1?" / skip for now":""}</button> : <button className={button} disabled={busy||!!gaps.length||!!urlErrors.length||!!(v.currency&&!/^[A-Z]{3}$/.test(v.currency))} onClick={()=>{patch({completed:true});onClose();}}>Finish setup</button>}</div>
+  <div className="flex flex-wrap justify-between gap-3 border-t pt-4"><button className="underline text-sm disabled:opacity-40" disabled={step===0||busy} onClick={()=>patch({step:step-1})}>Back</button>{step<6 ? <button className={button} disabled={busy} onClick={()=>patch({step:step+1})}>Save & next{step>1?" / skip for now":""}</button> : <button className={button} disabled={busy||!!gaps.length||!!urlErrors.length} onClick={()=>{patch({completed:true});onClose();}}>Finish setup</button>}</div>
  </section>;
 }

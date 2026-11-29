@@ -1,3 +1,4 @@
+import { launchMoneyText } from "@/lib/campaign-platform/us-currency";
 // Catapult brand colours: navy #0E1E31, brass #B28C46, slate #5A6675, rule #DCE1E7.
 // Browser-side Excel/PDF downloads for the fictional sample dashboard. No server calls.
 import { authorizeCampaignDownload } from "@/lib/campaign-platform/client-access";
@@ -16,7 +17,8 @@ export interface ExportTable { suggestedGiftChart?: { goal: number; rows: GiftCh
 /** Rows of the Excel sheet: watermark and title lines first, then the header and data. Exported for tests. */
 export function sheetRows(t: ExportTable): Cell[][] {
   const org = t.brand?.org ?? DEMO_ORG_LABEL, mark = t.brand ? t.brand.mark : SAMPLE_MARK;
-  return [...(mark ? [[mark]] : []), [`${org} - ${t.title}`], ...(t.subtitle ? [[t.subtitle]] : []), [], t.cols.map((c) => c.label), ...t.rows];
+  const rows = [...(mark ? [[mark]] : []), [`${org} - ${t.title}`], ...(t.subtitle ? [[t.subtitle]] : []), [], t.cols.map((c) => c.label), ...t.rows];
+  return t.brand?.launch ? rows.map(row => row.map(v => typeof v === "string" ? launchMoneyText(v) : v)) : rows;
 }
 
 export async function xlsxBlob(t: ExportTable): Promise<Blob> {

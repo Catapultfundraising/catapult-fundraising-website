@@ -1,3 +1,4 @@
+import { launchMoneyText } from "@/lib/campaign-platform/us-currency";
 import { accessFailure, sameOriginJson } from "@/lib/campaign-platform/access-http";
 import { AccessError, validCampaignId, type CampaignRef } from "@/lib/campaign-platform/access-model";
 import type { Session } from "@/lib/campaign-platform/store";
@@ -29,7 +30,7 @@ export async function POST(req: Request) {
   let campaign=null;
   try{if(ref){campaign=await store.getCampaign(s,ref.id,ref.tenantId);if(!campaign)throw new AccessError("denied","Campaign access denied.");}}catch(e){return accessFailure(e);}
   const exact = chartAnswer(campaign, messages);
-  if (exact !== null) return NextResponse.json({ answer: exact, limited: false },{headers:{"cache-control":"no-store"}});
+  if (exact !== null) return NextResponse.json({ answer: launchMoneyText(exact), limited: false },{headers:{"cache-control":"no-store"}});
   const topics = retrieve(question);
   const prompt = buildAssistantPrompt(topics, campaignContext(campaign), retrieveWebsite(question), prospectContext(campaign, question));
   let text: string | null = null;
@@ -37,5 +38,5 @@ export async function POST(req: Request) {
   try{if(ref)await store.access(s,{op:"check",ref});}catch(e){return accessFailure(e);}
   // Internal trace only (server log): which guidance topics were used. Never returned to the subscriber.
   console.log(JSON.stringify({ cpAssistant: { tenant: s.tenantId, topics: topics.map((t) => t.topic), website: prompt.websiteUsed.map((c) => ({ id: c.id, url: c.url })), ai: !!text } }));
-  return NextResponse.json({ answer: text ?? fallbackAnswer(topics), limited: !text },{headers:{"cache-control":"no-store"}});
+  return NextResponse.json({ answer: launchMoneyText(text ?? fallbackAnswer(topics)), limited: !text },{headers:{"cache-control":"no-store"}});
 }
