@@ -6,7 +6,7 @@ const dir="/workspace/access-ui-evidence";fs.mkdirSync(dir,{recursive:true});con
  // Local QA uses a self-signed HTTPS reverse proxy, preserving real Origin and secure cookies.
  const browser=await chromium.launch({headless:true,args:["--no-sandbox"]}),a=await browser.newContext({ignoreHTTPSErrors:true}),v=await browser.newContext({acceptDownloads:true,ignoreHTTPSErrors:true});
  const owner=await a.newPage(),viewer=await v.newPage();let errors=[];
- for(const p of [owner,viewer]){p.setDefaultTimeout(15000);p.on("pageerror",e=>errors.push(e.message));p.on("response",async r=>{if(r.status()>=400&&r.url().includes("/api/campaign-platform"))console.log("HTTP",r.status(),r.url(),await r.text());});}
+ for(const p of [owner,viewer]){p.setDefaultTimeout(15000);p.on("pageerror",e=>errors.push(e.message));}
  await owner.goto(base);await owner.getByLabel("Account email").waitFor();if(await owner.getByRole("button",{name:"Necessary Only",exact:true}).count())await owner.getByRole("button",{name:"Necessary Only",exact:true}).click();
  await owner.getByLabel("Account email").fill(ownerEmail);
  await owner.getByPlaceholder("Password",{exact:true}).fill("fictional-access-123");
