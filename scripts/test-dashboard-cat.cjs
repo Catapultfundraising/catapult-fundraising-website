@@ -58,6 +58,17 @@ const req=(body,headers={})=>new NextRequest("https://fictional.test/api/jag-dat
     assert.match(chart.answer,/not an unsaved goal slider/);
     const progress=await answerDashboardQuestion(client,msg("What is our campaign progress?"));
     assert.match(progress.answer,/\$400/);assert.match(progress.answer,/Cash received: \$100/);assert.match(progress.answer,/not cash received/);assert.match(progress.answer,/Outstanding pledge balance \(not cash received\): \$300/);assert.equal(progress.limited,false);
+    const selected=await dashboardAssistantRoute(client,async()=>true).POST(req({...msg("What has this prospect pledged?"),recordId:7}));
+    assert.equal(selected.status,200);const selectedBody=await selected.json();
+    assert.equal(selectedBody.limited,false);assert.match(selectedBody.answer,/Selected prospect only/);
+    assert.doesNotMatch(selectedBody.answer,/Saved campaign progress|Total commitments secured/);
+    assert.equal(calls.at(-1)[0],"export");assert.equal(calls.at(-1)[2].query.filters[0].value,"7");
+    const beforeHelp=calls.length;
+    const help=await answerDashboardQuestion(client,{...msg("Where do I enter a pledge?"),recordId:7});
+    assert.equal(calls.length,beforeHelp);assert.doesNotMatch(help.answer,/Saved campaign progress|Total commitments secured/);
+    const beforeAdvice=calls.length;
+    const advice=await answerDashboardQuestion(client,{...msg("How should we ask for a pledge?"),recordId:7});
+    assert.equal(calls.length,beforeAdvice);assert.doesNotMatch(advice.answer,/Saved campaign progress|Selected prospect only/);
     const financialRoute=dashboardAssistantRoute(client,async()=>true);
     const outstanding=await financialRoute.POST(req(msg("What is still outstanding?")));
     assert.equal(outstanding.status,200);const current=await outstanding.json();

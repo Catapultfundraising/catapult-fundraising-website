@@ -42,9 +42,18 @@ async function complete(client: PortalClient, system: string, messages: ChatMess
 export async function answerDashboardQuestion(client: PortalClient, body: AssistantRequest) {
   const question = body.messages[body.messages.length - 1].content;
   const q = question.toLowerCase();
-  // Explanatory "how" questions still go to guidance. Exact current values bypass AI.
-  const chart = /(?:show|our|current|coverage|how many).*(?:gift.chart|gc2p)|(?:gift.chart|gc2p).*coverage/i.test(question);
-  const progress = !chart && /\b(?:progress|raised|secured|commitments?|cash|received|outstanding|pledges?|remaining|goal)\b/i.test(question) && !/^(?:how (?:do|should|can)|what is a )/i.test(question);
+  const idMatch = /\bcptid\s*[:#]?\s*([1-9]\d{0,9})\b/i.exec(question);
+  const selectedId = idMatch ? Number(idMatch[1]) : body.recordId;
+  const financial = /\b(?:progress|raised|secured|committed|commitments?|cash|received|outstanding|pledge[ds]?|remaining|goal|given|gifts?)\b/i.test(question);
+  const featureHelp = /\b(?:where|how)\b.*\b(?:enter|add|edit|save|build|download|upload|use|open|find)\b|\b(?:feature|report)\s+help\b/i.test(question);
+  const advice = /^(?:how (?:do|should|can)|explain|can you explain|what (?:is|are) (?:a|an|the best))/i.test(question);
+  const recordReference = !!idMatch || /\b(?:this|that|selected)\s+(?:prospect|donor|record)\b|\b(?:they|their|them|he|she|his|her|notes)\b/i.test(question);
+  const campaignReference = /\b(?:our|overall|whole|all)\b|\bcampaign\s+(?:progress|total)\b|\bgift.chart\s+coverage\b/i.test(question);
+  const recordScope = !!selectedId && !featureHelp && (recordReference || (!campaignReference && financial && !advice));
+  // Feature instructions and selected-record questions must never silently turn
+  // into whole-campaign totals merely because they mention a gift or pledge.
+  const chart = !featureHelp && !recordScope && /(?:show|our|current|coverage|how many).*(?:gift.chart|gc2p)|(?:gift.chart|gc2p).*coverage/i.test(question);
+  const progress = !chart && !featureHelp && !recordScope && financial && !/^(?:how (?:do|should|can)|what is a )/i.test(question);
   if (progress || chart) {
     const view = await readCurrentDashboardExportView(client);
     const cfg = PORTAL_V2[client], goal = (view.state as typeof view.state & { goal?: number }).goal ?? cfg.goal;
@@ -60,16 +69,19 @@ export async function answerDashboardQuestion(client: PortalClient, body: Assist
     return { answer: `${client.toUpperCase()} · Gift chart and coverage at the saved/default goal ${usd(goal)} (not an unsaved goal slider).\n\n${summary}\n\n${coverage.join("\n")}\n\nProspects listed, gifts needed and commitments secured are different measures. Coverage uses this dashboard’s existing GC2P seating owner, including its exclusions and ask rules.`, limited: false };
   }
   let facts = `Client: ${client.toUpperCase()}. No prospect facts loaded for this question. Do not invent client data.`;
-  const idMatch = /\bcptid\s*[:#]?\s*([1-9]\d{0,9})\b/i.exec(question);
-  const selectedId = idMatch ? Number(idMatch[1]) : body.recordId;
-  if (selectedId && Number.isInteger(selectedId) && selectedId <= 2147483647) {
+  if (recordScope && selectedId && Number.isInteger(selectedId) && selectedId <= 2147483647) {
     const p = await reconstructDashboardExport(client, { kind: "report", query: { fields: ["cptid","name","status","solicitor","solicitor2","campaignPledged","campaignReceived","notes"], filters: [{field:"cptid",op:"equals",value:String(selectedId)}], top: 1 } }, { title: "Selected prospect: saved facts and substantive notes" });
+    if (financial && !advice) {
+      const keep = p.cols.map((c,i) => /^(?:CPTID|Name|Campaign pledges|Campaign gifts received)$/.test(c.label) ? i : -1).filter(i=>i>=0);
+      const values = {...p, cols:keep.map(i=>p.cols[i]), sections:p.sections.map(section=>({...section,rows:section.rows.map(row=>keep.map(i=>row[i]))}))};
+      return { answer: `Selected prospect only — not a campaign-wide total.\n\n${payloadText(values,1)}\n\nCampaign pledges are pledge face values; received gifts are cash already received. Do not add the two together. No outstanding balance is calculated from this record report.`, limited:false };
+    }
     facts = `${facts}\n${payloadText(p, 1)}\n${p.sections.some(s => s.rows.length) ? "" : "No current record matched this CPTID. It may be merged or deleted. Do not invent a record."}`;
-  } else if (/\bportfolio|solicitor|assignments\b/.test(q)) {
+  } else if (!featureHelp && /\bportfolio|solicitor|assignments\b/.test(q)) {
     const m = /(?:portfolio\s+(?:for|of)|solicitor)\s+["“]?([^"”?!\n]{1,100})["”]?\s*[?!.]*$/i.exec(question);
     const p = await reconstructDashboardExport(client, { kind: "portfolio", solicitor: m?.[1]?.trim() ?? "", summary: !m }, {});
     facts = `${facts}\n${payloadText(p)}\nPortfolio selection includes effective primary OR secondary assignments. All statuses, not just screened pools. Rows may be truncated.`;
-  } else if (/\bprospect|donor|notes|record\b/.test(q) && !/^(?:how (?:do|should|can)|what is a )/i.test(q)) {
+  } else if (!featureHelp && /\bprospect|donor|notes|record\b/.test(q) && !/^(?:how (?:do|should|can)|what is a )/i.test(q)) {
     const m = /(?:find|search(?: for)?|prospect(?: named)?)\s+["“]([^"”]{1,100})["”]/i.exec(question);
     if (m) {
       const p = await reconstructDashboardExport(client, { kind: "report", query: { fields: ["cptid","name","status","solicitor","solicitor2","notes"], filters: [{field:"name",op:"contains",value:m[1]}], top: 21 } }, { title: "Matching saved prospects (bounded, not a full-file count)" });

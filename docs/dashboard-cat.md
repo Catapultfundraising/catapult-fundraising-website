@@ -99,3 +99,27 @@ $100 received and $300 outstanding; an overpaid pledge has $0 outstanding.
 Canonical values use integer cents and legacy values retain their existing
 number arithmetic. Exact current-value follow-ups (including outstanding)
 bypass AI through the actual authenticated route.
+
+## Preview ready-view parity (required, read-only)
+
+The production ready-view namespace is configuration-bound. This preview must
+match existing production read owners through branch-only values:
+
+```
+ENGAGE_SOURCE_IMPORT_URL=https://engage.catapultfr.com/api/source-import
+PVAS_SQL_EXISTING_RECORDS_ENABLED=1
+```
+
+Without those existing owner-mode values, JAG/CSNF/WCBHC/BAQ select direct-off
+instead of direct-on and PVAS selects legacy instead of canonical. The Preview
+cannot publish a missing namespace, and correctly shows no snapshot. Existing
+global Preview BLOB_STORE_ID (OIDC), service secret and portal URL are reused.
+Do not change VERCEL_ENV, call ready-refresh, prewarm, invalidate or enable
+publication. canPublish remains production-only; this branch only reads existing
+compatible ready views. Both nonsecret parity settings need branch-scoped
+approval and one subsequent build.
+
+Intent priority is feature instructions first, then selected-record references,
+then whole-campaign current values. For example, Where do I enter a pledge is
+feature help; What has this prospect pledged uses selected saved values, not
+whole-campaign totals; How should we ask for a pledge remains fundraising advice.
