@@ -68,8 +68,9 @@ async function owners(client: PortalClient) {
     case "imas": { const [s,t,m] = await Promise.all([import("../imas-data-store"),import("../imas-tracking"),import("./imas-export-model")]); return { records:s.getImasRecords,snapshot:s.getImasSnapshot,tracking:t.getImasTracking,index:m.indexPayload,record:m.recordPayload }; }
   }
 }
-export async function reconstructDashboardExport(client: PortalClient, rawIntent: unknown, presentation: { title?: unknown; subtitle?: unknown }): Promise<CurrentExportPayload> {
-  const intent = validateExportIntent(rawIntent), io = await owners(client);
+/** Shared authenticated callers only: the export and CAT routes authenticate before reading. */
+export async function readCurrentDashboardExportView(client: PortalClient) {
+  const io = await owners(client);
   // IMAS owns original client SQL, not the five-client direct-file lane. Its
   // existing ready owner supplies one validated records/state/tracking/snapshot
   // tuple. Registry membership is static authority, NEVER a disabled-mode flag.
@@ -89,6 +90,18 @@ export async function reconstructDashboardExport(client: PortalClient, rawIntent
   if (!paired && !pvasCanonicalEnabled(client) && (!revision || revision !== (tracking as unknown as {directSourceRevision?:string}).directSourceRevision)) throw new Error("Source changed while preparing export; reload and retry");
   const projection = currentRecordProjection(client, data, state, tracking);
   const notesFor = createProspectNotes({ records: data.records, prospects: state.prospects, tracking, overlay: buildOverlay(state.updates as UpdateRow[]) });
+  const snapshot = async () => {
+    const raw = paired ? paired.built.snapshot : await io.snapshot();
+    if (!raw) throw new Error("Current snapshot unavailable");
+    const source = paired ? raw : await directData(client, raw, "snapshot");
+    if (!paired && (source as unknown as {directSourceRevision?:string}).directSourceRevision !== revision) throw new Error("Source changed during export; reload and retry");
+    return currentDashboardSnapshot(client, { ...source, campaignGifts: state.gifts }, projection.index, tracking, state.updates as UpdateRow[]);
+  };
+  return { io, data, state, tracking, projection, notesFor, snapshot };
+}
+export async function reconstructDashboardExport(client: PortalClient, rawIntent: unknown, presentation: { title?: unknown; subtitle?: unknown }): Promise<CurrentExportPayload> {
+  const intent = validateExportIntent(rawIntent);
+  const {io,data,state,tracking,projection,notesFor,snapshot:readSnapshot} = await readCurrentDashboardExportView(client);
   const withNotes = (payload: CurrentExportPayload, rows: { cptid: number }[]): CurrentExportPayload => ({
     ...payload, cols: [...payload.cols, { label: PROSPECT_NOTES_LABEL }],
     sections: payload.sections.map(section => ({ ...section, rows: section.rows.map((row, i) => [...row, notesFor(rows[i].cptid)]) })),
@@ -140,11 +153,7 @@ export async function reconstructDashboardExport(client: PortalClient, rawIntent
       cols: fields.map(c => ({label:c.label,kind:c.kind==="usd"?"usd":c.kind==="num"&&c.id!=="cptid"?"num":"text"})),
       sections:[{rows:rows.map(r=>fields.map(c=>c.id==="cptid"?String(r.cptid??""):r[c.id]??""))}],notes:reportNotes(query,true) };
   }
-  const raw = paired ? paired.built.snapshot : await io.snapshot();
-  if (!raw) throw new Error("Current snapshot unavailable");
-  const source = paired ? raw : await directData(client, raw, "snapshot");
-  if (!paired && (source as unknown as {directSourceRevision?:string}).directSourceRevision !== revision) throw new Error("Source changed during export; reload and retry");
-  const snapshot = currentDashboardSnapshot(client, { ...source, campaignGifts: state.gifts }, projection.index, tracking, state.updates as UpdateRow[]);
+  const snapshot = await readSnapshot();
   try {
     const model = buildDashboardExportModel(client, {table:intent.table,parameters:intent.parameters,snapshot,index:projection.index,tracking});
     // Only constituent-level rows get prospect notes. Aggregate source/campaign

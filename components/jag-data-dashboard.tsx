@@ -23,6 +23,7 @@ import { BoardReviewAdmin } from "@/components/board-review/admin";
 import { useBoardReviewStaff, StaffSignIn } from "@/components/board-review/staff-tab";
 import { CrmProvider, DonorSearch, DownloadButtons, PeopleTable, indexPayload, downloadExport, downloadUrl, useCrm, type ExportKind } from "@/components/jag-data-crm";
 import { ReportBuilder } from "@/components/report-builder";
+import { DashboardCat } from "@/components/dashboard-cat";
 import { DashboardHelp } from "@/components/dashboard-help";
 import type { IndexRow } from "@/lib/jag-data-store";
 
@@ -650,6 +651,7 @@ function JagDashboardBody({ data: snapshot }: { data: JagSnapshot }) {
   return (
 
     <main className="min-h-screen bg-[rgb(var(--paper))]">
+      <DashboardCat client="jag" />
       <header className="bg-[rgb(var(--navy))] px-6 py-8 text-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-end justify-between gap-4">
           <div>

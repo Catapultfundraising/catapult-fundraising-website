@@ -1,0 +1,159 @@
+"use client";
+// One Campaign Studio companion, mounted above screen/tab content. Conversation
+// stays in memory while the drawer closes, and is discarded on account/campaign change.
+import { useEffect, useRef, useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { X } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import type { PortalClient } from "@/lib/portal-v2/clients";
+
+type Msg = { role: "user" | "assistant"; content: string };
+const STARTERS = [
+  "What is our campaign progress?",
+  "Show gift-chart coverage",
+  "Summarize campaign portfolios",
+  "How do I build and download a report?",
+  "How should we recruit a campaign chair?",
+];
+
+function Answer({ text }: { text: string }) {
+  return <div className="space-y-2">{text.split(/\n{2,}/).map((block, i) => {
+    const lines = block.split("\n").filter(Boolean);
+    if (lines.every((l) => /^\s*([-*•]|\d+[.)])\s+/.test(l))) return <ul key={i} className="list-disc space-y-1 pl-5">{lines.map((l, j) => <li key={j}>{l.replace(/^\s*([-*•]|\d+[.)])\s+/, "").replace(/\*\*/g, "")}</li>)}</ul>;
+    return <p key={i}>{block.replace(/\*\*/g, "")}</p>;
+  })}</div>;
+}
+
+/** A scope change unmounts the conversation and aborts both fetch/JSON continuations. */
+export function DashboardCat({ client }: { client: PortalClient }) {
+  const params = useSearchParams();
+  const rec = params.get("rec");
+  const recordId = rec && /^[1-9]\d{0,9}$/.test(rec) && Number(rec) <= 2147483647 ? Number(rec) : undefined;
+  return <EdgeConversation key={`dashboard-cat:${JSON.stringify([client, recordId ?? null])}`} client={client} recordId={recordId} />;
+}
+
+function EdgeConversation({ client, recordId }: { client: PortalClient; recordId?: number }) {
+  const [signedIn, setSignedIn] = useState(true);
+  const [open, setOpen] = useState(false);
+  const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [q, setQ] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [limited, setLimited] = useState(false);
+  const request = useRef<AbortController | null>(null);
+  const end = useRef<HTMLDivElement>(null);
+  const composer = useRef<HTMLTextAreaElement>(null);
+  const signInFocus = useRef(false);
+  useEffect(() => {
+    // Keep old bookmarked Ask links useful without a competing dashboard tab.
+    if (new URLSearchParams(window.location.search).get("tab") === "Ask") setOpen(true);
+    // Available even while a campaign record/help dialog owns keyboard focus.
+    const shortcut = (event: KeyboardEvent) => {
+      if (event.altKey && event.shiftKey && event.key.toLowerCase() === "e") {
+        event.preventDefault(); setOpen(true);
+      }
+    };
+    window.addEventListener("keydown", shortcut, true);
+    return () => { window.removeEventListener("keydown", shortcut, true); request.current?.abort(); request.current = null; };
+  }, []);
+  useEffect(() => { if (open) end.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [msgs, busy, open]);
+
+  function clear() {
+    request.current?.abort(); request.current = null;
+    setMsgs([]); setQ(""); setErr(""); setBusy(false); setLimited(false);
+  }
+  async function ask(text: string) {
+    const t = text.trim();
+    if (!signedIn || !t || request.current) return;
+    const controller = new AbortController(); request.current = controller;
+    const next = [...msgs, { role: "user" as const, content: t }];
+    setMsgs(next); setQ(""); setBusy(true); setErr("");
+    try {
+      const r = await fetch(`/api/${client}-data-assistant`, {
+        method: "POST", signal: controller.signal, headers: { "content-type": "application/json" },
+        body: JSON.stringify({ recordId, messages: next.slice(-10).map(m => ({...m, content:m.content.slice(0,2000)})) }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (request.current !== controller || controller.signal.aborted) return;
+      if(r.status===401||r.status===403||r.status===404){clear();setSignedIn(false);return;}
+      if (!r.ok || typeof j.answer !== "string" || !j.answer.trim()) {
+        setErr(typeof j.error === "string" ? j.error : "CAT could not answer. Please try again.");
+        setMsgs(msgs); setQ(t); return;
+      }
+      setMsgs([...next, { role: "assistant", content: j.answer }]); setLimited(!!j.limited);
+    } catch {
+      if (request.current !== controller || controller.signal.aborted) return;
+      setErr("Could not reach CAT. Please try again."); setMsgs(msgs); setQ(t);
+    } finally {
+      if (request.current === controller) { request.current = null; setBusy(false); }
+    }
+  }
+  return (
+    <Dialog.Root open={open} onOpenChange={setOpen}>
+      <Dialog.Trigger asChild>
+        <button type="button" aria-keyshortcuts="Alt+Shift+E" title="Ask CAT (Alt+Shift+E)" className="pointer-events-auto fixed bottom-4 right-4 z-[80] inline-flex min-h-12 items-center gap-2 rounded-full bg-[rgb(var(--navy))] px-5 py-3 text-sm font-semibold text-white shadow-lg outline-offset-4 hover:bg-[rgb(var(--navy-deep))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[rgb(var(--brass))] sm:bottom-6 sm:right-6">
+          <img src="/brand/cat-approved.png" alt="" width={36} height={36} className="h-9 w-9 rounded-full bg-white object-contain" />Ask CAT
+        </button>
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-[90] bg-[rgb(var(--navy))]/35" />
+        <Dialog.Content
+          className="fixed inset-x-0 bottom-0 z-[91] flex h-[min(44rem,100dvh)] max-h-[100dvh] flex-col bg-white text-[rgb(var(--ink))] shadow-2xl outline-none sm:inset-x-auto sm:bottom-6 sm:right-6 sm:top-6 sm:h-auto sm:w-[min(27rem,calc(100vw-3rem))]"
+          onOpenAutoFocus={(e) => { if (signedIn) { e.preventDefault(); composer.current?.focus(); } }}
+          onCloseAutoFocus={(e) => {
+            if (signInFocus.current) {
+              e.preventDefault(); signInFocus.current = false;
+              const input = document.getElementById("campaign-account-email");
+              input?.focus(); input?.scrollIntoView({ block: "center", behavior: "smooth" });
+            }
+          }}
+        >
+          <div className="border-b border-[rgb(var(--line))] px-5 py-4 pr-14">
+            <div className="flex items-center gap-3"><img src="/brand/cat-approved.png" alt="" width={48} height={48} className="h-12 w-12 rounded-xl bg-white object-contain"/><div><Dialog.Title className="text-xl font-semibold text-[rgb(var(--navy))]">CAT</Dialog.Title><p className="text-xs text-[rgb(var(--ink))]/65">Campaign Assistance Tool</p></div></div>
+            <Dialog.Description className="mt-1 text-xs leading-relaxed text-[rgb(var(--ink))]/65">
+              {client.toUpperCase()} · Read-only preview. Answers use Catapult guidance and this dashboard’s saved facts. Check important advice before acting.
+            </Dialog.Description>
+            <Dialog.Close asChild><button type="button" aria-label="Close Ask CAT" className="absolute right-3 top-3 inline-flex h-10 w-10 items-center justify-center text-[rgb(var(--ink))]/65 hover:bg-[rgb(var(--paper))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[rgb(var(--brass))]"><X aria-hidden="true" className="h-5 w-5" /></button></Dialog.Close>
+          </div>
+          {!signedIn ? <div className="flex-1 space-y-4 p-5">
+            <h3 className="font-semibold text-[rgb(var(--navy))]">Your dashboard session needs attention.</h3>
+            <p className="text-sm leading-relaxed">Your session has expired or access was denied. Reload this dashboard and sign in again. Chat has been cleared.</p>
+            <Dialog.Close asChild><button type="button" onClick={() => window.location.reload()} className="min-h-11 bg-[rgb(var(--navy))] px-4 py-2 text-sm font-semibold text-white">Reload dashboard</button></Dialog.Close>
+          </div> : <>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">
+              {!msgs.length && <div className="mb-5 space-y-3">
+                <p className="text-sm text-[rgb(var(--ink))]/70">{recordId ? `Ask about the selected prospect (CPTID ${recordId}), or your campaign. Switching records clears chat.` : "Ask about campaign progress, gift-chart coverage, portfolios, report help or fundraising. Open a prospect record for questions about their substantive notes."}</p>
+                <div className="flex flex-col items-start gap-2">{STARTERS.map((s) => <button key={s} type="button" disabled={busy} onClick={() => void ask(s)} className="min-h-10 border-l-2 border-[rgb(var(--brass))] bg-[rgb(var(--paper))] px-3 py-2 text-left text-xs leading-relaxed text-[rgb(var(--navy))] hover:bg-[rgb(var(--brass))]/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[rgb(var(--brass))]">{s}</button>)}</div>
+              </div>}
+              <div role="log" aria-label="Conversation with CAT" aria-live="polite" aria-relevant="additions text" className="space-y-4">
+                {msgs.map((m, i) => <div key={i} className={m.role === "user" ? "ml-5 bg-[rgb(var(--navy))] px-3 py-3 text-sm leading-relaxed text-white" : "mr-2 border-l-2 border-[rgb(var(--brass))] bg-[rgb(var(--paper))] px-3 py-3 text-sm leading-relaxed"}>
+                  <p className={`mb-1 text-xs font-semibold ${m.role === "user" ? "text-white/70" : "text-[rgb(var(--ink))]/55"}`}>{m.role === "user" ? "You" : "CAT"}</p>
+                  {m.role === "user" ? <p className="whitespace-pre-wrap break-words">{m.content}</p> : <div className="break-words"><Answer text={m.content} /></div>}
+                </div>)}
+              </div>
+              {busy && <p role="status" className="mt-4 text-sm text-[rgb(var(--ink))]/65">CAT is thinking…</p>}
+              {limited && !busy && <p className="mt-3 text-xs text-[rgb(var(--ink))]/60">CAT’s AI is unavailable. This is limited guidance, not a verified answer about your records.</p>}
+              <div ref={end} />
+            </div>
+            <div className="border-t border-[rgb(var(--line))] p-4">
+              {err && <p role="alert" className="mb-3 text-sm text-red-700">{err}</p>}
+              <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); void ask(q); }}>
+                <label className="min-w-0 flex-1"><span className="sr-only">Your question for CAT</span>
+                  <textarea ref={composer} rows={2} className="w-full resize-none border border-[rgb(var(--line))] px-3 py-2 text-base outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[rgb(var(--brass))]" placeholder="Ask CAT a question…" value={q} maxLength={2000} onChange={(e) => setQ(e.target.value)} />
+                </label>
+                <button type="submit" disabled={busy || !q.trim()} className="min-h-11 bg-[rgb(var(--navy))] px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">Ask CAT</button>
+              </form>
+              <div className="mt-2 flex items-center justify-between gap-3 text-xs text-[rgb(var(--ink))]/60">
+                <span>Read-only: CAT cannot change records, gifts or assignments. Questions and bounded saved facts use the existing AI service. Chat is kept only in this page.</span>
+                {(msgs.length > 0 || busy) && <button type="button" onClick={clear} className="shrink-0 underline">Clear chat</button>}
+              </div>
+            </div>
+          </>}
+          <p className="shrink-0 border-t border-[rgb(var(--line))] px-4 py-3 text-xs leading-relaxed text-[rgb(var(--ink))]/60">
+            CAT derives its answers from Catapult’s extensive library of campaign and fundraising knowledge.
+          </p>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}

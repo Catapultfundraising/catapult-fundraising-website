@@ -1,0 +1,87 @@
+# Employee CAT — review-only integration
+
+This branch adds the approved CAT cat icon and Launch-style drawer to JAG, CSNF,
+PVAS, WCBHC, BAQ and IMAS employee dashboards. It does **not** merge Launch PR214,
+Engage PR121, or their authentication/store changes.
+
+## Access and data boundaries
+
+- Six fixed `/api/{client}-data-assistant` POST routes call that dashboard's existing
+  `is*DataAuthed` validator, before parsing or reading data, and again before returning.
+- Same-origin JSON, streamed 24,000-byte request cap; exact body keys
+  `{messages, recordId?}`; 1–10 messages, user/assistant only, 2,000 characters each.
+  No browser-supplied client, prompt, facts, SQL, destination or action fields.
+- Read owners are extracted unchanged from `reconstructDashboardExport` into
+  `readCurrentDashboardExportView`. Original/direct/canonical revision and freshness
+  fences, manual overlays, effective assignment/ask rules and substantive-note
+  projection are retained. Failed/partial source reads refuse to answer.
+- Exact progress bypasses AI and uses `campaignByLevel`, the Campaign Progress
+  calculation owner. Secured commitments, received cash and pledge face value are
+  labeled separately. This view does not supply a separate outstanding-balance
+  figure; CAT says so rather than inventing one.
+- Exact gift-chart coverage uses each client's actual GC2P owner, including its
+  cutoff levels. It reports prospects *listed*, not gifts secured or cash. This is
+  the saved/default campaign goal, not an unsaved goal slider.
+- Selected record questions use the current report reconstruction and substantive
+  notes. Open the record, supply `CPTID 123`, or search `Find "Full Name"`.
+  Portfolio summaries include both effective assignment columns; `Portfolio for
+  Full Name` selects a solicitor. Context rows/text are bounded and explicitly partial.
+- CAT cannot save records, gifts, notes or assignments. No new write operations,
+  database objects, provider accounts, permissions, fixtures, analytics or persistence.
+- Chat lives in page memory. Closing preserves it; clearing, denial, client/record
+  changes and page exit discard it and abort/fence pending replies.
+
+## Approved existing-provider connection
+
+Paired backend route: `/api/employee-cat-assist` on a fresh Engage branch, not the
+Launch store route. Exact service body `{client,system,messages}`; existing
+`Authorization: Bearer PORTAL_WRITE_SECRET`. That route calls the existing configured
+OpenAI provider with no SQL, action dispatcher, tools or campaign actor.
+
+Website preview needs **branch-scoped only**:
+
+```
+ENGAGE_EMPLOYEE_ASSIST_URL=https://<paired-engage-preview>/api/employee-cat-assist
+```
+
+Only HTTPS `engage.catapultfr.com` or `catapult-calling-*.vercel.app` is accepted,
+with the exact path above and no query/hash/credentials. No direct OpenAI fallback,
+new key or provider is added. An unset/unreachable URL produces a clearly labeled
+limited-guidance response. A fresh deployment is required after configuration.
+Do not configure production or merge either PR without Anthony's separate approval.
+
+Website previews retain existing Vercel SSO protection **and** existing dashboard
+sign-in. Engage preview protection was read-only checked as disabled; its service
+bearer remains mandatory. Never put bypass/service credentials in a URL or screenshot.
+
+## Knowledge provenance
+
+The approved icon, cleaned 24-topic guidance, redacted public website corpus,
+retrieval and prompt rules are selectively copied from Launch branch `a451539`;
+no raw internal SharePoint/transcript corpus, tenant data, Launch store or ACL code.
+Knowledge loads server-only. This is a snapshot; future knowledge updates should
+keep both assistant surfaces in parity, without importing Launch's unfinished work.
+
+## Bounded verification
+
+```
+node scripts/test-dashboard-cat.cjs
+CAT_QA_MODULES=/tmp/cat-ui/node_modules node scripts/qa-dashboard-cat.cjs
+node scripts/test-export-authority.cjs
+node scripts/test-prospect-export-notes.cjs
+node scripts/test-portfolio.cjs
+npx tsc --noEmit
+npm run build
+```
+
+`qa-dashboard-cat.cjs` needs externally installed Playwright/esbuild and Chromium;
+it bundles the actual component with a navigation shim and fictional API responses.
+It does not sign in or read a hosted dashboard. Its before/after screenshots are
+clearly marked synthetic and are **not proof of hosted client data acceptance**.
+No package/lockfile changes are required for QA.
+
+Known repository baseline: `npm run lint` opens first-time interactive ESLint
+setup; no global configuration was added. `test-campaign-ledger.cjs` has a stale
+expected-payload assertion that excludes the now-required `Prospect notes` column;
+the identical assertion fails against exact main `53f8559`. Do not remove notes
+or weaken projection to make that stale assertion pass.
