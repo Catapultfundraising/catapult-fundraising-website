@@ -6,7 +6,7 @@ import { buildHouseChart as buildGiftChart } from "./house-chart";
 
 export type Leader = { name: string; role: string; bio: string };
 export type BudgetLine = { label: string; amount: number };
-export type NamingOpp = { name: string; amount: number };
+export type NamingOpp = { name: string; amount: number; status?: "available" | "reserved" | "committed" | "review" };
 export type Faq = { q: string; a: string };
 export type SurveyResponse = { id: string; who: string; date: string; answers: Record<string, string>; comments?: string };
 export type CampaignInfo = {
@@ -89,6 +89,8 @@ export function generateFaq(i: CampaignInfo, goal: number, chart?: GiftChart): F
   const org = i.orgName || todo("organization name");
   const c = chart ?? (goal > 0 ? buildGiftChart(goal) : undefined);
   const lead = c?.rows.find((r) => r.level);
+  // Unversioned legacy rows retain their prior availability; new parsed rows always carry a status.
+  const availableNaming = i.naming.filter(n => n.status === undefined || n.status === "available");
   const faq: Faq[] = [
     { q: `What is ${org}?`, a: [i.mission && clean(i.mission), i.story && clean(i.story)].filter(Boolean).join(" ") || todo("short description of the organization") },
     { q: "What is the campaign for?", a: i.project ? clean(i.project) : todo("what the campaign will fund") },
@@ -98,7 +100,7 @@ export function generateFaq(i: CampaignInfo, goal: number, chart?: GiftChart): F
     { q: "What is the timeline?", a: i.timeline ? clean(i.timeline) : todo("campaign start, public launch and completion dates") },
     { q: "Can I make a pledge and pay over time?", a: `Yes. Pledges can be paid over up to ${i.pledgeYears} years. Please talk with ${i.contactName || todo("campaign contact")} about what works for you.` },
     { q: "Are gifts tax-deductible?", a: `Please talk with your own tax adviser. ${org} should confirm its tax status and receipting language here: ${todo("tax status statement, approved by your finance team or counsel")}` },
-    { q: "Will there be naming opportunities?", a: i.naming.length ? "Yes. Current opportunities: " + i.naming.map((n) => `${n.name} (${usd(n.amount)})`).join("; ") + ". Naming terms are set by the organization." : todo("naming opportunities and amounts, or remove this question") },
+    { q: "Will there be naming opportunities?", a: i.naming.length ? availableNaming.length ? "Yes. Current opportunities: " + availableNaming.map((n) => `${n.name} (${usd(n.amount)})`).join("; ") + ". Naming terms are set by the organization." : "No naming opportunities are currently listed as available. Contact the campaign office about recognition options." : todo("naming opportunities and amounts, or remove this question") },
     { q: "Who is leading the campaign?", a: i.leadership.length ? i.leadership.map((l) => `${l.name}${l.role ? `, ${l.role}` : ""}`).join("; ") + "." : todo("campaign chair or leadership") },
     { q: "How can I help?", a: `Consider a gift or pledge, introduce us to someone who cares about this work, or join the campaign effort. Contact ${i.contactName || todo("contact name")}${i.contactEmail ? ` at ${i.contactEmail}` : ""}.` },
     ...i.extraFaqs.filter((f) => has(f.q) && has(f.a)),

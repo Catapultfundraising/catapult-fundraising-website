@@ -1,6 +1,6 @@
 "use client";
 // Campaign planning kit panels for the client dashboard: campaign info, case + FAQ, survey call, website.
-import { POWERED_BY, clientBrand, safeLogo } from "@/lib/campaign-platform/onboarding";
+import { POWERED_BY, clientBrand, safeLogo, parseNamingInventory } from "@/lib/campaign-platform/onboarding";
 import { logoDimensions } from "@/lib/demo-dashboard/export";
 import { useMemo, useState } from "react";
 import { buildHouseChart as buildGiftChart } from "@/lib/campaign-platform/house-chart";
@@ -51,7 +51,7 @@ export function CampaignInfoPanel({ info, goal, onInfo, onGoal }: PlanProps) {
           <label className="block"><span className={lab}>Results or impact, one per line (with numbers and year)</span><textarea className={inp} rows={3} value={info.impact.join("\n")} onChange={(e) => set("impact", e.target.value.split("\n").filter((x) => x.trim()))} /></label>
           <label className="block"><span className={lab}>Budget, one per line as: Item | amount</span><textarea className={inp} rows={3} placeholder="Construction | 3000000" value={info.budget.map((b) => `${b.label} | ${b.amount}`).join("\n")} onChange={(e) => set("budget", e.target.value.split("\n").map((l) => l.split("|")).filter((p) => p[0]?.trim() && Number(p[1]?.replace(/[^0-9.]/g, ""))).map((p) => ({ label: p[0].trim(), amount: Number(p[1].replace(/[^0-9.]/g, "")) })))} /></label>
           <label className="block"><span className={lab}>Leadership, one per line as: Name | Role | Short bio</span><textarea className={inp} rows={3} value={info.leadership.map((l) => `${l.name} | ${l.role} | ${l.bio}`).join("\n")} onChange={(e) => set("leadership", e.target.value.split("\n").map((l) => l.split("|").map((x) => x.trim())).filter((p) => p[0]).map((p) => ({ name: p[0], role: p[1] ?? "", bio: p.slice(2).join(" | ") })))} /></label>
-          <label className="block"><span className={lab}>Naming opportunities, one per line as: Name | amount</span><textarea className={inp} rows={3} value={info.naming.map((n) => `${n.name} | ${n.amount}`).join("\n")} onChange={(e) => set("naming", e.target.value.split("\n").map((l) => l.split("|")).filter((p) => p[0]?.trim() && Number(p[1]?.replace(/[^0-9.]/g, ""))).map((p) => ({ name: p[0].trim(), amount: Number(p[1].replace(/[^0-9.]/g, "")) })))} /></label>
+          <label className="block"><span className={lab}>Naming opportunities, one per line as: Name | amount | available/reserved/committed</span><textarea className={inp} rows={3} value={info.naming.map((n) => `${n.name} | ${n.amount} | ${n.status ?? "available"}`).join("\n")} onChange={(e) => set("naming", parseNamingInventory(e.target.value))} /></label>
         </div>
       </section>
       <section className={card}>

@@ -2,8 +2,7 @@
 import { useState } from "react";
 import type { TenantRecord } from "@/lib/campaign-platform/tenant";
 import { withInfo, type CampaignInfo } from "@/lib/campaign-platform/campaign-info";
-import { setupOf, essentialGaps, setupChecklist, safeLogo, safeWebUrl, safeColor, fundingSummary, MAX_ATTACHMENT_BYTES, clientBrand, type SetupAttachment } from "@/lib/campaign-platform/onboarding";
-import { buildHouseChart } from "@/lib/campaign-platform/house-chart";
+import { setupOf, essentialGaps, setupChecklist, safeLogo, safeWebUrl, safeColor, fundingSummary, MAX_ATTACHMENT_BYTES, clientBrand, setupGiftChartRows, parseNamingInventory, type SetupAttachment } from "@/lib/campaign-platform/onboarding";
 import { downloadTable } from "@/lib/demo-dashboard/export";
 const steps = ["Organization", "Campaign", "Case for support", "Budget & plans", "Naming & recognition", "People & approvals", "Review"];
 const input = "mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm";
@@ -22,11 +21,11 @@ export function CampaignOnboarding({ tenant, onChange, onClose, saveStatus, onRe
  const patch = (x: Partial<typeof setup>, i = info) => setInfo({ ...i, setup: { ...setup, ...x } });
  const value = (key: string, val: string, mapped?: keyof CampaignInfo) => {
   let next = mapped ? { ...info, [mapped]: val } : info;
-  if (key === "budget" || key === "naming") { const rows=val.split("\n").map(l=>l.split("|").map(x=>x.trim())).filter(p=>p[0]&&p[1]&&Number.isFinite(Number(p[1].replace(/[$,]/g,"")))&&Number(p[1].replace(/[$,]/g,""))>=0); next=key==="budget" ? {...next,budget:rows.map(p=>({label:p[0],amount:Number(p[1].replace(/[$,]/g,""))}))} : {...next,naming:rows.map(p=>({name:p[0],amount:Number(p[1].replace(/[$,]/g,""))}))}; }
+  if (key === "budget" || key === "naming") { const rows=val.split("\n").map(l=>l.split("|").map(x=>x.trim())).filter(p=>p[0]&&p[1]&&Number.isFinite(Number(p[1].replace(/[$,]/g,"")))&&Number(p[1].replace(/[$,]/g,""))>=0); next=key==="budget" ? {...next,budget:rows.map(p=>({label:p[0],amount:Number(p[1].replace(/[$,]/g,""))}))} : {...next,naming:parseNamingInventory(val)}; }
   patch({ values: { ...v, [key]: val } }, next);
  };
  const field = (key: string, label: string, options: { core?: keyof CampaignInfo; area?: boolean; type?: string; choices?: string[]; required?: boolean; hint?: string } = {}) => {
-  const val = options.core ? String(info[options.core] ?? "") : v[key] ?? (key === "primary" ? "#0E1E31" : key === "accent" ? "#B28C46" : key === "budget" ? info.budget.map(b=>`${b.label} | ${b.amount}`).join("\n") : key === "naming" ? info.naming.map(n=>`${n.name} | ${n.amount} | available`).join("\n") : "");
+  const val = options.core ? String(info[options.core] ?? "") : v[key] ?? (key === "primary" ? "#0E1E31" : key === "accent" ? "#B28C46" : key === "budget" ? info.budget.map(b=>`${b.label} | ${b.amount}`).join("\n") : key === "naming" ? info.naming.map(n=>`${n.name} | ${n.amount} | ${n.status ?? "available"}`).join("\n") : "");
   return <label key={key} className={options.area ? "block sm:col-span-2" : "block"}><span className="text-sm font-semibold">{label}{options.required ? " *" : ""}</span>{options.choices ? <select className={input} value={val} onChange={e => value(key,e.target.value,options.core)}><option value="">Choose / skip for now</option>{options.choices.map(x => <option key={x} value={x}>{x}</option>)}</select> : options.area ? <textarea className={input} rows={3} maxLength={15000} value={val} onChange={e => value(key,e.target.value,options.core)} /> : <input className={input} type={options.type ?? "text"} maxLength={1000} value={val} onChange={e => value(key,e.target.value,options.core)} />}{options.hint && <span className="mt-1 block text-xs text-gray-600">{options.hint}</span>}</label>;
  };
  const money = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: /^[A-Z]{3}$/.test(v.currency ?? "") ? v.currency : "USD", maximumFractionDigits: 0 });
@@ -73,7 +72,7 @@ export function CampaignOnboarding({ tenant, onChange, onClose, saveStatus, onRe
    <p className="text-sm sm:col-span-2 bg-[#F5F2EC] p-3">Planning review: cash {money(funding.cash)} + outstanding pledges {money(funding.outstanding)} + other secured {money(funding.other)} = {money(funding.total)} total secured. Remaining goal gap: {money(funding.gap)}. Not a cash-raised figure; does not alter the donor dashboard.</p>
   </>}
   {step===4 && <>
-   {field("naming","Naming inventory, amounts and availability",{area:true,hint:"One opportunity per line: name | amount | available/reserved/committed. Or upload your inventory below."})}{field("recognition","Recognition policy and approval process",{area:true})}
+   {field("naming","Naming inventory, amounts and availability",{area:true,hint:"One opportunity per line: name | amount | available/reserved/committed. Only available entries appear as current opportunities in donor drafts. Blank or unknown statuses require review. Or upload your inventory below."})}{field("recognition","Recognition policy and approval process",{area:true})}
    <label className="text-sm font-semibold">Pledge payment period (years)<input className={input} type="number" min={1} max={10} value={info.pledgeYears} onChange={e => setInfo({...info,pledgeYears:Math.max(1,Math.min(10,Number(e.target.value)||1))})}/></label>
    {field("restrictions","Gift restrictions / terms",{area:true})}{field("publication","Anonymity and permission to publish names / amounts",{area:true,hint:"Record your policy. Default: no permission inferred. Donor names and notes never go into the public campaign page."})}
   </>}
@@ -86,7 +85,7 @@ export function CampaignOnboarding({ tenant, onChange, onClose, saveStatus, onRe
    <div><h3 className="font-semibold">Completion checklist</h3><ul className="mt-2 text-sm space-y-1">{setupChecklist(info).map(x=><li key={x.label}>{x.done?"✓":"○"} {x.label}{!x.done&&" — optional, return later"}</li>)}</ul></div>
    {gaps.length>0&&<p className="text-sm text-amber-800">Essentials still needed: {gaps.join(", ")}</p>}
    {urlErrors.length>0&&<p role="alert" className="text-red-700 text-sm">Correct or clear these URLs: {urlErrors.join(", ")}. Use http:// or https://.</p>}
-   <div><h3 className="font-semibold">Sample branded gift chart</h3><p className="text-sm text-gray-600 mb-3">Uses your current goal. The same branding applies to reports and Gift Chart to Prospects. Attribution stays on every printed page.</p><div className="flex gap-2">{(["pdf","xlsx"] as const).map(format=><button key={format} className={button} onClick={async()=>{setBusy(true);setErr("");try{await downloadTable({brand:clientBrand(info,tenant.name),title:"Suggested Gift Chart",cols:[{label:"Gift level",money:true},{label:"Gifts needed"},{label:"Prospects needed"}],rows:buildHouseChart(tenant.goal).rows.map(r=>[r.level??"Smaller gifts",r.gifts??"Many",r.prospects??"Many"])},format);}catch{setErr("Could not prepare this download. Please try again.");}finally{setBusy(false);}}}>Download sample {format.toUpperCase()}</button>)}</div></div>
+   <div><h3 className="font-semibold">Sample branded gift chart</h3><p className="text-sm text-gray-600 mb-3">Uses your current goal. The same branding applies to reports and Gift Chart to Prospects. Attribution stays on every printed page.</p><div className="flex gap-2">{(["pdf","xlsx"] as const).map(format=><button key={format} className={button} onClick={async()=>{setBusy(true);setErr("");try{await downloadTable({brand:clientBrand(info,tenant.name),title:"Suggested Gift Chart",cols:[{label:"Gift level",money:true},{label:"Gifts needed"},{label:"Prospects needed"}],rows:setupGiftChartRows(tenant.goal).map(r=>[r.level??"Smaller gifts",r.gifts??"Many",r.prospects??"Many"])},format);}catch{setErr("Could not prepare this download. Please try again.");}finally{setBusy(false);}}}>Download sample {format.toUpperCase()}</button>)}</div></div>
    {v.currency&&!/^[A-Z]{3}$/.test(v.currency)&&<p role="alert" className="text-red-700 text-sm">Enter a three-letter uppercase currency code, or clear the field to use USD.</p>}
    <p className="text-sm">{files.length} supporting files retained privately. Approval labels do not publish files. Review all donor materials before sharing.</p>
   </div>}

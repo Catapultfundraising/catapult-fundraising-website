@@ -1,5 +1,6 @@
 // Private, versioned campaign setup. Optional on old records; no migration rewrites.
-import type { CampaignInfo } from "./campaign-info";
+import { seatGiftChart } from "@/lib/demo-dashboard/gift-chart-seating";
+import type { CampaignInfo, NamingOpp } from "./campaign-info";
 import type { TenantRecord } from "./tenant";
 export const POWERED_BY = "Powered by Catapult Launch · catapultfr.com";
 export const POWERED_URL = "https://catapultfr.com";
@@ -27,3 +28,10 @@ export function setupChecklist(i: CampaignInfo): { label: string; done: boolean 
 /** Setup funding is planning context only. It never mutates the donor ledger. */
 export function fundingSummary(t: TenantRecord) { const v = setupOf(t.info).values; const received = t.gifts.filter(g => g.kind === "gift").reduce((a,g) => a+g.amount,0), pledges = t.gifts.filter(g => g.kind === "pledge").reduce((a,g) => a+g.amount,0); const amount = (s?: string) => Number.isFinite(Number(s)) && Number(s) >= 0 ? Number(s) : 0; const cash = v.fundingSource === "setup" ? amount(v.cash) : received, outstanding = v.fundingSource === "setup" ? amount(v.pledges) : pledges, other = amount(v.otherFunding); return { cash, outstanding, other, total: cash+outstanding+other, gap: Math.max(0,t.goal-cash-outstanding-other) }; }
 export function campaignSizeError(c: unknown): string | null { return new TextEncoder().encode(JSON.stringify(c)).length > MAX_CAMPAIGN_BYTES ? "Campaign is too large to save. Remove an attachment or use a smaller file (3.5MB total campaign limit)." : null; }
+
+/** Use the displayed Gift Chart + GC2P owner, not the separate planning house chart. */
+export const setupGiftChartRows = (goal: number) => seatGiftChart(goal, []).map(seat => seat.row);
+/** Raw text stays in setup.values.naming; this typed projection retains donor-facing availability. */
+export function parseNamingInventory(raw: string): NamingOpp[] {
+ return raw.split("\n").map(line=>line.split("|").map(part=>part.trim())).filter(p=>p[0]&&p[1]&&Number.isFinite(Number(p[1].replace(/[$,]/g,"")))&&Number(p[1].replace(/[$,]/g,""))>=0).map(p=>({name:p[0],amount:Number(p[1].replace(/[$,]/g,"")),status:(["available","reserved","committed"].includes(p[2]?.toLowerCase())?p[2].toLowerCase():"review") as NamingOpp["status"]}));
+}
