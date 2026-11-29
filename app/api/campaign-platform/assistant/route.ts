@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { getStore, currentSession } from "@/lib/campaign-platform/server";
 import { retrieve, campaignContext, buildAssistantPrompt, fallbackAnswer, cleanHistory, type ChatMsg } from "@/lib/campaign-platform/assistant";
 
+import { complete } from "@/lib/campaign-platform/ai-complete";
 import { retrieveWebsite } from "@/lib/campaign-platform/website-knowledge.server";
 
 export const dynamic = "force-dynamic";
@@ -13,18 +14,6 @@ export const maxDuration = 60;
 
 // The AI call runs where a key already exists: OPENAI_API_KEY on this project if ever set, otherwise Catapult Engage
 // (bearer PORTAL_WRITE_SECRET, same channel as the campaign store). No new secret is needed.
-async function complete(system: string, messages: ChatMsg[],actor:Session,ref?:CampaignRef): Promise<string | null> {
-  const key = process.env.OPENAI_API_KEY;
-  if (key) {
-    const r = await fetch("https://api.openai.com/v1/chat/completions", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-      body: JSON.stringify({ model: process.env.OPENAI_MODEL || "gpt-4o-mini", temperature: 0.3, max_tokens: 700, messages: [{ role: "system", content: system }, ...messages] }) });
-    const j = await r.json().catch(() => ({})); return r.ok ? (j.choices?.[0]?.message?.content ?? null) : null;
-  }
-  const secret = process.env.PORTAL_WRITE_SECRET; if (!secret) return null;
-  const url = process.env.ENGAGE_CAMPAIGN_URL || "https://engage.catapultfr.com/api/campaign-platform";
-  const r = await fetch(url, { method: "POST", cache: "no-store", headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" }, body: JSON.stringify({ action: "assist", system, messages, actor, ref }) });
-  const j = await r.json().catch(() => ({})); return r.ok && typeof j.text === "string" ? j.text : null;
-}
 
 export async function POST(req: Request) {
   const s = await currentSession(); if (!s) return NextResponse.json({ error: "Sign in to Ask CAT" }, { status: 401 });

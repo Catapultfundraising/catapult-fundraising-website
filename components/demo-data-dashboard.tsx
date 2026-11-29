@@ -38,7 +38,7 @@ export interface DashboardData {
     info?: CampaignInfo; onInfo?: (i: CampaignInfo) => void; onGoal?: (g: number) => void; raised?: number;
     onAddPerson: (name: string, extra: { city?: string; email?: string; ask?: number; solicitor?: string }) => void; onAddGift: (donor: string, amount: number, kind: "gift" | "pledge", date: string | null) => void;
     /** Campaign Studio assistant: the saved campaign id and whether the user is signed in. */
-    campaignId?: string; signedIn?: boolean };
+    campaignId?: string; ownerTenant?: string; signedIn?: boolean };
 }
 const DEFAULT_DATA: DashboardData = { org: DEMO_ORG_LABEL, campaign: DEMO_CAMPAIGN, asOf: DEMO_AS_OF, goal: 5_000_000, donors: DEMO_DONORS };
 const DataC = createContext<DashboardData>(DEFAULT_DATA);
@@ -722,7 +722,7 @@ export function DemoDataDashboard({ data = DEFAULT_DATA }: { data?: DashboardDat
           {tab === "Add + Upload" && (tenant ? <TenantAdd /> : <AddUpload />)}
           {tab === "Prospect Ratings" && <Ratings />}
           {tab === "Campaign Prospects" && <CampaignProspects />}
-          {tenant?.info && tenant.onInfo && tenant.onGoal && (() => { const pp = { readOnly:tenant.readOnly, info: tenant.info, goal: data.goal, raised: tenant.raised ?? 0, onInfo: tenant.onInfo, onGoal: tenant.onGoal }; return <>
+          {tenant?.info && tenant.onInfo && tenant.onGoal && (() => { const pp = { campaignId:tenant.campaignId, ownerTenant:tenant.ownerTenant, readOnly:tenant.readOnly, info: tenant.info, goal: data.goal, raised: tenant.raised ?? 0, onInfo: tenant.onInfo, onGoal: tenant.onGoal }; return <>
             {(tab as string) === "Campaign Info" && <CampaignInfoPanel {...pp} />}{(tab as string) === "Case + FAQ" && <CaseFaqPanel {...pp} />}{(tab as string) === "Survey Call" && <SurveyPanel {...pp} />}{(tab as string) === "Website" && <WebsitePanel {...pp} />}</>; })()}
         </SafeBoundary>
         {!tenant && <p className="mt-10 text-xs text-[rgb(var(--ink))]/50">Sample dashboard for demonstration. All names, figures, emails and phone numbers are fictional. Campaign commitments are shown separately from historical giving.</p>}

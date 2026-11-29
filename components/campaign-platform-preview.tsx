@@ -294,7 +294,7 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
       onAssign: (id, patch) => commit(applyEdit(tenant, id, patch)), onNotes: (id, notes) => commit(applyNotes(tenant, id, notes)),
       info: withInfo({ orgName: tenant.name, ...tenant.info }), raised: dash?.raised ?? 0, onInfo: (i) => commit({ ...tenant, info: i }), onGoal: (g) => commit({ ...tenant, goal: g }),
       onAddPerson: (n, x) => commit(addPerson(tenant, n, x)), onAddGift: (d, a, k, dt) => commit(addGift(tenant, d, a, k, dt)),
-      campaignId: tenant.id, signedIn: !!who, readOnly,
+      campaignId: tenant.id, ownerTenant: tenant.access?.tenantId, signedIn: !!who, readOnly,
     },
   } : null), [tenant, who]); // eslint-disable-line react-hooks/exhaustive-deps
 

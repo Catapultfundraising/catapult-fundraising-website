@@ -1,5 +1,6 @@
 "use client";
 // Campaign planning kit panels for the client dashboard: campaign info, case + FAQ, survey call, website.
+import { NarrativeEditor, WebsitePhotos } from "@/components/campaign-narrative-editor";
 import { authorizeCampaignDownload } from "@/lib/campaign-platform/client-access";
 import { POWERED_BY, clientBrand, safeLogo, parseNamingInventory } from "@/lib/campaign-platform/onboarding";
 import { logoDimensions } from "@/lib/demo-dashboard/export";
@@ -7,7 +8,7 @@ import { useMemo, useState } from "react";
 import { buildHouseChart as buildGiftChart } from "@/lib/campaign-platform/house-chart";
 import { type CampaignInfo, type Faq, type SurveyQuestion, generateCase, generateFaq, missing, suggestFacts, surveyScript, tally, usd, websiteHtml } from "@/lib/campaign-platform/campaign-info";
 
-export type PlanProps = { readOnly?: boolean; info: CampaignInfo; goal: number; raised: number; onInfo: (i: CampaignInfo) => void; onGoal: (g: number) => void };
+export type PlanProps = { campaignId?: string; ownerTenant?: string; readOnly?: boolean; info: CampaignInfo; goal: number; raised: number; onInfo: (i: CampaignInfo) => void; onGoal: (g: number) => void };
 
 const card = "rounded-xl border border-[rgb(var(--line))] bg-white p-5";
 const inp = "w-full rounded-md border border-[rgb(var(--line))] px-2 py-1.5 text-sm";
@@ -72,13 +73,14 @@ export function CampaignInfoPanel({ readOnly = false, info, goal, onInfo, onGoal
 export async function wordBlob(title: string, blocks: { h?: string; p: string[] }[], info?: CampaignInfo) {
   const d = await import("docx");
   const brand = clientBrand(info, info?.orgName || "Campaign"), primary = brand.primary.slice(1), accent = brand.accent.slice(1);
-  const kids: InstanceType<typeof d.Paragraph>[] = [new d.Paragraph({ heading: d.HeadingLevel.TITLE, children: [new d.TextRun({ text: title, font: "Georgia", color: primary })] })];
+  const kids: InstanceType<typeof d.Paragraph>[] = [new d.Paragraph({ heading: d.HeadingLevel.TITLE, children: [new d.TextRun({ text: title, font: "Fraunces", color: primary })] })];
+  kids.push(new d.Paragraph({ spacing: { after: 240 }, border: { bottom: { color: accent, size: 12, space: 8, style: d.BorderStyle.SINGLE } }, children: [new d.TextRun({ text: brand.org + (info?.projectName ? " · " + info.projectName : ""), font: "Manrope", size: 19, color: "5A6675" })] }));
   if (safeLogo(brand.logo)) kids.unshift(new d.Paragraph({ children: [new d.ImageRun({ type: "png", data: Uint8Array.from(atob(brand.logo!.split(",")[1]), c => c.charCodeAt(0)), transformation: logoDimensions(brand.logo) })] }));
-  for (const b of blocks) { if (b.h) kids.push(new d.Paragraph({ heading: d.HeadingLevel.HEADING_2, spacing: { before: 280 }, children: [new d.TextRun({ text: b.h, font: "Georgia", color: accent, bold: true })] })); for (const p of b.p) kids.push(new d.Paragraph({ spacing: { after: 140 }, children: [new d.TextRun({ text: p, font: "Calibri", size: 22 })] })); }
-  return d.Packer.toBlob(new d.Document({ sections: [{ properties: { page: { margin: { bottom: 900 } } }, footers: { default: new d.Footer({ children: [new d.Paragraph({ alignment: d.AlignmentType.CENTER, children: [new d.TextRun({ text: POWERED_BY + " · Page ", size: 16 }), new d.TextRun({ children: [d.PageNumber.CURRENT], size: 16 })] })] }) }, children: kids }] }));
+  for (const b of blocks) { if (b.h) kids.push(new d.Paragraph({ heading: d.HeadingLevel.HEADING_2, spacing: { before: 280 }, children: [new d.TextRun({ text: b.h, font: "Fraunces", color: accent, bold: true })] })); for (const p of b.p) kids.push(new d.Paragraph({ spacing: { after: 180, line: 320 }, children: [new d.TextRun({ text: p, font: "Manrope", size: 22 })] })); }
+  return d.Packer.toBlob(new d.Document({ styles: { default: { document: { run: { font: "Manrope", size: 22, color: primary }, paragraph: { spacing: { after: 180, line: 320 } } } } }, sections: [{ properties: { page: { margin: { bottom: 900 } } }, footers: { default: new d.Footer({ children: [new d.Paragraph({ alignment: d.AlignmentType.CENTER, children: [new d.TextRun({ text: POWERED_BY + " · Page ", size: 16 }), new d.TextRun({ children: [d.PageNumber.CURRENT], size: 16 })] })] }) }, children: kids }] }));
 }
 
-export function CaseFaqPanel({ readOnly = false, info, goal, onInfo }: PlanProps) {
+export function CaseFaqPanel({ readOnly = false, info, goal, onInfo, campaignId, ownerTenant }: PlanProps) {
   const cs = useMemo(() => generateCase(info, goal), [info, goal]);
   const faq = useMemo(() => generateFaq(info, goal), [info, goal]);
   const chart = useMemo(() => (goal > 0 ? buildGiftChart(goal) : null), [goal]);
@@ -90,7 +92,8 @@ export function CaseFaqPanel({ readOnly = false, info, goal, onInfo }: PlanProps
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold text-[rgb(var(--navy))]">Case for support</h2>
           <button type="button" className={btn} onClick={async () => save(`${fname(info.orgName)}-Case-Summary.docx`, wordBlob(cs.title, cs.sections.map((s) => ({ h: s.heading || undefined, p: s.paras })), info))}>Download Word</button></div>
         <p className="mb-3 text-sm text-[rgb(var(--ink))]/65">{flags ? `${flags} item${flags > 1 ? "s" : ""} still marked [ADD: ...]. Fill them on the Campaign Info tab.` : "No open items."} Review every claim before it goes to a donor. You approve all facts, and your own counsel reviews gift language.</p>
-        {cs.sections.map((s, n) => <div key={n}>{s.heading && <h3 className="mt-4 font-semibold text-[rgb(var(--navy))]">{s.heading}</h3>}{s.paras.map((p, j) => <p key={j} className={`mt-1 text-sm ${p.includes("[ADD:") ? "text-amber-800" : ""}`}>{p}</p>)}</div>)}
+        <NarrativeEditor kind="case" {...{info, goal, onInfo, readOnly, campaignId, ownerTenant}} />
+        {cs.sections.map((s, n) => <div key={n}>{s.heading && <h3 className="mt-4 font-semibold text-[rgb(var(--navy))]">{s.heading}</h3>}{s.paras.map((p, j) => <p key={j} className={`mt-3 max-w-prose text-[15px] leading-7 ${p.includes("[ADD:") ? "text-amber-800" : ""}`}>{p}</p>)}</div>)}
       </section>
       <section className={card}>
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold text-[rgb(var(--navy))]">Frequently asked questions</h2>
@@ -127,15 +130,17 @@ export function SurveyPanel({ readOnly = false, info, onInfo }: PlanProps) {
   );
 }
 
-export function WebsitePanel({ readOnly = false, info, goal, raised }: PlanProps) {
-  const [thermo, setThermo] = useState(true);
+export function WebsitePanel({ readOnly = false, info, goal, raised, onInfo, campaignId, ownerTenant }: PlanProps) {
+  const thermo = info.websiteSettings?.showThermometer ?? true;
   const html = useMemo(() => websiteHtml(info, goal, raised, thermo), [info, goal, raised, thermo]);
   return (
     <section className={card}>
       <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold text-[rgb(var(--navy))]">Campaign website</h2>
         <button type="button" className={btn} onClick={() => save(`${fname(info.orgName)}-campaign-page.html`, new Blob([html], { type: "text/html" }))}>Download page</button></div>
       <p className="mb-3 text-sm text-[rgb(var(--ink))]/65">A one-page public site built from your case and FAQ, with a gift or pledge button that emails your campaign contact. It shows no donor or prospect names. Unfinished sections are left out. You decide where and when to publish it. Downloading does not publish anything.</p>
-      <label className="mb-3 flex items-center gap-2 text-sm"><input disabled={readOnly} type="checkbox" checked={thermo} onChange={(e) => setThermo(e.target.checked)} /> Show progress bar ({usd(raised)} of {usd(goal)})</label>
+      <WebsitePhotos {...{info,goal,onInfo,readOnly,campaignId,ownerTenant}} />
+      <NarrativeEditor kind="website" {...{info,goal,onInfo,readOnly,campaignId,ownerTenant}} />
+      <label className="mb-3 flex items-center gap-2 text-sm"><input disabled={readOnly} type="checkbox" checked={thermo} onChange={(e) => onInfo({ ...info, websiteSettings: { showThermometer: e.target.checked } })} /> Show progress bar ({usd(raised)} of {usd(goal)})</label>
       <iframe title="Website preview" sandbox="" srcDoc={html} className="h-[520px] w-full rounded-lg border border-[rgb(var(--line))]" />
     </section>
   );
