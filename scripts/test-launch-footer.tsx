@@ -12,13 +12,16 @@ for(const label of ["Catapult Fundraising","Services","Insights","Get in Touch",
 }
 const links=[...html.matchAll(/<a\b[^>]*>/g)].map(m=>m[0]);
 const publicLinks=links.filter(x=>x.includes('https://catapultfr.com/'));
-assert.equal(publicLinks.length,27);
+assert.equal(publicLinks.length,28);
 for(const link of publicLinks){assert.match(link,/target="_blank"/);assert.match(link,/rel="noopener noreferrer"/);assert.match(link,/referrerPolicy="no-referrer"/);}
 assert.match(html,/href="https:\/\/catapultshares.com"[^>]*target="_blank"[^>]*rel="noopener noreferrer"/);
+assert.match(html,/href="https:\/\/catapultfr.com\/webinars"/);
+assert.ok(html.includes("2027 Webinars"));assert.ok(!ordinary.includes("2027 Webinars"));
+assert.equal([...ordinary.matchAll(/<a\b[^>]*>/g)].filter(m=>/href="\//.test(m[0])).length,27);
 assert.match(ordinary,/href="\/services\/capital-campaign"/);
 assert.doesNotMatch(ordinary,/referrerPolicy="no-referrer"/);
 assert.doesNotMatch(html,/<script|data-prefetch|googletagmanager|apollo\.io|hs-scripts/i);
 const source=fs.readFileSync("components/site-footer.tsx","utf8");
 assert.doesNotMatch(source,/CookieConsent|useEffect|analytics|connect\(/);
 assert.ok(fs.readFileSync("components/campaign-platform-preview.tsx","utf8").includes("<SiteFooter privatePortal />"));
-console.log("PASS full shared footer:27 public-page links; private safe anchors; contact/client login; default local links unchanged; no provider dependencies");
+console.log("PASS full shared footer:28 public-page links; private safe anchors; contact/client login; default local links unchanged; no provider dependencies");

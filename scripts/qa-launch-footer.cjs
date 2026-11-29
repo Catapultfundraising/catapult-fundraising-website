@@ -18,7 +18,7 @@ let browser,proxy;
  await footer.getByRole("link",{name:"Capital Campaign Consulting",exact:true}).waitFor();
  for(const width of [1440,390]){await page.setViewportSize({width,height:1000});await footer.scrollIntoViewIfNeeded();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await footer.screenshot({path:dir+"/footer-"+width+".png"});}
  const anchors=await footer.locator('a[href^="https://catapultfr.com/"]').evaluateAll(xs=>xs.map(a=>({href:a.href,target:a.target,rel:a.rel,policy:a.referrerPolicy})));
- assert.equal(anchors.length,27);for(const a of anchors){assert.equal(a.target,"_blank");assert.equal(a.rel,"noopener noreferrer");assert.equal(a.policy,"no-referrer");}
+ assert.equal(anchors.length,28);for(const a of anchors){assert.equal(a.target,"_blank");assert.equal(a.rel,"noopener noreferrer");assert.equal(a.policy,"no-referrer");}
  await new Promise((resolve,reject)=>{const qa=spawn(process.execPath,["scripts/qa-campaign-preview-privacy.cjs"],{env:{...process.env,CP_PRIVACY_QA_ORIGIN:"https://localhost:3443"},stdio:"inherit"});qa.on("exit",code=>code===0?resolve():reject(Error("privacy QA failed "+code)));});
  assert.deepEqual(errors,[]);fs.writeFileSync(dir+"/result.json",JSON.stringify({pass:true,actualBuiltFooter:true,safeLinks:anchors.length,viewportNoOverflow:[1440,390],initialInviteScrubbed:true,pageErrors:errors},null,2));console.log("PASS actual built shared footer desktop/mobile safe links + existing accepted-consent token/privacy QA");
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{if(browser)await browser.close();if(proxy)proxy.close();app.kill()});
