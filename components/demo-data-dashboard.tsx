@@ -18,6 +18,7 @@ import { DEMO_TABS, DEMO_HELP_TOPICS, demoSearch, demoTopicForTab, type DemoTab 
 import { downloadTable, type Cell, type ExportBrand } from "@/lib/demo-dashboard/export";
 import { exampleRatings, RATING_DONE, RATING_MEMBERS } from "@/lib/demo-dashboard/ratings";
 import { CampaignInfoPanel, CaseFaqPanel, SurveyPanel, WebsitePanel } from "@/components/campaign-planning";
+import { clientBrand } from "@/lib/campaign-platform/onboarding";
 import type { CampaignInfo } from "@/lib/campaign-platform/campaign-info";
 import { FIELDS, DEFAULT_SETUP, runReport, seatGiftChart, type FieldKey, type ReportSetup } from "@/lib/demo-dashboard/logic";
 
@@ -43,7 +44,7 @@ const DEFAULT_DATA: DashboardData = { org: DEMO_ORG_LABEL, campaign: DEMO_CAMPAI
 const DataC = createContext<DashboardData>(DEFAULT_DATA);
 const useData = () => useContext(DataC);
 const solicitorList = (d: DashboardData) => (d.tenant ? [...new Set(d.donors.flatMap((x) => [x.solicitor, x.solicitor2 ?? ""]).filter(Boolean))].sort() : [...SOLICITORS]);
-const brandOf = (d: DashboardData): ExportBrand | undefined => (d.tenant ? { org: d.org, mark: "" } : undefined);
+const brandOf = (d: DashboardData): ExportBrand | undefined => (d.tenant ? clientBrand(d.tenant.info, d.org) : undefined);
 const isMine = (d: Donor, s: string) => d.solicitor === s || d.solicitor2 === s;
 
 // ---------- session-only edits ----------

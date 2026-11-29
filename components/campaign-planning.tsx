@@ -1,5 +1,7 @@
 "use client";
 // Campaign planning kit panels for the client dashboard: campaign info, case + FAQ, survey call, website.
+import { POWERED_BY, clientBrand, safeLogo } from "@/lib/campaign-platform/onboarding";
+import { logoDimensions } from "@/lib/demo-dashboard/export";
 import { useMemo, useState } from "react";
 import { buildHouseChart as buildGiftChart } from "@/lib/campaign-platform/house-chart";
 import { type CampaignInfo, type Faq, type SurveyQuestion, generateCase, generateFaq, missing, suggestFacts, surveyScript, tally, usd, websiteHtml } from "@/lib/campaign-platform/campaign-info";
@@ -66,11 +68,13 @@ export function CampaignInfoPanel({ info, goal, onInfo, onGoal }: PlanProps) {
   );
 }
 
-async function wordBlob(title: string, blocks: { h?: string; p: string[] }[]) {
+export async function wordBlob(title: string, blocks: { h?: string; p: string[] }[], info?: CampaignInfo) {
   const d = await import("docx");
-  const kids: InstanceType<typeof d.Paragraph>[] = [new d.Paragraph({ heading: d.HeadingLevel.TITLE, children: [new d.TextRun({ text: title, font: "Georgia", color: "0E1E31" })] })];
-  for (const b of blocks) { if (b.h) kids.push(new d.Paragraph({ heading: d.HeadingLevel.HEADING_2, spacing: { before: 280 }, children: [new d.TextRun({ text: b.h, font: "Georgia", color: "B28C46", bold: true })] })); for (const p of b.p) kids.push(new d.Paragraph({ spacing: { after: 140 }, children: [new d.TextRun({ text: p, font: "Calibri", size: 22 })] })); }
-  return d.Packer.toBlob(new d.Document({ sections: [{ children: kids }] }));
+  const brand = clientBrand(info, info?.orgName || "Campaign"), primary = brand.primary.slice(1), accent = brand.accent.slice(1);
+  const kids: InstanceType<typeof d.Paragraph>[] = [new d.Paragraph({ heading: d.HeadingLevel.TITLE, children: [new d.TextRun({ text: title, font: "Georgia", color: primary })] })];
+  if (safeLogo(brand.logo)) kids.unshift(new d.Paragraph({ children: [new d.ImageRun({ type: "png", data: Uint8Array.from(atob(brand.logo!.split(",")[1]), c => c.charCodeAt(0)), transformation: logoDimensions(brand.logo) })] }));
+  for (const b of blocks) { if (b.h) kids.push(new d.Paragraph({ heading: d.HeadingLevel.HEADING_2, spacing: { before: 280 }, children: [new d.TextRun({ text: b.h, font: "Georgia", color: accent, bold: true })] })); for (const p of b.p) kids.push(new d.Paragraph({ spacing: { after: 140 }, children: [new d.TextRun({ text: p, font: "Calibri", size: 22 })] })); }
+  return d.Packer.toBlob(new d.Document({ sections: [{ properties: { page: { margin: { bottom: 900 } } }, footers: { default: new d.Footer({ children: [new d.Paragraph({ alignment: d.AlignmentType.CENTER, children: [new d.TextRun({ text: POWERED_BY + " · Page ", size: 16 }), new d.TextRun({ children: [d.PageNumber.CURRENT], size: 16 })] })] }) }, children: kids }] }));
 }
 
 export function CaseFaqPanel({ info, goal, onInfo }: PlanProps) {
@@ -83,13 +87,13 @@ export function CaseFaqPanel({ info, goal, onInfo }: PlanProps) {
     <div className="space-y-6">
       <section className={card}>
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold text-[rgb(var(--navy))]">Case for support</h2>
-          <button type="button" className={btn} onClick={async () => save(`${fname(info.orgName)}-Case-Summary.docx`, await wordBlob(cs.title, cs.sections.map((s) => ({ h: s.heading || undefined, p: s.paras }))))}>Download Word</button></div>
+          <button type="button" className={btn} onClick={async () => save(`${fname(info.orgName)}-Case-Summary.docx`, await wordBlob(cs.title, cs.sections.map((s) => ({ h: s.heading || undefined, p: s.paras })), info))}>Download Word</button></div>
         <p className="mb-3 text-sm text-[rgb(var(--ink))]/65">{flags ? `${flags} item${flags > 1 ? "s" : ""} still marked [ADD: ...]. Fill them on the Campaign Info tab.` : "No open items."} Review every claim before it goes to a donor. You approve all facts, and your own counsel reviews gift language.</p>
         {cs.sections.map((s, n) => <div key={n}>{s.heading && <h3 className="mt-4 font-semibold text-[rgb(var(--navy))]">{s.heading}</h3>}{s.paras.map((p, j) => <p key={j} className={`mt-1 text-sm ${p.includes("[ADD:") ? "text-amber-800" : ""}`}>{p}</p>)}</div>)}
       </section>
       <section className={card}>
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold text-[rgb(var(--navy))]">Frequently asked questions</h2>
-          <button type="button" className={btn} onClick={async () => save(`${fname(info.orgName)}-FAQs.docx`, await wordBlob(`${info.orgName || "Campaign"} FAQs`, faq.map((f) => ({ p: [`Q: ${f.q}`, `A: ${f.a}`] }))))}>Download Word</button></div>
+          <button type="button" className={btn} onClick={async () => save(`${fname(info.orgName)}-FAQs.docx`, await wordBlob(`${info.orgName || "Campaign"} FAQs`, faq.map((f) => ({ p: [`Q: ${f.q}`, `A: ${f.a}`] })), info))}>Download Word</button></div>
         {faq.map((f: Faq, n) => <div key={n} className="mt-3 text-sm"><p className="font-semibold">{f.q}</p><p className={f.a.includes("[ADD:") ? "text-amber-800" : ""}>{f.a}</p></div>)}
         <div className="mt-5 grid gap-2 md:grid-cols-[1fr_1fr_auto]"><input className={inp} placeholder="Add your own question" value={q} onChange={(e) => setQ(e.target.value)} /><input className={inp} placeholder="Answer" value={a} onChange={(e) => setA(e.target.value)} /><button type="button" className={btn2} disabled={!q.trim() || !a.trim()} onClick={() => { onInfo({ ...info, extraFaqs: [...info.extraFaqs, { q, a }] }); setQ(""); setA(""); }}>Add</button></div>
       </section>
@@ -107,7 +111,7 @@ export function SurveyPanel({ info, onInfo }: PlanProps) {
     <div className="space-y-6">
       <section className={card}>
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold text-[rgb(var(--navy))]">Survey call</h2>
-          <button type="button" className={btn} onClick={async () => save(`${fname(info.orgName)}-Survey-Call.docx`, await wordBlob(`${info.orgName || "Campaign"} Donor Assessment Survey Call`, surveyScript(info).split("\n\n").map((p) => ({ p: [p] }))))}>Download call script</button></div>
+          <button type="button" className={btn} onClick={async () => save(`${fname(info.orgName)}-Survey-Call.docx`, await wordBlob(`${info.orgName || "Campaign"} Donor Assessment Survey Call`, surveyScript(info).split("\n\n").map((p) => ({ p: [p] })), info))}>Download call script</button></div>
         <p className="mb-3 text-sm text-[rgb(var(--ink))]/65">Standard donor-assessment questions you can edit. Use it as a call script, log each person's answers below, and watch the results build. This version is for calls you make yourself. It does not send emails or texts.</p>
         <ol className="space-y-2 text-sm">{qs.map((q, n) => <li key={q.id} className="rounded border border-[rgb(var(--line))] p-2"><textarea className={inp} rows={2} value={q.text} onChange={(e) => setQs(qs.map((x) => (x.id === q.id ? { ...x, text: e.target.value } : x)))} aria-label={`Question ${n + 1}`} />{q.options && <p className="mt-1 text-xs text-[rgb(var(--ink))]/55">{q.options.join(" · ")}</p>}</li>)}</ol>
       </section>
