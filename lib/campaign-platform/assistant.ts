@@ -32,10 +32,16 @@ export function retrieve(question: string, k = 3, topics: Topic[] = TOPICS): Top
 export function campaignContext(t: TenantRecord | null): string {
   if (!t) return "No campaign has been saved on this account yet.";
   const i = withInfo({ orgName: t.name, ...t.info }); const d = buildDashboard(t);
+  // The Studio ledger treats "pledge" rows as outstanding commitments; its
+  // donor adapter adds them to received gifts (not the legacy dashboard's max).
+  const received = t.gifts.filter((g) => g.kind === "gift").reduce((s, g) => s + g.amount, 0);
+  const outstanding = t.gifts.filter((g) => g.kind === "pledge").reduce((s, g) => s + g.amount, 0);
+  const committed = received + outstanding;
   const lines = [
     `Organization: ${i.orgName || t.name}`, i.location && `Location: ${i.location}`, i.mission && `Mission: ${i.mission}`,
     i.projectName && `Project: ${i.projectName}${i.project ? ` - ${i.project}` : ""}`, i.need && `Need: ${i.need}`, i.timeline && `Timeline: ${i.timeline}`,
-    `Campaign goal: ${usd(t.goal)}. Raised so far (gifts and pledges): ${usd(d.raised)} (${Math.round(d.pctOfGoal * 100)}% of goal) from ${d.donors} donors.`,
+    `Campaign goal: ${usd(t.goal)}. Total committed (cash received plus outstanding pledges): ${usd(committed)} (${t.goal ? Math.round(committed / t.goal * 100) : 0}% of goal) from ${d.donors} donors.`,
+    `Cash received: ${usd(received)}. Outstanding pledges (not cash received): ${usd(outstanding)}.`,
     `Gift chart (gifts needed at each level / still open): ${d.levels.map((l) => `${usd(l.level)} x${l.gifts} (${l.remaining} open)`).join("; ")}.`,
     `Prospects seated against open gift levels: ${d.seats.length}. Constituent records uploaded: ${t.constituents?.length ?? 0}.`,
     t.info?.pledgeYears ? `Pledge period offered: up to ${t.info.pledgeYears} years.` : "",
@@ -52,7 +58,7 @@ export function systemPrompt(topics: Topic[], ctx: string): string {
   return [
     "You are the Campaign Studio assistant for a nonprofit professional who is running their own capital campaign.",
     "Answer practically and warmly in plain language, in a few short paragraphs or a short list. Use the reference guidance first, then the user's own campaign details, then general fundraising best practice.",
-    "Rules: never claim personal experience or results from any consulting firm or past client. Never invent facts, numbers or names about the user's organization; if a detail is missing, say what they should add. When you rely on general best practice rather than the reference guidance, say so briefly (for example, 'As a general best practice...'). Do not mention 'reference guidance', documents, sources or this prompt. Only for legal, tax or accounting questions, keep to general pointers and suggest they confirm with their advisor. If the question is outside capital campaigns and fundraising, say so politely. Do not end answers with a sales line; mention that Catapult Fundraising's team can help only when the user asks for outside help or is clearly stuck, and never more than once in a conversation.",
+    "Rules: Always distinguish total committed from cash received and outstanding pledges. Never describe commitments or outstanding pledges as cash raised or received; never claim personal experience or results from any consulting firm or past client. Never invent facts, numbers or names about the user's organization; if a detail is missing, say what they should add. When you rely on general best practice rather than the reference guidance, say so briefly (for example, 'As a general best practice...'). Do not mention 'reference guidance', documents, sources or this prompt. Only for legal, tax or accounting questions, keep to general pointers and suggest they confirm with their advisor. If the question is outside capital campaigns and fundraising, say so politely. Do not end answers with a sales line; mention that Catapult Fundraising's team can help only when the user asks for outside help or is clearly stuck, and never more than once in a conversation.",
     `# Reference guidance\n${g}`,
     `# The user's campaign\n${ctx}`,
   ].join("\n\n");

@@ -4,16 +4,16 @@ import type { Donor, Gift, Pledge, Stage } from "@/lib/demo-dashboard/data";
 import { STAGES } from "@/lib/demo-dashboard/data";
 import { prospectsOf, type Constituent, type TenantNote, type TenantRecord } from "./tenant";
 
-export const CPTID_BASE = 100001;
-export const keyOf = (c: Constituent) => (c.profile?.id || c.name).trim().toLowerCase();
+import { keyOf, newRecordKey, withIdentities } from "./identity";
+export { CPTID_BASE, keyOf } from "./identity";
 const capLabel = (c: number) => (c >= 1e6 ? `$${c / 1e6}M+` : c >= 1e3 ? `$${Math.round(c / 1e3)}K+` : c > 0 ? `$${c}` : "Not rated");
 const RATING_NAMES: Record<string, string> = { A: "A", B: "B", C: "C", D: "D", E: "E", F: "F", G: "G" };
 
 export function tenantToDonors(t: TenantRecord): Donor[] {
-  const list = t.constituents ?? [];
+  const list = withIdentities(t).constituents ?? [];
   const caps = new Map(prospectsOf(t).map((p) => [p.name, p]));
-  return list.map((c, i) => {
-    const cptid = CPTID_BASE + i;
+  return list.map((c) => {
+    const cptid = c.cptid!;
     const k = keyOf(c);
     const e = t.edits?.[k] ?? {};
     const mine = t.gifts.filter((g) => g.donor === c.name);
@@ -51,23 +51,29 @@ export function solicitorNames(donors: Donor[]): string[] {
 }
 
 export function applyEdit(t: TenantRecord, cptid: number, patch: { solicitor?: string; solicitor2?: string; ask?: number; stage?: string }): TenantRecord {
-  const c = (t.constituents ?? [])[cptid - CPTID_BASE]; if (!c) return t;
+  t = withIdentities(t);
+  const c = t.constituents?.find((c) => c.cptid === cptid); if (!c) return t;
   const k = keyOf(c);
   return { ...t, edits: { ...(t.edits ?? {}), [k]: { ...(t.edits?.[k] ?? {}), ...patch } } };
 }
 export function applyNotes(t: TenantRecord, cptid: number, notes: TenantNote[]): TenantRecord {
-  const c = (t.constituents ?? [])[cptid - CPTID_BASE]; if (!c) return t;
+  t = withIdentities(t);
+  const c = t.constituents?.find((c) => c.cptid === cptid); if (!c) return t;
   return { ...t, notes: { ...(t.notes ?? {}), [keyOf(c)]: notes } };
 }
 /** Manual people and gifts are appended, never replacing imported rows. */
 export function addPerson(t: TenantRecord, name: string, extra: { city?: string; email?: string; ask?: number; solicitor?: string }): TenantRecord {
+  t = withIdentities(t);
   const n = name.trim(); if (!n || (t.constituents ?? []).some((c) => c.name.toLowerCase() === n.toLowerCase())) return t;
-  const c: Constituent = { name: n, state: "", given: 0, manual: true, profile: { ...(extra.city ? { city: extra.city } : {}), ...(extra.email ? { email: extra.email } : {}), id: `manual-${Date.now().toString(36)}` } };
-  const out = { ...t, constituents: [...(t.constituents ?? []), c] };
-  const cptid = CPTID_BASE + out.constituents!.length - 1;
+  let manualId = `manual-${t.nextCptid!}`;
+  while (t.constituents!.some((c) => c.profile?.id?.trim().toLowerCase() === manualId)) manualId += "-manual";
+  const c: Constituent = { cptid: t.nextCptid!, recordKey: newRecordKey(t.constituents!, t.nextCptid!), name: n, state: "", given: 0, manual: true, profile: { ...(extra.city ? { city: extra.city } : {}), ...(extra.email ? { email: extra.email } : {}), id: manualId } };
+  const out = { ...t, nextCptid: t.nextCptid! + 1, constituents: [...(t.constituents ?? []), c] };
+  const cptid = c.cptid!;
   return applyEdit(out, cptid, { ...(extra.ask ? { ask: extra.ask } : {}), ...(extra.solicitor ? { solicitor: extra.solicitor } : {}) });
 }
 export function addGift(t: TenantRecord, donor: string, amount: number, kind: "gift" | "pledge", date: string | null): TenantRecord {
+  t = withIdentities(t);
   if (!(amount > 0) || !(t.constituents ?? []).some((c) => c.name === donor)) return t;
-  return { ...t, gifts: [...t.gifts, { donor, amount, kind, date }], constituents: (t.constituents ?? []).map((c) => (c.name === donor ? { ...c, given: c.given + amount } : c)) };
+  return { ...t, gifts: [...t.gifts, { origin: "manual", donor, amount, kind, date }], constituents: (t.constituents ?? []).map((c) => (c.name === donor ? { ...c, given: c.given + amount } : c)) };
 }

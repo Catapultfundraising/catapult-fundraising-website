@@ -8,13 +8,15 @@ import { campaignByLevel, type PortalGift, type CampaignLevel } from "@/lib/port
 export type TenantRecord = { id: string; name: string; goal: number; createdAt: string; gifts: Gift[]; prospects: Prospect[]; constituents?: Constituent[];
   /** Manual edits made in the dashboard, keyed by constituent key. They always win over imported values. */
   edits?: Record<string, ConstituentEdit>; notes?: Record<string, TenantNote[]>;
+  /** Persisted high-water mark: never reuse a removed person's caller-facing ID. */
+  nextCptid?: number;
   /** Campaign information, case/FAQ inputs, survey call questions and responses. */
   info?: import("./campaign-info").CampaignInfo };
 export type ConstituentEdit = { solicitor?: string; solicitor2?: string; ask?: number; stage?: string };
 export type TenantNote = { id: string; cptid: number; date: string; kind: string; note: string; by: string; at: string; editedBy?: string; editedAt?: string };
-export type Constituent = { name: string; state: string; given: number; profile?: Record<string, string>; lifetime?: number; largest?: number; excluded?: string; ds?: DsResult; manual?: boolean };
+export type Constituent = { cptid?: number; recordKey?: string; name: string; state: string; given: number; profile?: Record<string, string>; lifetime?: number; largest?: number; excluded?: string; ds?: DsResult; manual?: boolean };
 export type DsResult = { rating: string; capacity: number; source: "sample" | "donorsearch"; confidence: "high" | "review" };
-export type Gift = { donor: string; amount: number; kind: "gift" | "pledge"; date: string | null };
+export type Gift = { origin?: "import" | "manual"; donor: string; amount: number; kind: "gift" | "pledge"; date: string | null };
 export type Prospect = { name: string; capacity: number; ds?: DsResult; given?: number };
 
 export type FieldMap = Record<string, number>; // field -> column index (-1 = not mapped)
@@ -126,9 +128,12 @@ export function buildGifts(rows: string[][], m: FieldMap) {
         excluded: yes(get(r, "deceased")) ? "Deceased" : /do not solicit|do not contact/i.test(dnc) ? "Do not solicit" : undefined };
       people.set(key, c);
     }
+    if (c.name.trim().toLowerCase() !== donor.trim().toLowerCase()) {
+      problems.push(`Row ${i + 2}: the same Prospect ID has conflicting names`); return;
+    }
     if (amount === 0) return;
     const k = get(r, "kind").toLowerCase();
-    gifts.push({ donor: c.name, amount, kind: k.includes("pledge") ? "pledge" : "gift", date: get(r, "date") || null });
+    gifts.push({ origin: "import", donor: c.name, amount, kind: k.includes("pledge") ? "pledge" : "gift", date: get(r, "date") || null });
     c.given += amount;
   });
   return { gifts, constituents: [...people.values()], problems };

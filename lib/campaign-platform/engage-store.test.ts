@@ -28,3 +28,24 @@ test("save then sign out and back in returns the same campaign, and only that te
   assert.equal(got.length, 1); assert.deepEqual(got[0], rec("c1"));
   assert.equal((await s.listCampaigns((await s.verify("b@x.invalid", "x"))!)).length, 0);
 });
+
+test("reviewed refresh identities, overlays and gift provenance survive Engage JSON save/reload", async () => {
+  const { reviewRefresh } = await import("./refresh");
+  const { applyEdit, tenantToDonors } = await import("./adapter");
+  const { readTable, autoMap, GIFT_FIELDS } = await import("./tenant");
+  fakeEngage(); const store = new EngageStore();
+  await store.createAccount("refresh@example.invalid", "fictional-password", "refresh-only");
+  const session = (await store.verify("refresh@example.invalid", "x"))!;
+  const base = applyEdit(rec("same-campaign"), 100001, { solicitor: "Keep", ask: 55 });
+  const f = readTable("Prospect ID,Addressee / full name,Campaign gift or pledge amount\nA,A New,90\nB,B New,20");
+  base.constituents![0].profile = { id: "A" };
+  const merged = reviewRefresh(base, f.rows, autoMap(f.headers, GIFT_FIELDS)).campaign;
+  await store.saveCampaign(session, merged);
+  const loaded = (await store.listCampaigns(session))[0];
+  assert.deepEqual(loaded, JSON.parse(JSON.stringify(merged)));
+  assert.deepEqual(tenantToDonors(loaded), tenantToDonors(merged));
+  assert.equal(loaded.id, "same-campaign");
+  assert.equal(loaded.nextCptid, 100003);
+  assert.equal(loaded.gifts.find((g) => g.donor === "B New")?.origin, "import");
+  assert.equal(tenantToDonors(loaded)[0].solicitor, "Keep");
+});

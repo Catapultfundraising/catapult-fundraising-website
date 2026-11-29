@@ -1,7 +1,7 @@
 "use client";
 
 // Slice 1 of the DIY campaign platform: upload -> map fields -> preview -> generated dashboard (gift chart + GC2P).
-// Runs fully in the browser; the finished "tenant" is kept in this browser's localStorage only.
+// Browser copy plus signed-in account persistence; assistant context is processed server-side.
 import { useEffect, useMemo, useState } from "react";
 import { formatDollars } from "@/lib/gift-chart";
 import {
@@ -11,6 +11,8 @@ import {
 import { withInfo } from "@/lib/campaign-platform/campaign-info";
 import { DemoDataDashboard, type DashboardData } from "@/components/demo-data-dashboard";
 import { tenantToDonors, applyEdit, applyNotes, addPerson, addGift } from "@/lib/campaign-platform/adapter";
+import { withIdentities } from "@/lib/campaign-platform/identity";
+import { reviewRefresh } from "@/lib/campaign-platform/refresh";
 import { enrichTenant, enrichedCsv, sampleProvider } from "@/lib/campaign-platform/enrich";
 
 const NAVY = "#15212e"; const GOLD = "#b28c46";
@@ -59,12 +61,16 @@ function UploadStep<F extends { key: string; label: string; required: boolean; h
   );
 }
 
-export function CampaignPlatformPreview() {
+export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh?: boolean }) {
   const [name, setName] = useState("Sample Community Foundation");
   const [goal, setGoal] = useState(2_500_000);
   const [gt, setGt] = useState<Table>(null); const [gm, setGm] = useState<FieldMap>({});
   const [progress, setProgress] = useState<[number, number] | null>(null);
   const [tenant, setTenant] = useState<TenantRecord | null>(null);
+  const [refreshOpen, setRefreshOpen] = useState(false);
+  const [rt, setRt] = useState<Table>(null);
+  const [rm, setRm] = useState<FieldMap>({});
+  const [nameFallback, setNameFallback] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
 
   const [who, setWho] = useState<string | null>(null); const [em, setEm] = useState(""); const [pw, setPw] = useState(""); const [msg, setMsg] = useState("");
@@ -75,7 +81,7 @@ export function CampaignPlatformPreview() {
   async function signIn() {
     const r = await fetch("/api/campaign-platform/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: em, password: pw }) });
     const j = await r.json(); if (!r.ok) { setMsg(j.error ?? "Sign-in failed"); return; }
-    setWho(j.email); setPw(""); setMsg("");
+    setWho(j.email); setPw(""); setMsg(""); clearRefresh();
     const c = await fetch("/api/campaign-platform/campaigns").then((x) => x.json()).catch(() => ({}));
     if (c.campaigns?.[0]) setTenant(c.campaigns[0]); else { setTenant(null); localStorage.removeItem(KEY); setMsg(c.error ? `Could not load saved campaigns: ${c.error}` : "No saved campaign on this account yet. Create one below and it will save automatically."); }
   }
@@ -84,7 +90,7 @@ export function CampaignPlatformPreview() {
     const j = await r.json(); if (!r.ok) { setMsg(j.error ?? "Could not create account"); return; }
     setWho(j.email); setPw(""); setMsg("Account created. Upload your file to build your first campaign.");
   }
-  async function signOut() { await fetch("/api/campaign-platform/login", { method: "DELETE" }); setWho(null); setTenant(null); setGt(null); setMsg(""); localStorage.removeItem(KEY); }
+  async function signOut() { clearRefresh(); await fetch("/api/campaign-platform/login", { method: "DELETE" }); setWho(null); setTenant(null); setGt(null); setMsg(""); localStorage.removeItem(KEY); }
   async function saveRemote(t: TenantRecord | null = tenant, auto = false) {
     if (!t) return false;
     try {
@@ -106,15 +112,21 @@ export function CampaignPlatformPreview() {
     if (!g.constituents.length) return;
     const base: TenantRecord = { id: `t-${Date.now()}`, name: name.trim() || "My campaign", goal, createdAt: new Date().toISOString(), gifts: g.gifts, prospects: [], constituents: g.constituents };
     // Sample DonorSearch results only (fictitious). Live searches arrive with the server-side queue.
-    const t = await enrichTenant(base, sampleProvider, (d, n) => setProgress([d, n]));
+    const t = withIdentities(await enrichTenant(base, sampleProvider, (d, n) => setProgress([d, n])));
     setProgress(null); localStorage.setItem(KEY, JSON.stringify(t)); setTenant(t);
     if (who) await saveRemote(t, true);
   }
-  function reset() { localStorage.removeItem(KEY); setTenant(null); setGt(null); setProblems([]); }
+  function reset() { clearRefresh(); localStorage.removeItem(KEY); setTenant(null); setGt(null); setProblems([]); }
 
+  const refresh = useMemo(() => {
+    if (!tenant || !rt) return null;
+    try { return { review: reviewRefresh(tenant, rt.rows, rm, nameFallback), error: "" }; }
+    catch (e) { return { review: null, error: (e as Error).message }; }
+  }, [tenant, rt, rm, nameFallback]);
+  const clearRefresh = () => { setRefreshOpen(false); setRt(null); setRm({}); setNameFallback(false); };
   const dash = useMemo(() => (tenant ? buildDashboard(tenant) : null), [tenant]);
   // Every manual change updates the tenant record, keeps a browser copy, and saves to the signed-in account.
-  const commit = (t: TenantRecord) => { setTenant(t); try { localStorage.setItem(KEY, JSON.stringify(t)); } catch {} if (who) void saveRemote(t, true); };
+  const commit = (incoming: TenantRecord) => { const t = withIdentities(incoming); setTenant(t); try { localStorage.setItem(KEY, JSON.stringify(t)); } catch {} if (who) void saveRemote(t, true); };
   const data: DashboardData | null = useMemo(() => (tenant ? {
     org: tenant.name, campaign: "Campaign", asOf: new Date().toLocaleDateString("en-US"), goal: tenant.goal, donors: tenantToDonors(tenant),
     tenant: {
@@ -130,7 +142,7 @@ export function CampaignPlatformPreview() {
       <header>
         <p className="text-xs uppercase tracking-widest" style={{ color: GOLD }}>Internal preview · sample data only</p>
         <h1 className="text-3xl font-semibold">Campaign platform: upload to dashboard</h1>
-        <p className="text-gray-600 text-sm">Upload one constituent file. The platform adds DonorSearch ratings (sample results in this preview), then builds the campaign dashboard, gift chart and Gift Chart to Prospects from that file. Nothing leaves this browser.</p>
+        <p className="text-gray-600 text-sm">Upload one constituent file. The platform adds DonorSearch ratings (sample results in this preview), then builds the campaign dashboard, gift chart and Gift Chart to Prospects from that file. A browser copy is kept locally. Signed-in changes save to your account; Ask sends your campaign context for AI processing.</p>
       </header>
 
       <section className="rounded-lg border bg-white p-4 text-sm flex flex-wrap items-center gap-3">
@@ -160,6 +172,20 @@ export function CampaignPlatformPreview() {
               <button className="text-xs underline text-gray-500" onClick={async () => { const n = window.prompt("Campaign title", tenant.name); if (!n || !n.trim()) return; const t = { ...tenant, name: n.trim().slice(0, 120) }; setTenant(t); localStorage.setItem(KEY, JSON.stringify(t)); if (who) await saveRemote(t); }}>Rename</button></div>
             <button onClick={reset} className="text-sm underline text-gray-500">Start over</button>
           </div>
+          {allowRefresh && <section className="rounded-lg border bg-white p-4 space-y-3">
+            <button className="underline text-sm" onClick={() => { if (refreshOpen) clearRefresh(); else setRefreshOpen(true); }}>{refreshOpen ? "Cancel file refresh" : "Refresh this campaign from a constituent file"}</button>
+            {refreshOpen && <>
+              <p className="text-sm text-gray-600">Review before applying. Matching Prospect IDs update imported facts. Missing people stay; manual assignments, asks, stages, notes and people are protected. Missing optional facts and existing solicitation exclusions stay. No screening runs during refresh. New people remain unrated.</p>
+              <UploadStep title="Refresh constituent file" fields={GIFT_FIELDS} table={rt} setTable={setRt} map={rm} setMap={setRm} sample={SAMPLE_GIFTS_CSV} sampleName="sample-constituents.csv" />
+              <label className="flex gap-2 text-sm"><input type="checkbox" checked={nameFallback} onChange={(e) => setNameFallback(e.target.checked)} />Allow exact name fallback when a Prospect ID is missing (after checking names)</label>
+              {refresh?.error && <p role="alert" className="text-sm text-red-700">{refresh.error}</p>}
+              {refresh?.review && <div className="text-sm space-y-2" aria-live="polite">
+                <p>{refresh.review.matched} matched · {refresh.review.added} new · {refresh.review.retained} absent from file, retained · {refresh.review.renamed} renamed · {refresh.review.nameMatches} matched by name</p>
+                <p>{!refresh.review.giftsProvided && <strong>No campaign-amount column mapped: all existing gifts stay unchanged. </strong>}When a campaign-amount column is mapped, imported gifts are replaced only for matched people with fully tracked imported gifts. Existing gifts for {refresh.review.protectedGifts} matched people are protected because they include manual or legacy untracked gifts, or the person was added manually; their file gift amounts will not be applied. New file gifts are treated as a complete campaign ledger per matched person, not incremental payments.</p>
+                <button className="rounded px-4 py-2 text-white" style={{ background: NAVY }} onClick={() => { commit(refresh.review!.campaign); clearRefresh(); }}>Apply reviewed refresh</button>
+              </div>}
+            </>}
+          </section>}
           <DemoDataDashboard data={data!} />
           <div className="flex items-center gap-4 text-xs text-gray-500">
             <button className="underline" onClick={() => download("enriched-constituents.csv", enrichedCsv(tenant))}>Download enriched file</button>

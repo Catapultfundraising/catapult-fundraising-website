@@ -22,3 +22,18 @@ test("history validation and fallback", () => {
   assert.equal(cleanHistory([{ role: "system", content: "x" }, { role: "user", content: "q" }])!.length, 1);
   assert.match(fallbackAnswer([]), /don't have guidance/);
 });
+
+test("assistant retains the Studio distinction between committed, cash received and outstanding pledges", () => {
+  const ctx = campaignContext({
+    id: "fictional", name: "Fictional Org", goal: 1000000, createdAt: "", prospects: [],
+    gifts: [
+      { donor: "Same donor", amount: 165000, kind: "gift", date: null },
+      { donor: "Same donor", amount: 300000, kind: "pledge", date: null },
+    ],
+  });
+  assert.match(ctx, /Total committed \(cash received plus outstanding pledges\): \$465,000/);
+  assert.match(ctx, /Cash received: \$165,000/);
+  assert.match(ctx, /Outstanding pledges \(not cash received\): \$300,000/);
+  assert.doesNotMatch(ctx, /Raised so far/);
+  assert.match(systemPrompt([], ctx), /Always distinguish total committed from cash received and outstanding pledges/);
+});
