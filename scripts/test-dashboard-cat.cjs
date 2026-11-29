@@ -66,6 +66,16 @@ const req=(body,headers={})=>new NextRequest("https://fictional.test/api/jag-dat
     await answerDashboardQuestion(client,{...msg("Summarize their notes"),recordId:7});
     assert.equal(calls.at(-1)[1],client);assert.equal(calls.at(-1)[2].query.filters[0].value,"7");
   }
+  // Use genuinely valid cookies from every OTHER configured client, not fake cookie names.
+  for(const client of PORTAL_V2_CLIENTS){
+    const cap=client[0].toUpperCase()+client.slice(1),auth=require(`../lib/${client}-data-auth.ts`);
+    const actual=dashboardAssistantRoute(client,auth[`is${cap}DataAuthed`],async()=>({answer:client,limited:false}));
+    for(const other of PORTAL_V2_CLIENTS){
+      const otherAuth=require(`../lib/${other}-data-auth.ts`),cookie=await otherAuth[other+"DataCookieValue"]();
+      assert.equal((await actual.POST(req(msg("isolation"),{cookie:`catapult_${other}_data_auth=${cookie}`}))).status,client===other?200:401);
+    }
+  }
+  console.log("PASS genuine six-by-six dashboard cookie matrix: own-client 200, all thirty cross-client pairs 401; numerical outstanding route checks pass.");
   let allowed=true;
   const expires=dashboardAssistantRoute("jag",async()=>allowed,async()=>{allowed=false;return{answer:"secret",limited:false}});
   assert.equal((await expires.POST(req(msg("hello")))).status,401);
