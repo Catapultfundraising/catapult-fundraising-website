@@ -38,6 +38,7 @@ function answer(i, text) { pending[i].resolve({ ok: true, json: async () => ({ a
   assert.equal(document.querySelectorAll('[data-state="closed"][aria-haspopup="dialog"]').length, 1);
   await open();
   assert.match(panel().textContent, /Sign in to Ask Edge/);
+  assert.ok(panel().textContent.endsWith("Edge derives its answers from Catapult’s extensive library of campaign and fundraising knowledge."), "knowledge statement appears at panel bottom");
   assert.equal(panel().querySelector("form"), null);
   assert.equal(pending.length, 0, "signed-out controls cannot send questions");
   assert.ok(panel().getAttribute("aria-labelledby") && panel().getAttribute("aria-describedby"), "Radix title and description are associated");
@@ -49,6 +50,7 @@ function answer(i, text) { pending[i].resolve({ ok: true, json: async () => ({ a
   await render("a@example.invalid", undefined, "Upload");
   await open();
   assert.match(panel().textContent, /No saved campaign yet/);
+  assert.ok(panel().textContent.endsWith("Edge derives its answers from Catapult’s extensive library of campaign and fundraising knowledge."), "knowledge statement appears at panel bottom");
   assert.equal(document.activeElement.tagName, "TEXTAREA", "signed-in drawer focuses the composer");
   await click([...panel().querySelectorAll("button")].find(b => /recruit a campaign chair/.test(b.textContent)));
   assert.equal(pending.length, 1);

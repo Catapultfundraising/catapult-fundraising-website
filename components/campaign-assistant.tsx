@@ -144,6 +144,9 @@ function EdgeConversation({ campaignId, signedIn }: { campaignId?: string; signe
               </div>
             </div>
           </>}
+          <p className="shrink-0 border-t border-[rgb(var(--line))] px-4 py-3 text-xs leading-relaxed text-[rgb(var(--ink))]/60">
+            Edge derives its answers from Catapult’s extensive library of campaign and fundraising knowledge.
+          </p>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
