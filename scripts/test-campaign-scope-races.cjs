@@ -153,7 +153,7 @@ function campaign(name, owner = `owner-${name}`, id = `campaign-${name}`, role =
 }
 const A = campaign('A'), B = campaign('B');
 function visible(t) {
-  assert.equal(container.querySelector('h2.text-2xl')?.textContent, t.name, 'Active campaign title');
+  assert.equal(container.querySelector('[data-campaign-title]')?.textContent, t.name, 'Active campaign title');
   const ds = [...container.querySelectorAll('[data-dashboard]')];
   assert.equal(ds.length, 1, 'Exactly one dashboard, not just absence of stale rows');
   assert.equal(ds[0].getAttribute('data-dashboard'), t.id);
@@ -390,6 +390,22 @@ for (const stage of ['fetch', 'json']) {
     assert(!container.textContent.includes(`Signed in as ${EMAIL_A}`));
   });
 }
+test('compact Launch settings stay collapsed without unmounting the actual dashboard; setup stays reachable',async()=>{
+  await boot();
+  const settings=container.querySelector('#launch-settings');assert.equal(settings.hidden,true);
+  assert.equal(container.querySelector('[data-dashboard]').getAttribute('data-dashboard'),A.id);
+  await click('Settings & account');assert.equal(settings.hidden,false);
+  assert(container.textContent.includes('Manage campaign access'));assert(container.textContent.includes('Download enriched file'));
+  await click('Close settings');assert.equal(settings.hidden,true);visible(A);
+  await click('Edit campaign setup');assert(container.querySelector('[data-onboarding]'));assert.equal(container.querySelectorAll('[data-dashboard]').length,0);
+  await click('Hide setup');visible(A);
+});
+test('viewer keeps dashboard and settings but no campaign setup mutation button',async()=>{
+  const viewer=campaign('V','owner-V','campaign-V','viewer');await boot([viewer]);
+  assert.equal(container.querySelector('#launch-settings').hidden,true);
+  assert(![...container.querySelectorAll('button')].some(b=>/^(Edit|Complete) campaign setup$/.test(b.textContent)));
+  await click('Settings & account');assert(container.textContent.includes('Read-only viewer'));visible(viewer);
+});
 (async () => {
   let failed = 0;
   console.log(`Actual rendered source: ${source}`);

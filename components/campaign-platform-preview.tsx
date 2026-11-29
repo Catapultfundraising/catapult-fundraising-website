@@ -91,7 +91,7 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
   }
   function clearActive(){
     if(saveTimer.current){clearTimeout(saveTimer.current);saveTimer.current=null;}
-    generation.current++;showTenant(null);setRecovery(null);setSetupOpen(false);setGt(null);setProgress(null);clearRefresh();
+    generation.current++;showTenant(null);setRecovery(null);setSetupOpen(false);setManagementOpen(false);setGt(null);setProgress(null);clearRefresh();
   }
   function denyAccess(text="Campaign permission could not be confirmed. Reload or select an accessible campaign.") {
     clearActive();setAccessEpoch(x=>x+1);setCampaigns([]);
@@ -157,6 +157,7 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
     return()=>{remove();window.removeEventListener("focus",focus);document.removeEventListener("visibilitychange",focus);};
   },[tenant?.id,tenant?.access?.tenantId,tenant?.access?.role,who,accessEpoch]); // eslint-disable-line react-hooks/exhaustive-deps
   const [setupOpen, setSetupOpen] = useState(false);
+  const [managementOpen, setManagementOpen] = useState(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const editRevision = useRef(0);
   const [recovery, setRecovery] = useState<TenantRecord | null>(null);
@@ -299,14 +300,30 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
   } : null), [tenant, who]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <main className="mx-auto max-w-5xl p-4 sm:p-6 pb-24 space-y-6" style={{ color: NAVY }}>
-      <header className="space-y-3 bg-white p-5">
-        <Image src="/brand/catapult-launch.png" alt="Catapult Launch" width={1035} height={307} priority className="h-auto w-[min(100%,22rem)]" />
-        <p className="text-xs uppercase tracking-widest" style={{ color: GOLD }}>Internal preview · sample data only</p>
-        <h1 className="sr-only">Catapult Launch campaign dashboard</h1>
-        <p className="text-gray-600 text-sm">Start a campaign with guided setup, or upload a constituent file first. The platform adds DonorSearch ratings (sample results in this preview), then builds your campaign dashboard, gift chart and Gift Chart to Prospects. A browser copy is kept locally. Signed-in changes save to your account; Ask CAT sends your campaign context for AI processing.</p>
-      </header>
+    <div className="min-h-screen bg-[rgb(var(--paper))] pb-24 text-[rgb(var(--ink))]">
+      <header className="border-b border-[rgb(var(--line))] bg-white">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-6 py-3">
+          <div className="flex shrink-0 items-center gap-3">
+            <Image src="/brand/catapult-launch.png" alt="Catapult Launch" width={1035} height={307} priority className="h-auto w-36 sm:w-44" />
+            <span className="hidden text-xs text-[rgb(var(--ink))]/55 md:inline">Preview · sample ratings</span>
+          </div>
+          <h1 className="sr-only">Catapult Launch campaign dashboard</h1>
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
+      {who&&campaigns.length>0&&<label className="flex min-w-0 items-center gap-2 text-xs">Campaign<select aria-label="Active campaign" className="w-full min-w-0 max-w-[18rem] rounded-md border border-[rgb(var(--line))] bg-white px-2 py-2 text-sm" value={tenant?JSON.stringify([tenant.access?.tenantId,tenant.id]):""} onChange={e=>{const [owner,id]=JSON.parse(e.target.value);const next=campaigns.find(c=>c.id===id&&c.access?.tenantId===owner);if(next){if(saveTimer.current)clearTimeout(saveTimer.current);clearActive();loaded(next);void checkAccess(next);}}}>{!tenant&&<option value="">Choose campaign</option>}{campaigns.map(c=><option key={`${c.access?.tenantId}/${c.id}`} value={JSON.stringify([c.access?.tenantId,c.id])}>{c.name} · {c.access?.role}</option>)}</select><button className="shrink-0 underline" onClick={()=>{reset();}}>New campaign</button></label>}
+          {tenant&&!readOnly&&<div className="flex flex-wrap items-center gap-3"><button className="rounded px-4 py-2 text-white" style={{ background: NAVY }} onClick={() => setSetupOpen(!setupOpen)}>{setupOpen ? "Hide setup" : tenant.info?.setup?.completed ? "Edit campaign setup" : "Complete campaign setup"}</button></div>}
 
+            {tenant && <button type="button" aria-expanded={managementOpen} aria-controls="launch-settings" className="rounded-md border border-[rgb(var(--line))] bg-white px-3 py-2 text-sm font-medium hover:border-[rgb(var(--brass))]" onClick={()=>setManagementOpen(!managementOpen)}>{managementOpen ? "Close settings" : "Settings & account"}</button>}
+          </div>
+        </div>
+        {msg && <p role="status" className="mx-auto max-w-7xl px-6 pb-3 text-xs text-[rgb(var(--ink))]/70">{msg}</p>}
+      </header>
+      {(inviteToken || recovery && !readOnly) && <div className="mx-auto max-w-7xl space-y-3 px-6 py-4">
+      {inviteToken&&<section className="rounded-lg border bg-amber-50 p-4 text-sm space-y-2"><h2 className="font-semibold">Private campaign invitation</h2><p>Sign in or create an account with the intended recipient’s email, then accept. Only that account email and this private one-use link can redeem access. No automatic email was sent.</p>{who&&<button className="rounded border bg-white p-2" onClick={()=>void acceptInvite()}>Accept campaign invitation as {who}</button>}<button className="ml-3 underline" onClick={()=>setInviteToken("")}>Dismiss invitation</button></section>}
+      {recovery && !readOnly && <section role="status" className="bg-amber-50 p-4 text-sm space-x-3"><span>A different browser copy of this campaign was retained, possibly from an unconfirmed save. The saved account version is displayed. Review before restoring.</span><button className="underline" onClick={() => { commit({...recovery,access:tenant?.access}); setRecovery(null); }}>Restore browser copy</button><button className="underline" onClick={() => { setRecovery(null); if (tenant) remember(tenant); }}>Keep account version</button></section>}
+
+      </div>}
+      <section id="launch-settings" aria-label="Launch settings and account" hidden={!!tenant && !managementOpen} className="mx-auto max-w-7xl space-y-4 px-6 py-5">
+        <details className="text-sm text-[rgb(var(--ink))]/70"><summary className="cursor-pointer font-medium">About this preview</summary><p className="mt-2 max-w-prose">Start a campaign with guided setup, or upload a constituent file first. The platform adds DonorSearch ratings (sample results in this preview), then builds your campaign dashboard, gift chart and Gift Chart to Prospects. A browser copy is kept locally. Signed-in changes save to your account; Ask CAT sends your campaign context for AI processing. Internal preview · sample data only.</p></details>
       <section id="campaign-account" className="rounded-lg border bg-white p-4 text-sm flex flex-wrap items-center gap-3">
         {who ? (<><span>Signed in as <b>{who}</b></span>{tenant && !readOnly && <button className="rounded px-3 py-1 text-white" style={{ background: NAVY }} onClick={() => saveRemote()}>Save campaign</button>}<button className="underline text-gray-500" onClick={signOut}>Sign out</button></>) : (<>
           <input id="campaign-account-email" aria-label="Account email" className="border rounded px-2 py-1" placeholder="Email" value={em} onChange={(e) => setEm(e.target.value)} />
@@ -314,26 +331,10 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
           <button className="rounded px-3 py-1 text-white" style={{ background: NAVY }} onClick={signIn}>Sign in</button>
           <button className="rounded px-3 py-1 border" onClick={register}>Create account</button>
           <span className="text-gray-500">Create an account (password 10+ characters) or sign in to save and reopen campaigns. Without signing in, data stays in this browser.</span></>)}
-        {msg && <span className="text-gray-600">{msg}</span>}
       </section>
-
-      {who&&campaigns.length>0&&<label className="block text-sm">Campaign<select aria-label="Active campaign" className="ml-2 max-w-full border rounded p-2" value={tenant?JSON.stringify([tenant.access?.tenantId,tenant.id]):""} onChange={e=>{const [owner,id]=JSON.parse(e.target.value);const next=campaigns.find(c=>c.id===id&&c.access?.tenantId===owner);if(next){if(saveTimer.current)clearTimeout(saveTimer.current);clearActive();loaded(next);void checkAccess(next);}}}>{!tenant&&<option value="">Choose campaign</option>}{campaigns.map(c=><option key={`${c.access?.tenantId}/${c.id}`} value={JSON.stringify([c.access?.tenantId,c.id])}>{c.name} · {c.access?.role}</option>)}</select><button className="ml-3 underline" onClick={()=>{reset();}}>New campaign</button></label>}
-      {inviteToken&&<section className="rounded-lg border bg-amber-50 p-4 text-sm space-y-2"><h2 className="font-semibold">Private campaign invitation</h2><p>Sign in or create an account with the intended recipient’s email, then accept. Only that account email and this private one-use link can redeem access. No automatic email was sent.</p>{who&&<button className="rounded border bg-white p-2" onClick={()=>void acceptInvite()}>Accept campaign invitation as {who}</button>}<button className="ml-3 underline" onClick={()=>setInviteToken("")}>Dismiss invitation</button></section>}
-      {recovery && !readOnly && <section role="status" className="bg-amber-50 p-4 text-sm space-x-3"><span>A different browser copy of this campaign was retained, possibly from an unconfirmed save. The saved account version is displayed. Review before restoring.</span><button className="underline" onClick={() => { commit({...recovery,access:tenant?.access}); setRecovery(null); }}>Restore browser copy</button><button className="underline" onClick={() => { setRecovery(null); if (tenant) remember(tenant); }}>Keep account version</button></section>}
-      {!tenant || !dash ? (
-        <>
-          <section className="rounded-lg border bg-white p-5 grid gap-3 sm:grid-cols-2">
-            <label className="text-sm">Organization<input className="mt-1 w-full border rounded px-2 py-1" value={name} onChange={(e) => setName(e.target.value)} /></label>
-            <label className="text-sm">Campaign goal ($100,000 to $500,000,000)<input type="number" className="mt-1 w-full border rounded px-2 py-1" value={goal} onChange={(e) => setGoal(Number(e.target.value))} /></label>
-          </section>
-          <UploadStep title="Optional constituent file (you can upload during setup or later)" fields={GIFT_FIELDS} table={gt} setTable={setGt} map={gm} setMap={setGm} sample={SAMPLE_GIFTS_CSV} sampleName="sample-constituents.csv" />
-          {problems.length > 0 && <div className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded p-3"><p className="font-medium">Some rows were skipped:</p><ul className="list-disc pl-5">{problems.map((p) => <li key={p}>{p}</li>)}</ul></div>}
-          <button disabled={(!!gt && !giftsReady) || !goalOk || !!progress} onClick={create} className="rounded px-5 py-2 text-white disabled:opacity-40" style={{ background: NAVY }}>{progress ? `Adding ratings ${progress[0]} of ${progress[1]}` : gt ? "Create campaign with this donor file" : "Create campaign & start setup (no donor file yet)"}</button>
-        </>
-      ) : (
-        <>
+        {tenant && <>
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2"><h2 className="text-2xl font-semibold">{tenant.name}</h2>
+            <div className="flex items-center gap-2"><h2 data-campaign-title className="font-display text-xl">{tenant.name}</h2>
               {!readOnly&&<button className="text-xs underline text-gray-500" onClick={async () => { const n = window.prompt("Campaign title", tenant.name); if (!n || !n.trim()) return; const t = { ...tenant, name: n.trim().slice(0, 120), info: withInfo({ ...tenant.info, orgName: n.trim().slice(0, 120) }) }; commit(t); }}>Rename</button>}</div>
             <button onClick={reset} className="text-sm underline text-gray-500">Start over</button>
           </div>
@@ -352,16 +353,28 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
             </>}
           </section>}
           {tenant.access&&who&&<CampaignTeam key={`${tenant.access.tenantId}/${tenant.id}/${tenant.access.role}`} campaign={{tenantId:tenant.access.tenantId,id:tenant.id}} role={tenant.access.role} onDenied={()=>{if(current(renderTicket))denyAccess();}}/>}
-          {!readOnly&&<div className="flex flex-wrap items-center gap-3"><button className="rounded px-4 py-2 text-white" style={{ background: NAVY }} onClick={() => setSetupOpen(!setupOpen)}>{setupOpen ? "Hide setup" : tenant.info?.setup?.completed ? "Edit campaign setup" : "Complete campaign setup"}</button><span className="text-sm text-gray-500">Logo, campaign details, supporting documents and download branding</span></div>}
-          {setupOpen && !readOnly ? <CampaignOnboarding key={tenant.id} tenant={tenant} onChange={commit} onClose={() => setSetupOpen(false)} saveStatus={msg || (who ? "Campaign loaded from your account. Changes save automatically." : "Changes are kept in this browser. Sign in to save to your account.")} onRetry={() => { remember(tenant); void saveRemote(tenant); }} donorUpload={allowRefresh ? <section className="mt-5 border-t pt-4 space-y-3"><h3 className="font-semibold">Donor file (optional)</h3><p className="text-sm">Review matching before applying. Existing IDs, manual edits and notes stay protected. Uploading never counts the setup funding figures as extra gifts.</p><UploadStep title="Upload / map donor file" fields={GIFT_FIELDS} table={rt} setTable={setRt} map={rm} setMap={setRm} sample={SAMPLE_GIFTS_CSV} sampleName="sample-constituents.csv" />{refresh?.error && <p role="alert" className="text-red-700">{refresh.error}</p>}{refresh?.review && <div className="text-sm"><p>{refresh.review.matched} matched · {refresh.review.added} new · {refresh.review.retained} absent retained. Manual / legacy gifts protected for {refresh.review.protectedGifts} people.</p><button className="underline" onClick={() => { commit(refresh.review!.campaign); clearRefresh(); }}>Apply reviewed donor file</button></div>}</section> : undefined} /> : <DemoDataDashboard key={JSON.stringify([who,tenant.access?.tenantId,tenant.id,tenant.access?.role])} data={data!} />}
           <div className="flex items-center gap-4 text-xs text-gray-500">
             <button className="underline" onClick={async () => { try{const recheck=await authorizeCampaignDownload();const text=enrichedCsv(tenant);await recheck();download("enriched-constituents.csv",text);}catch{if(current(renderTicket))setMsg("Download blocked: could not confirm access.");} }}>Download enriched file</button>
             <span>Ratings in this preview are fictitious samples. PIR ordering from this screen comes in a later step.</span>
           </div>
+        </>}
+      </section>
+      {!tenant || !dash ? <main className="mx-auto max-w-7xl space-y-6 px-6 py-8">
+        <>
+          <section className="rounded-lg border bg-white p-5 grid gap-3 sm:grid-cols-2">
+            <label className="text-sm">Organization<input className="mt-1 w-full border rounded px-2 py-1" value={name} onChange={(e) => setName(e.target.value)} /></label>
+            <label className="text-sm">Campaign goal ($100,000 to $500,000,000)<input type="number" className="mt-1 w-full border rounded px-2 py-1" value={goal} onChange={(e) => setGoal(Number(e.target.value))} /></label>
+          </section>
+          <UploadStep title="Optional constituent file (you can upload during setup or later)" fields={GIFT_FIELDS} table={gt} setTable={setGt} map={gm} setMap={setGm} sample={SAMPLE_GIFTS_CSV} sampleName="sample-constituents.csv" />
+          {problems.length > 0 && <div className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded p-3"><p className="font-medium">Some rows were skipped:</p><ul className="list-disc pl-5">{problems.map((p) => <li key={p}>{p}</li>)}</ul></div>}
+          <button disabled={(!!gt && !giftsReady) || !goalOk || !!progress} onClick={create} className="rounded px-5 py-2 text-white disabled:opacity-40" style={{ background: NAVY }}>{progress ? `Adding ratings ${progress[0]} of ${progress[1]}` : gt ? "Create campaign with this donor file" : "Create campaign & start setup (no donor file yet)"}</button>
         </>
-      )}
+
+      </main> : (<>
+          {setupOpen && !readOnly ? <main className="mx-auto max-w-7xl px-6 py-8"><CampaignOnboarding key={tenant.id} tenant={tenant} onChange={commit} onClose={() => setSetupOpen(false)} saveStatus={msg || (who ? "Campaign loaded from your account. Changes save automatically." : "Changes are kept in this browser. Sign in to save to your account.")} onRetry={() => { remember(tenant); void saveRemote(tenant); }} donorUpload={allowRefresh ? <section className="mt-5 border-t pt-4 space-y-3"><h3 className="font-semibold">Donor file (optional)</h3><p className="text-sm">Review matching before applying. Existing IDs, manual edits and notes stay protected. Uploading never counts the setup funding figures as extra gifts.</p><UploadStep title="Upload / map donor file" fields={GIFT_FIELDS} table={rt} setTable={setRt} map={rm} setMap={setRm} sample={SAMPLE_GIFTS_CSV} sampleName="sample-constituents.csv" />{refresh?.error && <p role="alert" className="text-red-700">{refresh.error}</p>}{refresh?.review && <div className="text-sm"><p>{refresh.review.matched} matched · {refresh.review.added} new · {refresh.review.retained} absent retained. Manual / legacy gifts protected for {refresh.review.protectedGifts} people.</p><button className="underline" onClick={() => { commit(refresh.review!.campaign); clearRefresh(); }}>Apply reviewed donor file</button></div>}</section> : undefined} /></main> : <DemoDataDashboard key={JSON.stringify([who,tenant.access?.tenantId,tenant.id,tenant.access?.role])} data={data!} />}
+      </>)}
       <CampaignEdge key={accessEpoch} accountKey={who} campaignId={tenant?.id} ownerTenant={tenant?.access?.tenantId} onDenied={()=>{if(current(renderTicket))denyAccess();}} />
-      <footer className="border-t pt-5 text-center text-xs text-gray-500">Powered by <a className="underline" href="https://catapultfr.com" target="_blank" rel="noreferrer">Catapult Launch · catapultfr.com</a></footer>
-    </main>
+      <footer className="mx-auto max-w-7xl border-t px-6 py-6 text-center text-xs text-[rgb(var(--ink))]/60">Powered by <a className="underline" href="https://catapultfr.com" target="_blank" rel="noreferrer">Catapult Launch · catapultfr.com</a></footer>
+    </div>
   );
 }
