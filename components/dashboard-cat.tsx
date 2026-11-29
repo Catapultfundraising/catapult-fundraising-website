@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
-import { useSearchParams } from "next/navigation";
+import { useUrlParam, readUrlParam } from "@/lib/use-url-state";
 import type { PortalClient } from "@/lib/portal-v2/clients";
 
 type Msg = { role: "user" | "assistant"; content: string };
@@ -24,11 +24,13 @@ function Answer({ text }: { text: string }) {
   })}</div>;
 }
 
+function selectedRecordId(rec: string | null): number | undefined {
+  return rec && /^[1-9]\d{0,9}$/.test(rec) && Number(rec) <= 2147483647 ? Number(rec) : undefined;
+}
+
 /** A scope change unmounts the conversation and aborts both fetch/JSON continuations. */
 export function DashboardCat({ client }: { client: PortalClient }) {
-  const params = useSearchParams();
-  const rec = params.get("rec");
-  const recordId = rec && /^[1-9]\d{0,9}$/.test(rec) && Number(rec) <= 2147483647 ? Number(rec) : undefined;
+  const recordId = selectedRecordId(useUrlParam("rec"));
   return <EdgeConversation key={`dashboard-cat:${JSON.stringify([client, recordId ?? null])}`} client={client} recordId={recordId} />;
 }
 
@@ -64,7 +66,7 @@ function EdgeConversation({ client, recordId }: { client: PortalClient; recordId
   }
   async function ask(text: string) {
     const t = text.trim();
-    if (!signedIn || !t || request.current) return;
+    if (!signedIn || !t || request.current || selectedRecordId(readUrlParam("rec")) !== recordId) return;
     const controller = new AbortController(); request.current = controller;
     const next = [...msgs, { role: "user" as const, content: t }];
     setMsgs(next); setQ(""); setBusy(true); setErr("");
@@ -74,7 +76,7 @@ function EdgeConversation({ client, recordId }: { client: PortalClient; recordId
         body: JSON.stringify({ recordId, messages: next.slice(-10).map(m => ({...m, content:m.content.slice(0,2000)})) }),
       });
       const j = await r.json().catch(() => ({}));
-      if (request.current !== controller || controller.signal.aborted) return;
+      if (request.current !== controller || controller.signal.aborted || selectedRecordId(readUrlParam("rec")) !== recordId) return;
       if(r.status===401||r.status===403||r.status===404){clear();setSignedIn(false);return;}
       if (!r.ok || typeof j.answer !== "string" || !j.answer.trim()) {
         setErr(typeof j.error === "string" ? j.error : "CAT could not answer. Please try again.");
@@ -82,7 +84,7 @@ function EdgeConversation({ client, recordId }: { client: PortalClient; recordId
       }
       setMsgs([...next, { role: "assistant", content: j.answer }]); setLimited(!!j.limited);
     } catch {
-      if (request.current !== controller || controller.signal.aborted) return;
+      if (request.current !== controller || controller.signal.aborted || selectedRecordId(readUrlParam("rec")) !== recordId) return;
       setErr("Could not reach CAT. Please try again."); setMsgs(msgs); setQ(t);
     } finally {
       if (request.current === controller) { request.current = null; setBusy(false); }

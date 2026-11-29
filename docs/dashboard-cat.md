@@ -123,3 +123,21 @@ Intent priority is feature instructions first, then selected-record references,
 then whole-campaign current values. For example, Where do I enter a pledge is
 feature help; What has this prospect pledged uses selected saved values, not
 whole-campaign totals; How should we ask for a pledge remains fundraising advice.
+
+## Selected-record URL-owner regression
+
+CRM row selection uses `useUrlId("rec")` / `writeParam` in
+`lib/use-url-state.ts`, which intentionally mutates history without a Next
+navigation. CAT subscribes to that owner’s change notification (and popstate),
+not Next’s cached search params. Record changes unmount/clear the conversation;
+request and response boundaries additionally fence the current URL scope.
+
+`CAT_QA_MODULES=/tmp/cat-ui/node_modules node scripts/qa-dashboard-cat-record-scope.cjs`
+bundles the actual JAG CrmProvider, PeopleTable and shared CAT component. Fictional
+row clicks assert implicit recordId730, close/switch to731, late-reply rejection,
+close-to-campaign scope and direct-link730. It uses no navigation shim, forbids
+all non-assistant writes, and intercepts every API read. Its missing-record fixture
+exercises the real selection/Close owner, not a synthetic replacement modal.
+The older all-six shell QA is supplementary, not this integration regression.
+Selected-record note questions containing a financial word keep substantive-note
+context instead of returning only pledge face/received columns.

@@ -71,7 +71,7 @@ export async function answerDashboardQuestion(client: PortalClient, body: Assist
   let facts = `Client: ${client.toUpperCase()}. No prospect facts loaded for this question. Do not invent client data.`;
   if (recordScope && selectedId && Number.isInteger(selectedId) && selectedId <= 2147483647) {
     const p = await reconstructDashboardExport(client, { kind: "report", query: { fields: ["cptid","name","status","solicitor","solicitor2","campaignPledged","campaignReceived","notes"], filters: [{field:"cptid",op:"equals",value:String(selectedId)}], top: 1 } }, { title: "Selected prospect: saved facts and substantive notes" });
-    if (financial && !advice) {
+    if (financial && !advice && !/\bnotes?\b/i.test(question)) {
       const keep = p.cols.map((c,i) => /^(?:CPTID|Name|Campaign pledges|Campaign gifts received)$/.test(c.label) ? i : -1).filter(i=>i>=0);
       const values = {...p, cols:keep.map(i=>p.cols[i]), sections:p.sections.map(section=>({...section,rows:section.rows.map(row=>keep.map(i=>row[i]))}))};
       return { answer: `Selected prospect only — not a campaign-wide total.\n\n${payloadText(values,1)}\n\nCampaign pledges are pledge face values; received gifts are cash already received. Do not add the two together. No outstanding balance is calculated from this record report.`, limited:false };

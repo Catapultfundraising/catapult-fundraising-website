@@ -63,6 +63,9 @@ const req=(body,headers={})=>new NextRequest("https://fictional.test/api/jag-dat
     assert.equal(selectedBody.limited,false);assert.match(selectedBody.answer,/Selected prospect only/);
     assert.doesNotMatch(selectedBody.answer,/Saved campaign progress|Total commitments secured/);
     assert.equal(calls.at(-1)[0],"export");assert.equal(calls.at(-1)[2].query.filters[0].value,"7");
+    const notes=await answerDashboardQuestion(client,{...msg("What do their notes say about a pledge?"),recordId:7});
+    assert.doesNotMatch(notes.answer,/Selected prospect only|Saved campaign progress/);
+    assert.equal(calls.at(-1)[0],"export");
     const beforeHelp=calls.length;
     const help=await answerDashboardQuestion(client,{...msg("Where do I enter a pledge?"),recordId:7});
     assert.equal(calls.length,beforeHelp);assert.doesNotMatch(help.answer,/Saved campaign progress|Total commitments secured/);
