@@ -1,5 +1,7 @@
 import type { CampaignInfo, CaseDoc } from "./campaign-info";
 
+export type DraftFailureCode = "provider_unavailable" | "provider_transport" | "output_too_long" | "invalid_json" | "invalid_structure" | "invalid_section" | "unsupported_format" | "missing_fact_reference" | "unsupported_number";
+export class DraftGenerationError extends Error { constructor(public code: DraftFailureCode, message = "AI could not produce a grounded draft.") { super(message); } }
 export type DraftKind = "case" | "website";
 export type NarrativeDraft = { document: CaseDoc; source: string; generatedAt: string };
 export type WebsitePhoto = { id: string; data: string; alt: string; caption: string; public: boolean; placement: "hero" | "story" };
@@ -48,10 +50,12 @@ CLIENT FACTS: ${JSON.stringify(facts)}`;
 function numericTokens(s: string) { return s.match(/\d[\d,.]*(?:\s*(?:million|thousand|billion)\b|%|[kKmMbB]\b)?/g) ?? []; }
 /** Reject malformed/unbounded prose and unsupported numeric claims; client review is still required for semantic claims. */
 export function parseNarrative(raw: string, facts: DraftFact[]): CaseDoc {
-  if (raw.length > 18000) throw new Error("Draft was too long.");
-  const v = JSON.parse(raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, ""));
+  if (raw.length > 18000) throw new DraftGenerationError("output_too_long", "Draft was too long.");
+  let v;
+  try { v = JSON.parse(raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "")); }
+  catch { throw new DraftGenerationError("invalid_json", "Invalid draft JSON."); }
   const text = (x: unknown, max: number) => typeof x === "string" && x.trim().length > 0 && x.length <= max && !/[<>\u0000-\u0008]/.test(x) && !/[\u2013\u2014]|(?:^|\n)\s*(?:[-*#•]|\d+[.)])\s/.test(x);
-  if (!v || !text(v.title, 180) || !Array.isArray(v.sections) || v.sections.length < 1 || v.sections.length > 9) throw new Error("Invalid draft structure.");
+  if (!v || !text(v.title, 180) || !Array.isArray(v.sections) || v.sections.length < 1 || v.sections.length > 9) throw new DraftGenerationError("invalid_structure", "Invalid draft structure.");
   const byId = new Map(facts.map(f => [f.id, f.text]));
   const normalizeNumber = (s: string) => {
     const scales: Record<string, string> = { thousand: "k", million: "m", billion: "b" };
@@ -62,11 +66,12 @@ export function parseNarrative(raw: string, facts: DraftFact[]): CaseDoc {
     return `${Number(m[1].replace(/,/g, "")) * multiplier}${m[2] === "%" ? "%" : ""}`;
   };
   return { title: v.title.trim(), sections: v.sections.map((s: { heading: unknown; paragraphs: unknown }) => {
-    if (!text(s.heading, 180) || !Array.isArray(s.paragraphs) || !s.paragraphs.length || s.paragraphs.length > 4) throw new Error("Invalid draft section.");
+    if (!text(s.heading, 180) || !Array.isArray(s.paragraphs) || !s.paragraphs.length || s.paragraphs.length > 4) throw new DraftGenerationError("invalid_section", "Invalid draft section.");
     const paras = s.paragraphs.map(p => {
-      if (!p || !text(p.text, 2400) || !Array.isArray(p.factIds) || !p.factIds.length || p.factIds.length > facts.length || !p.factIds.every((id: unknown) => typeof id === "string" && byId.has(id))) throw new Error("Draft lacks grounded facts.");
+      if (!p || !text(p.text, 2400)) throw new DraftGenerationError("unsupported_format", "Invalid paragraph formatting.");
+      if (!Array.isArray(p.factIds) || !p.factIds.length || p.factIds.length > facts.length || !p.factIds.every((id: unknown) => typeof id === "string" && byId.has(id))) throw new DraftGenerationError("missing_fact_reference", "Draft lacks grounded facts.");
       const supported = new Set(numericTokens(p.factIds.map((id: string) => byId.get(id)).join(" ")).map(normalizeNumber));
-      if (numericTokens(p.text).some(n => !supported.has(normalizeNumber(n)))) throw new Error("Draft contains an unsupported number. Try again or edit the source facts.");
+      if (numericTokens(p.text).some(n => !supported.has(normalizeNumber(n)))) throw new DraftGenerationError("unsupported_number", "Draft contains an unsupported number. Try again or edit the source facts.");
       return p.text.trim() as string;
     });
     return { heading: String(s.heading).trim(), paras };

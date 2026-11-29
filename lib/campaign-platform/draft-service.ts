@@ -1,7 +1,7 @@
 import { AccessError, validCampaignId, type CampaignRef } from "./access-model";
 import type { CampaignStore, Session } from "./store";
 import { withInfo } from "./campaign-info";
-import { draftPrompt, narrativeFacts, narrativeSource, parseNarrative, type DraftKind, type NarrativeDraft } from "./narrative";
+import { DraftGenerationError, draftPrompt, narrativeFacts, narrativeSource, parseNarrative, type DraftKind, type NarrativeDraft } from "./narrative";
 
 export type DraftRequest = { campaignId?: unknown; ownerTenant?: unknown; kind?: unknown; source?: unknown };
 export async function createNarrativeDraft(store: CampaignStore, actor: Session, body: DraftRequest, complete: (system: string, actor: Session, ref: CampaignRef) => Promise<string | null>): Promise<NarrativeDraft> {
@@ -18,10 +18,12 @@ export async function createNarrativeDraft(store: CampaignStore, actor: Session,
   const campaign = await read();
   const facts = narrativeFacts(campaign.info, campaign.goal, kind);
   if (facts.length < 3 || !facts.some(f => f.id === "need" || f.id === "project")) throw new AccessError("invalid", "Add your campaign description and need before generating a draft.");
-  const raw = await complete(draftPrompt(facts, kind), actor, ref);
+  let raw: string | null;
+  try { raw = await complete(draftPrompt(facts, kind), actor, ref); }
+  catch { throw new DraftGenerationError("provider_transport", "AI transport is unavailable."); }
   // Re-check permission AND current approved facts after AI. Downgrade/revoke/edit invalidates the result.
   await read();
-  if (!raw) throw new Error("AI drafting is unavailable. Your existing draft has not changed. Please try again.");
+  if (!raw) throw new DraftGenerationError("provider_unavailable", "AI drafting is unavailable. Your existing draft has not changed. Please try again.");
   const document = parseNarrative(raw, facts);
   return { document, source: body.source, generatedAt: new Date().toISOString() };
 }

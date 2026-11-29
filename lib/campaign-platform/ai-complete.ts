@@ -11,6 +11,6 @@ export async function complete(system: string, messages: ChatMsg[],actor:Session
   const secret = process.env.PORTAL_WRITE_SECRET; if (!secret) return null;
   const url = process.env.ENGAGE_CAMPAIGN_URL || "https://engage.catapultfr.com/api/campaign-platform";
   const r = await fetch(url, { method: "POST", cache: "no-store", headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" }, body: JSON.stringify({ action: "assist", system, messages, actor, ref, purpose: maxTokens > 700 ? "draft" : undefined }) });
-  const j = await r.json().catch(() => ({})); return r.ok && typeof j.text === "string" ? j.text : null;
+  const j = await r.json().catch(() => ({})); if(maxTokens > 700)console.log(JSON.stringify({cpDraftTransport:{stage:"engage_response",status:r.status,hasText:typeof j.text==="string"&&!!j.text.trim()}})); return r.ok && typeof j.text === "string" ? j.text : null;
 }
 

@@ -1,4 +1,5 @@
 import { AccessError } from "@/lib/campaign-platform/access-model";
+import { DraftGenerationError } from "@/lib/campaign-platform/narrative";
 import { NextResponse } from "next/server";
 import { currentSession, getStore } from "@/lib/campaign-platform/server";
 import { accessFailure, sameOriginJson } from "@/lib/campaign-platform/access-http";
@@ -19,6 +20,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ draft, ai: true }, { headers: { "cache-control": "no-store" } });
   } catch (e) {
     if (e instanceof AccessError) return accessFailure(e);
-    return NextResponse.json({ error: "AI could not produce a grounded draft. Your existing draft has not changed. Please try again or edit your material manually." }, { status: 503, headers: { "cache-control": "no-store" } });
+    const code = e instanceof DraftGenerationError ? e.code : "unavailable";
+    console.warn(JSON.stringify({ cpDraft: { stage: "failed", code } }));
+    return NextResponse.json({ code, error: "AI could not produce a grounded draft. Your existing draft has not changed. Please try again or edit your material manually." }, { status: 503, headers: { "cache-control": "no-store" } });
   }
 }
