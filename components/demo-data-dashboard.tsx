@@ -182,7 +182,7 @@ function Overview() {
   const DD = useData(); const DEMO_DONORS = DD.donors;
   const nav = useContext(RecordNav)!;
   const t = campaignTotals(DEMO_DONORS, DD.goal);
-  const years = givingByYear();
+  const years = givingByYear(DEMO_DONORS);
   const recent = years.slice(-10);
   const pledged = DEMO_DONORS.filter((d) => d.pledge);
   const yr = (y: unknown) => nav.drillQuery(`Donors who gave in ${y}`, "Historical giving in this year", "year", String(y));
