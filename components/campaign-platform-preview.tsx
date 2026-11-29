@@ -3,6 +3,7 @@
 // Slice 1 of the DIY campaign platform: upload -> map fields -> preview -> generated dashboard (gift chart + GC2P).
 // Browser copy plus signed-in account persistence; assistant context is processed server-side.
 import Image from "next/image";
+import { SiteFooter } from "@/components/site-footer";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatDollars } from "@/lib/gift-chart";
 import {
@@ -375,6 +376,7 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
       </>)}
       <CampaignEdge key={accessEpoch} accountKey={who} campaignId={tenant?.id} ownerTenant={tenant?.access?.tenantId} onDenied={()=>{if(current(renderTicket))denyAccess();}} />
       <footer className="mx-auto max-w-7xl border-t px-6 py-6 text-center text-xs text-[rgb(var(--ink))]/60">Powered by <a className="underline" href="https://catapultfr.com" target="_blank" rel="noreferrer">Catapult Launch · catapultfr.com</a></footer>
+      <SiteFooter privatePortal />
     </div>
   );
 }

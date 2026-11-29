@@ -57,6 +57,7 @@ globalThis.fetch = (url, options = {}) => {
 // A deliberately small require-extensions loader: actual TSX component source,
 // runtime transpilation only; all unrelated heavy UI/data dependencies are mocks.
 const mocks = {
+  '@/components/site-footer': {SiteFooter: () => h('footer', {'data-site-footer': ''})},
   'next/image': {__esModule: true, default: () => null},
   '@/lib/gift-chart': {formatDollars: String},
   '@/lib/campaign-platform/tenant': {
