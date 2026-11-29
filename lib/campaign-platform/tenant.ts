@@ -5,7 +5,7 @@ import { buildGiftChart, type GiftChart } from "@/lib/gift-chart";
 import { buildHouseChart } from "./house-chart";
 import { campaignByLevel, type PortalGift, type CampaignLevel } from "@/lib/portal-v2/clients";
 
-export type TenantRecord = { id: string; name: string; goal: number; createdAt: string; gifts: Gift[]; prospects: Prospect[]; constituents?: Constituent[];
+export type TenantRecord = { access?: { tenantId: string; role: "administrator" | "staff" | "viewer"; owner: boolean }; id: string; name: string; goal: number; createdAt: string; gifts: Gift[]; prospects: Prospect[]; constituents?: Constituent[];
   /** Manual edits made in the dashboard, keyed by constituent key. They always win over imported values. */
   edits?: Record<string, ConstituentEdit>; notes?: Record<string, TenantNote[]>;
   /** Persisted high-water mark: never reuse a removed person's caller-facing ID. */

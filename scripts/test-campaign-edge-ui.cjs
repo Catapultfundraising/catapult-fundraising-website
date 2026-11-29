@@ -31,33 +31,35 @@ async function render(accountKey, campaignId, screen = "Overview") {
     React.createElement("input", { id: "campaign-account-email" }),
     React.createElement("h1", null, screen), React.createElement(CampaignEdge, { accountKey, campaignId }))); await tick(); });
 }
-async function open() { await click(button("Ask Edge")); assert.ok(panel()); }
+async function open() { await click(button("Ask CAT")); assert.ok(panel()); }
 function answer(i, text) { pending[i].resolve({ ok: true, json: async () => ({ answer: text, limited: false }) }); }
 (async () => {
   await render(null, undefined, "Upload and account");
   assert.equal(document.querySelectorAll('[data-state="closed"][aria-haspopup="dialog"]').length, 1);
   await open();
-  assert.match(panel().textContent, /Sign in to Ask Edge/);
-  assert.ok(panel().textContent.endsWith("Edge derives its answers from Catapult’s extensive library of campaign and fundraising knowledge."), "knowledge statement appears at panel bottom");
+  assert.match(panel().textContent, /Sign in to Ask CAT/);
+  assert.ok(panel().textContent.endsWith("CAT derives its answers from Catapult’s extensive library of campaign and fundraising knowledge."), "knowledge statement appears at panel bottom");
   assert.equal(panel().querySelector("form"), null);
   assert.equal(pending.length, 0, "signed-out controls cannot send questions");
+  assert.ok(panel().querySelector('img[src="/brand/cat-approved.png"]'),"approved C icon in header");
+  assert.match(panel().textContent,/Campaign Assistance Tool/);
   assert.ok(panel().getAttribute("aria-labelledby") && panel().getAttribute("aria-describedby"), "Radix title and description are associated");
   assert.match(panel().className, /100dvh/); assert.match(panel().className, /sm:w-/);
-  await click(button("Sign in to Ask Edge"));
+  await click(button("Sign in to Ask CAT"));
   assert.equal(panel(), null);
   assert.equal(document.activeElement.id, "campaign-account-email", "sign-in action moves focus to account email");
 
   await render("a@example.invalid", undefined, "Upload");
   await open();
   assert.match(panel().textContent, /No saved campaign yet/);
-  assert.ok(panel().textContent.endsWith("Edge derives its answers from Catapult’s extensive library of campaign and fundraising knowledge."), "knowledge statement appears at panel bottom");
+  assert.ok(panel().textContent.endsWith("CAT derives its answers from Catapult’s extensive library of campaign and fundraising knowledge."), "knowledge statement appears at panel bottom");
   assert.equal(document.activeElement.tagName, "TEXTAREA", "signed-in drawer focuses the composer");
   await click([...panel().querySelectorAll("button")].find(b => /recruit a campaign chair/.test(b.textContent)));
   assert.equal(pending.length, 1);
   assert.equal(JSON.parse(pending[0].init.body).campaignId, undefined, "pre-upload questions have no campaign payload");
   await act(async () => { answer(0, "Fictional planning answer"); await tick(); });
   assert.match(panel().textContent, /Fictional planning answer/);
-  await click(document.querySelector('[aria-label="Close Ask Edge"]'));
+  await click(document.querySelector('[aria-label="Close Ask CAT"]'));
   assert.equal(panel(), null);
   await open();
   assert.match(panel().textContent, /Fictional planning answer/, "close/reopen preserves chat");
@@ -96,7 +98,7 @@ function answer(i, text) { pending[i].resolve({ ok: true, json: async () => ({ a
   assert.doesNotMatch(panel().textContent, /Cleared response/);
   await render(null, undefined);
   await open();
-  assert.match(panel().textContent, /Sign in to Ask Edge/);
+  assert.match(panel().textContent, /Sign in to Ask CAT/);
   assert.doesNotMatch(panel().textContent, /Only campaign A answer|Stale private response/);
 
   await act(async () => { root.unmount(); await tick(); });
@@ -108,7 +110,7 @@ function answer(i, text) { pending[i].resolve({ ok: true, json: async () => ({ a
   await act(async () => { legacyRoot.unmount(); await tick(); });
   const host = fs.readFileSync("components/campaign-platform-preview.tsx", "utf8");
   assert.equal((host.match(/<CampaignEdge /g) || []).length, 1, "exactly one host outside dashboard branches");
-  assert.match(host, /\)\}\s*<CampaignEdge accountKey=\{who\} campaignId=\{tenant\?\.id\}/);
+  assert.match(host, /\)\}\s*<CampaignEdge key=\{accessEpoch\} accountKey=\{who\} campaignId=\{tenant\?\.id\} ownerTenant=\{tenant\?\.access\?\.tenantId\}/);
   const dash = fs.readFileSync("components/demo-data-dashboard.tsx", "utf8");
   assert.doesNotMatch(dash, /CampaignAssistant|CampaignEdge|=== "Ask"|"Website", "Ask"/, "no duplicate/competing assistant tab");
   console.log("PASS Edge UI: signed-out/upload/dashboard availability, Radix accessibility/Escape/focus, close/tab persistence, account/campaign reset, abort/stale-response safety, clear, legacy links, single scoped host");

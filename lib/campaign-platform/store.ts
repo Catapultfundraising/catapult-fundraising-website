@@ -1,6 +1,8 @@
 // Tenant-isolated storage and client logins. The store is an interface: the in-memory adapter is for tests and the
 // preview; a database adapter (pending Anthony's storage decision) implements the same interface.
 import { randomBytes, scryptSync, timingSafeEqual, createHmac } from "node:crypto";
+import { CampaignAccess, AccessError, aclId, isControlId, type AccessPort } from "./access-model";
+import { runAccess, type AccessCommand } from "./access-command";
 import type { TenantRecord } from "./tenant";
 
 export type Account = { email: string; tenantId: string; salt: string; hash: string };
@@ -12,7 +14,8 @@ export interface CampaignStore {
   /** Every campaign call takes the caller's Session; the tenant is never taken from request input. */
   saveCampaign(s: Session, c: TenantRecord): Promise<void>;
   listCampaigns(s: Session): Promise<TenantRecord[]>;
-  getCampaign(s: Session, id: string): Promise<TenantRecord | null>;
+  getCampaign(s: Session, id: string, ownerTenant?: string): Promise<TenantRecord | null>;
+  access(s: Session, command: AccessCommand): Promise<unknown>;
 }
 
 const norm = (e: string) => e.trim().toLowerCase();
@@ -34,13 +37,21 @@ export class MemoryStore implements CampaignStore {
     if (!a || !timingSafeEqual(Buffer.from(h), Buffer.from(a.hash))) return null;
     return { email: a.email, tenantId: a.tenantId };
   }
-  async saveCampaign(s: Session, c: TenantRecord) {
-    const m = this.campaigns.get(s.tenantId) ?? new Map();
-    m.set(c.id, structuredClone({ ...c }));
-    this.campaigns.set(s.tenantId, m);
-  }
-  async listCampaigns(s: Session) { return [...(this.campaigns.get(s.tenantId)?.values() ?? [])].map((c) => structuredClone(c)); }
-  async getCampaign(s: Session, id: string) { const c = this.campaigns.get(s.tenantId)?.get(id); return c ? structuredClone(c) : null; }
+  private aclRows = new Map<string, string>();
+  private port: AccessPort = {
+    account: async (email) => { const a=this.accounts.get(email);return a?{email:a.email,tenantId:a.tenantId}:null; },
+    owner: async (tenantId) => {const rows=Array.from(this.accounts.values()).filter(a=>a.tenantId===tenantId);return rows.length===1?{email:rows[0].email,tenantId}:null;},
+    read: async (ref) => isControlId(ref.id) ? this.aclRows.get(`${ref.tenantId}/${ref.id}`)??null : this.campaigns.get(ref.tenantId)?.has(ref.id) ? JSON.stringify(this.campaigns.get(ref.tenantId)!.get(ref.id)) : null,
+    owned: async (tenantId) => Array.from(this.campaigns.get(tenantId)?.entries()??[]).filter(([id])=>!isControlId(id)).map(([id,body])=>({id,body:JSON.stringify(body)})),
+    controls: async () => Array.from(this.aclRows.entries()).map(([key,body])=>({tenantId:key.split("/")[0],id:key.split("/")[1],body})),
+    commit: async (c) => {const actor=this.accounts.get(c.actor.email);if(!actor||actor.tenantId!==c.actor.tenantId)throw new AccessError("denied","Sign in again.");const key=`${c.ref.tenantId}/${aclId(c.ref.id)}`;if((this.aclRows.get(key)??null)!==c.expected)throw new AccessError("conflict","Campaign access changed. Reload before retrying.");const rows=this.campaigns.get(c.ref.tenantId)??new Map<string,TenantRecord>();if(c.creating&&rows.has(c.ref.id))throw new AccessError("conflict","Campaign already exists.");if(c.body===undefined&&!rows.has(c.ref.id))throw new AccessError("not-found","Campaign not found.");if(c.next!==undefined)this.aclRows.set(key,c.next);if(c.body!==undefined)rows.set(c.ref.id,JSON.parse(c.body));this.campaigns.set(c.ref.tenantId,rows);}
+  };
+  private service = new CampaignAccess(this.port);
+  async access(s:Session,command:AccessCommand){return runAccess(this.service,s,command);}
+  async saveCampaign(s: Session, c: TenantRecord) {const {access,...body}=c;await this.service.save(s,{tenantId:access?.tenantId??s.tenantId,id:c.id},c.name,JSON.stringify(body));}
+  async listCampaigns(s: Session) {return (await this.service.list(s)).map(c=>({...JSON.parse(c.body),access:{tenantId:c.tenantId,role:c.role,owner:c.tenantId===s.tenantId}} as TenantRecord));}
+  async getCampaign(s: Session, id: string, ownerTenant=s.tenantId) {const c=await this.service.read(s,{tenantId:ownerTenant,id});return {...JSON.parse(c.body!),access:{tenantId:ownerTenant,role:c.role,owner:ownerTenant===s.tenantId}} as TenantRecord;}
+
 }
 
 /** Signed session cookie value: base64(json).hmac. Secret comes from the environment. */

@@ -11,7 +11,7 @@ Module._load = function(name, parent, main) {
   if (name === "server-only") return {}; // Next enforces this boundary in the real build.
   if (name === "@/lib/campaign-platform/server") return {
     currentSession: async () => session,
-    getStore: async () => ({ getCampaign: async (s, id) => records.get(`${s.tenantId}/${id}`) ?? null }),
+    getStore: async () => ({ access:async()=>({role:"administrator"}), getCampaign: async (s, id) => records.get(`${s.tenantId}/${id}`) ?? null }),
   };
   if (name.startsWith("@/")) name = path.join(process.cwd(), name.slice(2));
   return original.call(this, name, parent, main);
@@ -36,7 +36,7 @@ const body = campaignId => ({ campaignId, messages: [{ role: "user", content: "H
     assert.deepEqual(await r.json(), { answer: "Synthetic Edge answer", limited: false }, "API exposes no sources/corpus/trace");
     assert.equal(requests.length, 1);
     const system = requests[0].system;
-    assert.match(system, /You are Edge/); assert.match(system, /annual funds/);
+    assert.match(system, /You are CAT/); assert.match(system, /annual funds/);
     assert.match(system, /Own Fictional Org/); assert.doesNotMatch(system, /Other Private Fictional Org/);
     assert.match(system, /\$465,000/); assert.match(system, /\$165,000/); assert.match(system, /\$300,000/);
     assert.ok(system.length <= 39000);
@@ -50,19 +50,18 @@ const body = campaignId => ({ campaignId, messages: [{ role: "user", content: "H
     assert.match(exactBody.answer, /Open prospects: 1/);
     assert.match(exactBody.answer, /Own Fictional Prospect/);
     assert.equal(requests.length, 1, "exact full count/list never asks AI to guess");
-    const other = await POST(req({ campaignId: "other-campaign", messages: [{ role: "user", content: "Who are the prospects at the $250k level?" }] }));
-    assert.doesNotMatch((await other.json()).answer, /Own Fictional Prospect|Other Private Fictional Org/);
-    await POST(req(body("other-campaign")));
-    assert.doesNotMatch(requests[1].system, /Other Private Fictional Org/);
-    assert.match(requests[1].system, /No campaign has been saved/);
+    const other = await POST(req({campaignId:"other-campaign",messages:[{role:"user",content:"Who are the prospects at the $250k level?"}]}));
+    assert.equal(other.status,403);
+    assert.equal((await POST(req(body("other-campaign")))).status,403);
+    assert.equal(requests.length,1,"denied campaign does not silently fall back to generic AI");
     await POST(req(body(undefined)));
-    assert.match(requests[2].system, /No campaign has been saved/);
+    assert.match(requests[1].system,/No campaign has been saved/);
     session = null;
     assert.equal((await POST(req(body("own-campaign")))).status, 401);
-    assert.equal(requests.length, 3, "signed-out request never reaches AI");
+    assert.equal(requests.length, 2, "signed-out request never reaches AI");
     session = { tenantId: "synthetic-a", email: "a@example.invalid" };
     assert.equal((await POST(req({ campaignId: "own-campaign", messages: [] }))).status, 400);
-    assert.equal(requests.length, 3);
+    assert.equal(requests.length, 2);
   } finally { console.log = oldLog; }
   console.log("PASS Edge composed route: real website retrieval, broad persona, bounded prompt, received/committed distinction, private session scope, pre-upload, no visible sources, internal id/url trace, signed-out refusal");
 })().catch(e => { console.error(e); process.exitCode = 1; });

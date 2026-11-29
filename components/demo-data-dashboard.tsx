@@ -34,7 +34,7 @@ const num = (n: number) => n.toLocaleString("en-US");
 export interface DashboardData {
   org: string; campaign: string; asOf: string; goal: number; donors: Donor[];
   /** Present only for real client dashboards (tenant-scoped, persisted by the host page). */
-  tenant?: { onAssign: (cptid: number, patch: { solicitor?: string; solicitor2?: string; ask?: number; stage?: string }) => void; onNotes: (cptid: number, notes: Note[]) => void;
+  tenant?: { readOnly?: boolean; onAssign: (cptid: number, patch: { solicitor?: string; solicitor2?: string; ask?: number; stage?: string }) => void; onNotes: (cptid: number, notes: Note[]) => void;
     info?: CampaignInfo; onInfo?: (i: CampaignInfo) => void; onGoal?: (g: number) => void; raised?: number;
     onAddPerson: (name: string, extra: { city?: string; email?: string; ask?: number; solicitor?: string }) => void; onAddGift: (donor: string, amount: number, kind: "gift" | "pledge", date: string | null) => void;
     /** Campaign Studio assistant: the saved campaign id and whether the user is signed in. */
@@ -80,7 +80,7 @@ type Col<T> = { key: string; label: string; get: (r: T) => Cell; money?: boolean
 function Downloads({ title, cols, rows, subtitle }: { title: string; cols: { label: string; money?: boolean }[]; rows: Cell[][]; subtitle?: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const DD = useData();
-  const go = async (f: "xlsx" | "pdf") => { setBusy(f); try { await downloadTable({ brand: brandOf(DD), title, subtitle, cols, rows }, f); } finally { setBusy(null); } };
+  const go = async (f: "xlsx" | "pdf") => { setBusy(f); try { await downloadTable({ brand: brandOf(DD), title, subtitle, cols, rows }, f); } catch { window.alert("Download blocked: could not confirm campaign permission. Reload before retrying."); } finally { setBusy(null); } };
   return (
     <span className="flex gap-1.5">
       {(["xlsx", "pdf"] as const).map((f) => (
@@ -564,7 +564,7 @@ function RecordView({ d }: { d: Donor }) {
   const names = solicitorList(DD);
   return (
     <div className="space-y-5">
-      {T && <Card><H sub="Your changes save to your account and stay through re-imports.">Assignment and ask</H>
+      {T && !T.readOnly && <Card><H sub="Your changes save to your account and stay through re-imports.">Assignment and ask</H>
         <datalist id="sol-names">{names.map((n) => <option key={n} value={n} />)}</datalist>
         <div className="grid grid-cols-2 gap-2">
           <label className="text-xs">Primary solicitor<input list="sol-names" value={as.p} onChange={(e) => setAs({ ...as, p: e.target.value })} className={inp} /></label>
@@ -589,19 +589,20 @@ function RecordView({ d }: { d: Donor }) {
       </Card>
       <Card><H sub="In client dashboards your team uploads PDF notes here. In the demo, uploads are disabled; you can download a generated sample notes PDF.">PDF notes</H>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => downloadTable({ title: `Meeting notes - ${d.name}`, subtitle: "Generated sample notes", cols: [{ label: "Date" }, { label: "Type" }, { label: "Note" }, { label: "By" }], rows: notes.map((n) => [isoToUs(n.date), n.kind, n.note, n.by]) }, "pdf")} disabled={!notes.length} className="rounded-md border border-[rgb(var(--navy))] px-3 py-1 text-xs font-medium text-[rgb(var(--navy))] disabled:opacity-50">Download sample notes PDF</button>
+          <button type="button" onClick={() => void downloadTable({ brand:brandOf(DD), title: `Meeting notes - ${d.name}`, subtitle: "Generated sample notes", cols: [{ label: "Date" }, { label: "Type" }, { label: "Note" }, { label: "By" }], rows: notes.map((n) => [isoToUs(n.date), n.kind, n.note, n.by]) }, "pdf").catch(()=>window.alert("Could not confirm campaign access."))} disabled={!notes.length} className="rounded-md border border-[rgb(var(--navy))] px-3 py-1 text-xs font-medium text-[rgb(var(--navy))] disabled:opacity-50">Download sample notes PDF</button>
           <button type="button" disabled className="rounded-md bg-[rgb(var(--navy))] px-3 py-1 text-xs text-white opacity-50">Upload PDF (disabled in demo)</button>
         </div>
         {!notes.length && <p className="mt-2 text-xs text-[rgb(var(--ink))]/55">Add a history note first to generate a sample PDF.</p>}
       </Card>
       <Card><H sub="Notes you add stay in this browser tab only.">History notes</H>
-        <div className="mb-3 grid grid-cols-2 gap-2 rounded-md bg-[rgb(var(--paper))] p-2">
+        {!T?.readOnly&&<><div className="mb-3 grid grid-cols-2 gap-2 rounded-md bg-[rgb(var(--paper))] p-2">
           <label className="text-xs">Type<select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })} className="w-full rounded-md border border-[rgb(var(--line))] px-2 py-1.5 text-sm">{NOTE_KINDS.map((k) => <option key={k}>{k}</option>)}</select></label>
           <label className="text-xs">Date<DateInput value={f.date} onChange={(v) => setF({ ...f, date: v })} className="w-full rounded-md border border-[rgb(var(--line))] px-2 py-1.5 text-sm" required /></label>
           <textarea aria-label="New note" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} rows={2} placeholder="Add a note (demo)" className="col-span-2 w-full rounded-md border border-[rgb(var(--line))] px-2 py-1.5 text-sm" />
           <button type="button" disabled={!f.note.trim() || !parseUsDateClient(f.date)} onClick={() => { if (demo.post(d.cptid, { type: "addActivity", ...f })) setF({ ...f, note: "" }); }} className="col-span-2 justify-self-start rounded-md bg-[rgb(var(--navy))] px-3 py-1 text-xs font-medium text-white disabled:opacity-50">Add note</button>
         </div>
-        <HistoryList items={notes as HistoryItem[]} kinds={NOTE_KINDS} post={post} busy={null} />
+        <HistoryList items={notes as HistoryItem[]} kinds={NOTE_KINDS} post={post} busy={null} /></>}
+        {T?.readOnly&&<ul className="space-y-3 text-sm">{notes.map(n=><li key={n.id}><b>{isoToUs(n.date)} · {n.kind}</b><p className="whitespace-pre-wrap">{n.note}</p><span>{n.by}</span></li>)}</ul>}
       </Card>
     </div>
   );
@@ -612,7 +613,7 @@ export function DemoDataDashboard({ data = DEFAULT_DATA }: { data?: DashboardDat
   const DEMO_DONORS = data.donors; const tenant = data.tenant;
   const BY_ID = useMemo(() => new Map(DEMO_DONORS.map((d) => [d.cptid, d])), [DEMO_DONORS]);
   const DEMO_ORG_LABEL = data.org; const DEMO_AS_OF = data.asOf;
-  const TABS = useMemo(() => (tenant ? [...DEMO_TABS.filter((t) => t !== "Prospect Ratings"), ...(tenant.info ? ["Campaign Info", "Case + FAQ", "Survey Call", "Website"] : [])] : DEMO_TABS) as unknown as readonly DemoTab[], [tenant]);
+  const TABS = useMemo(() => (tenant ? [...DEMO_TABS.filter((t) => t !== "Prospect Ratings" && (!tenant.readOnly||t!=="Add + Upload")), ...(tenant.info ? ["Campaign Info", "Case + FAQ", "Survey Call", "Website"] : [])] : DEMO_TABS) as unknown as readonly DemoTab[], [tenant]);
   const [tab, setTab] = useUrlState<DemoTab>("tab", "Overview", TABS);
   const [rec, setRec] = useState<number | null>(null);
   const [drill, setDrill] = useState<{ title: string; sub: string; ids: number[] } | null>(null);
@@ -622,7 +623,7 @@ export function DemoDataDashboard({ data = DEFAULT_DATA }: { data?: DashboardDat
   const { overlay, save, reset } = useSessionNotes();
 
   const notesOf = useCallback((d: Donor) => (tenant ? d.notes : overlay[d.cptid] ?? d.notes), [overlay, tenant]);
-  const postNote = (cptid: number, body: Record<string, unknown>) => {
+  const postNote = (cptid: number, body: Record<string, unknown>) => { if(tenant?.readOnly)return false;
     const d = BY_ID.get(cptid); if (!d) return false;
     const cur = [...(tenant ? d.notes : overlay[cptid] ?? d.notes)];
     const who = tenant ? "You" : "You (demo)";
@@ -704,7 +705,7 @@ export function DemoDataDashboard({ data = DEFAULT_DATA }: { data?: DashboardDat
         </div>
       </nav>
       <div className="mx-auto max-w-7xl px-6 py-8">
-        {tenant ? <p className="mb-6 rounded-lg border border-[rgb(var(--brass))]/40 bg-[rgb(var(--brass))]/10 px-3 py-2 text-xs text-[rgb(var(--ink))]/80"><strong className="text-[rgb(var(--navy))]">Your campaign dashboard.</strong> Edits, notes and assignments save to your account. Ratings in this preview are samples.</p> : <p role="status" data-testid="demo-banner" className="mb-6 flex flex-wrap items-center gap-2 rounded-lg border border-[rgb(var(--brass))]/40 bg-[rgb(var(--brass))]/10 px-3 py-2 text-xs text-[rgb(var(--ink))]/80">
+        {tenant ? <p className="mb-6 rounded-lg border border-[rgb(var(--brass))]/40 bg-[rgb(var(--brass))]/10 px-3 py-2 text-xs text-[rgb(var(--ink))]/80"><strong className="text-[rgb(var(--navy))]">Your campaign dashboard.</strong> {tenant.readOnly?"Read-only access. You can read and download but cannot edit campaign data.":"Edits, notes and assignments save to your account."} Ratings in this preview are samples.</p> : <p role="status" data-testid="demo-banner" className="mb-6 flex flex-wrap items-center gap-2 rounded-lg border border-[rgb(var(--brass))]/40 bg-[rgb(var(--brass))]/10 px-3 py-2 text-xs text-[rgb(var(--ink))]/80">
           <span><strong className="text-[rgb(var(--navy))]">Sample dashboard · fictional data.</strong> {DEMO_ORG_LABEL} is invented; no real donors or organizations. Changes stay in this browser tab only.</span>
           <button type="button" onClick={ctx.reset} className="rounded border border-[rgb(var(--line))] bg-white px-2 py-0.5 font-semibold text-[rgb(var(--navy))] hover:border-[rgb(var(--brass))]">Reset demo</button>
         </p>}
@@ -721,7 +722,7 @@ export function DemoDataDashboard({ data = DEFAULT_DATA }: { data?: DashboardDat
           {tab === "Add + Upload" && (tenant ? <TenantAdd /> : <AddUpload />)}
           {tab === "Prospect Ratings" && <Ratings />}
           {tab === "Campaign Prospects" && <CampaignProspects />}
-          {tenant?.info && tenant.onInfo && tenant.onGoal && (() => { const pp = { info: tenant.info, goal: data.goal, raised: tenant.raised ?? 0, onInfo: tenant.onInfo, onGoal: tenant.onGoal }; return <>
+          {tenant?.info && tenant.onInfo && tenant.onGoal && (() => { const pp = { readOnly:tenant.readOnly, info: tenant.info, goal: data.goal, raised: tenant.raised ?? 0, onInfo: tenant.onInfo, onGoal: tenant.onGoal }; return <>
             {(tab as string) === "Campaign Info" && <CampaignInfoPanel {...pp} />}{(tab as string) === "Case + FAQ" && <CaseFaqPanel {...pp} />}{(tab as string) === "Survey Call" && <SurveyPanel {...pp} />}{(tab as string) === "Website" && <WebsitePanel {...pp} />}</>; })()}
         </SafeBoundary>
         {!tenant && <p className="mt-10 text-xs text-[rgb(var(--ink))]/50">Sample dashboard for demonstration. All names, figures, emails and phone numbers are fictional. Campaign commitments are shown separately from historical giving.</p>}

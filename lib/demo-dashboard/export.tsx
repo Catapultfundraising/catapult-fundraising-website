@@ -1,5 +1,6 @@
 // Catapult brand colours: navy #0E1E31, brass #B28C46, slate #5A6675, rule #DCE1E7.
 // Browser-side Excel/PDF downloads for the fictional sample dashboard. No server calls.
+import { authorizeCampaignDownload } from "@/lib/campaign-platform/client-access";
 import { POWERED_BY, safeColor, safeLogo } from "@/lib/campaign-platform/onboarding";
 import { DEMO_ORG_LABEL } from "./data";
 
@@ -98,7 +99,9 @@ export async function pdfBlob(t: ExportTable): Promise<Blob> {
 }
 
 export async function downloadTable(t: ExportTable, format: "xlsx" | "pdf") {
+  const recheck=await authorizeCampaignDownload();
   const blob = format === "xlsx" ? await xlsxBlob(t) : await pdfBlob(t);
+  await recheck();
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = `${t.brand ? "" : "SAMPLE "}${t.title.replace(/[^\w\s-]/g, "")}.${format}`;

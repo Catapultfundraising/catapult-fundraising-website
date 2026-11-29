@@ -38,5 +38,5 @@ test("fictitious constituent file -> ranked prospects -> dashboard -> save -> re
   const back = (await store.listCampaigns((await store.verify("a@x.invalid", "long-enough-pw1"))!))[0];
   assert.deepEqual(buildDashboard(back), d);
   assert.equal((await store.listCampaigns(B)).length, 0);
-  assert.equal(await store.getCampaign(B, "c1"), null);
+  await assert.rejects(store.getCampaign(B, "c1"),(e:unknown)=>(e as {code:string}).code==="not-found");
 });
