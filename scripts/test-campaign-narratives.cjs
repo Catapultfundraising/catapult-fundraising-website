@@ -59,7 +59,7 @@ const request = b=>new Request("https://fictional.invalid/api/campaign-platform/
   const {JSDOM}=require("jsdom"),dom=new JSDOM("<!doctype html><html><body></body></html>",{url:"https://fictional.invalid/campaign-platform-preview"});
   for(const k of ["window","document","navigator","HTMLElement","Event","MouseEvent"])Object.defineProperty(globalThis,k,{value:dom.window[k],configurable:true});
   globalThis.IS_REACT_ACT_ENVIRONMENT=true;
-  const React=require("react"),{createRoot}=require("react-dom/client"),{NarrativeEditor}=require("../components/campaign-narrative-editor.tsx"),act=React.act;
+  const React=require("react"),{createRoot}=require("react-dom/client"),{NarrativeEditor,WebsitePhotos}=require("../components/campaign-narrative-editor.tsx"),act=React.act;
   let container,renderRoot,changes=[],props;const h=React.createElement;
   async function mount(extra={}){container=document.createElement("div");document.body.appendChild(container);renderRoot=createRoot(container);props={info,goal:campaign.goal,onInfo:i=>changes.push(i),campaignId:campaign.id,ownerTenant:owner.tenantId,...extra};changes=[];await act(async()=>renderRoot.render(h(NarrativeEditor,{...props,kind:"case"})));}
   async function unmount(){await act(async()=>renderRoot.unmount());container.remove();}
@@ -69,5 +69,6 @@ const request = b=>new Request("https://fictional.invalid/api/campaign-platform/
   await test("rendered provider error preserves previous editable draft",async()=>{await mount({info:{...info,caseDraft:draft}});global.fetch=async()=>({ok:false,json:async()=>({error:"AI unavailable; saved work kept"})});await click();assert.equal(changes.length,0);assert.match(container.textContent,/AI unavailable/);assert.match(container.textContent,/AI-assisted draft/);await unmount();});
   await test("rendered viewer generation disabled",async()=>{await mount({readOnly:true});assert.equal(container.querySelector("button").disabled,true);await unmount();});
   await test("rendered valid AI completion saves actual paragraphs",async()=>{await mount();global.fetch=async()=>({ok:true,json:async()=>({ai:true,draft})});await click();assert.equal(changes.length,1);assert.deepEqual(changes[0].caseDraft.document,draft.document);await unmount();});
+  await test("rendered photo input is explicitly constrained to its mobile container",async()=>{await mount();await act(async()=>renderRoot.render(h(WebsitePhotos,props)));const input=container.querySelector('input[type=file]');for(const c of ["min-w-0","w-full","max-w-full"])assert.ok(input.classList.contains(c));await unmount();});
   console.log(`# ${passes} narrative/website-photo/service/role/race regressions passed; all accounts fictional, no real network.`);
 })().catch(e=>{console.error(e);process.exitCode=1;});

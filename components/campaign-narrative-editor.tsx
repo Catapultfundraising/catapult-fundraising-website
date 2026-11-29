@@ -99,7 +99,7 @@ export function WebsitePhotos(props: Props) {
   };
   return <section className="my-5 space-y-3 rounded-md border border-[#DCE1E7] p-4"><h3 className="font-semibold">Website photographs</h3>
     <p className="text-sm text-[#5A6675]">Upload your own PNG/JPEG photographs (up to 5MB each). We resize them for the page. Choose which photos may appear publicly and write descriptive alt text. Uploads start private and are not selected automatically. Supporting files are never included. You are responsible for photo and subject permissions. Up to four photos.</p>
-    <input aria-label="Upload website photograph" type="file" accept="image/png,image/jpeg" disabled={readOnly || busy || photos.length >= 4} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f); }} />
+    <input className="block min-w-0 w-full max-w-full text-sm" aria-label="Upload website photograph" type="file" accept="image/png,image/jpeg" disabled={readOnly || busy || photos.length >= 4} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f); }} />
     {busy && <p role="status" className="text-sm">Preparing photograph…</p>}{error && <p role="alert" className="text-sm text-red-700">{error}</p>}
     {photos.map(p => <div key={p.id} className="grid gap-3 border-t pt-3 sm:grid-cols-[140px_1fr]">
       {safePhoto(p.data) && <img alt={p.alt || "Uploaded photograph awaiting description"} src={p.data} className="max-h-28 w-full object-contain" />}
