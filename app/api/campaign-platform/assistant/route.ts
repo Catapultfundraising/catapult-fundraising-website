@@ -1,3 +1,4 @@
+import { chartAnswer, prospectContext } from "@/lib/campaign-platform/prospect-answers";
 import { NextResponse } from "next/server";
 import { getStore, currentSession } from "@/lib/campaign-platform/server";
 import { retrieve, campaignContext, buildAssistantPrompt, fallbackAnswer, cleanHistory, type ChatMsg } from "@/lib/campaign-platform/assistant";
@@ -30,8 +31,10 @@ export async function POST(req: Request) {
   // The campaign is always loaded through the caller's own session, never taken from the request body.
   const store = await getStore();
   const campaign = typeof b?.campaignId === "string" && b.campaignId.length <= 64 ? await store.getCampaign(s, b.campaignId).catch(() => null) : null;
+  const exact = chartAnswer(campaign, messages);
+  if (exact !== null) return NextResponse.json({ answer: exact, limited: false });
   const topics = retrieve(question);
-  const prompt = buildAssistantPrompt(topics, campaignContext(campaign), retrieveWebsite(question));
+  const prompt = buildAssistantPrompt(topics, campaignContext(campaign), retrieveWebsite(question), prospectContext(campaign, question));
   let text: string | null = null;
   try { text = await complete(prompt.system, messages); } catch { text = null; }
   // Internal trace only (server log): which guidance topics were used. Never returned to the subscriber.

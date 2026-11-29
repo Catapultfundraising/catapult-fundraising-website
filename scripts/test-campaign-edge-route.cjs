@@ -3,7 +3,7 @@ const fs = require("node:fs"), path = require("node:path"), assert = require("no
 for (const ext of [".ts", ".tsx"]) require.extensions[ext] = (m, filename) => m._compile(ts.transpileModule(fs.readFileSync(filename, "utf8"), { fileName: filename, compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2017, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true, resolveJsonModule: true } }).outputText, filename);
 let session = { tenantId: "synthetic-a", email: "a@example.invalid" };
 const records = new Map([
-  ["synthetic-a/own-campaign", { id: "own-campaign", name: "Own Fictional Org", goal: 1000000, createdAt: "", prospects: [], gifts: [{ donor: "Own donor", kind: "gift", amount: 165000, date: null }, { donor: "Own donor", kind: "pledge", amount: 300000, date: null }] }],
+  ["synthetic-a/own-campaign", { id: "own-campaign", name: "Own Fictional Org", goal: 5000000, constituents: [{ name: "Own Fictional Prospect", state: "", given: 0, ds: { capacity: 250000, rating: "A", source: "sample", confidence: "high" } }], createdAt: "", prospects: [], gifts: [{ donor: "Own donor", kind: "gift", amount: 165000, date: null }, { donor: "Own donor", kind: "pledge", amount: 300000, date: null }] }],
   ["synthetic-b/other-campaign", { id: "other-campaign", name: "Other Private Fictional Org", goal: 9e6, createdAt: "", prospects: [], gifts: [] }],
 ]);
 const original = Module._load;
@@ -44,6 +44,14 @@ const body = campaignId => ({ campaignId, messages: [{ role: "user", content: "H
     assert.ok(logs[0].cpAssistant.website.every(c => c.id && c.url && Object.keys(c).length === 2));
     assert.ok(logs[0].cpAssistant.website.some(c => /annual.fund|annual.giving/.test(c.url)));
 
+
+    const exact = await POST(req({ campaignId: "own-campaign", messages: [{ role: "user", content: "How many prospects are in the $250k gift chart level and who are they?" }] }));
+    const exactBody = await exact.json();
+    assert.match(exactBody.answer, /Open prospects: 1/);
+    assert.match(exactBody.answer, /Own Fictional Prospect/);
+    assert.equal(requests.length, 1, "exact full count/list never asks AI to guess");
+    const other = await POST(req({ campaignId: "other-campaign", messages: [{ role: "user", content: "Who are the prospects at the $250k level?" }] }));
+    assert.doesNotMatch((await other.json()).answer, /Own Fictional Prospect|Other Private Fictional Org/);
     await POST(req(body("other-campaign")));
     assert.doesNotMatch(requests[1].system, /Other Private Fictional Org/);
     assert.match(requests[1].system, /No campaign has been saved/);

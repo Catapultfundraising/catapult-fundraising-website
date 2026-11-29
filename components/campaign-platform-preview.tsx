@@ -2,6 +2,7 @@
 
 // Slice 1 of the DIY campaign platform: upload -> map fields -> preview -> generated dashboard (gift chart + GC2P).
 // Browser copy plus signed-in account persistence; assistant context is processed server-side.
+import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import { formatDollars } from "@/lib/gift-chart";
 import {
@@ -140,9 +141,10 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
 
   return (
     <main className="mx-auto max-w-5xl p-6 pb-24 space-y-6" style={{ color: NAVY }}>
-      <header>
+      <header className="space-y-3 bg-white p-5">
+        <Image src="/brand/catapult-launch.png" alt="Catapult Launch" width={1035} height={307} priority className="h-auto w-[min(100%,22rem)]" />
         <p className="text-xs uppercase tracking-widest" style={{ color: GOLD }}>Internal preview · sample data only</p>
-        <h1 className="text-3xl font-semibold">Campaign platform: upload to dashboard</h1>
+        <h1 className="sr-only">Catapult Launch campaign dashboard</h1>
         <p className="text-gray-600 text-sm">Upload one constituent file. The platform adds DonorSearch ratings (sample results in this preview), then builds the campaign dashboard, gift chart and Gift Chart to Prospects from that file. A browser copy is kept locally. Signed-in changes save to your account; Ask Edge sends your campaign context for AI processing.</p>
       </header>
 

@@ -1,6 +1,5 @@
 // Pure report and gift-chart logic for the fictional sample dashboard (testable without React).
 import { cmpValues, isoToUs } from "@/components/dashboard-shared";
-import { buildGiftChart } from "@/lib/gift-chart";
 import { DEMO_DONORS, lifetime, paid, outstanding, lastGift, type Donor } from "./data";
 import type { Cell } from "./export";
 
@@ -24,18 +23,4 @@ export function runReport(s: ReportSetup, donors: Donor[] = DEMO_DONORS): Donor[
   return s.top > 0 ? r.slice(0, s.top) : r;
 }
 
-export function seatGiftChart(goal: number, donors: Donor[] = DEMO_DONORS) {
-  const chart = buildGiftChart(goal);
-  const levels = chart.rows.filter((r) => r.level !== null);
-  const seat = (amt: number) => levels.findIndex((r) => amt >= r.level!);
-  return chart.rows.map((row, i) => {
-    const isMany = row.level === null;
-    const inRow = (amt: number) => (isMany ? seat(amt) === -1 : seat(amt) === i);
-    return {
-      row,
-      committed: donors.filter((d) => d.pledge && inRow(d.pledge.amount)),
-      prospects: donors.filter((d) => !d.pledge && d.ask && d.stage !== "Declined" && inRow(d.ask)),
-    };
-  });
-}
-
+export { seatGiftChart } from "./gift-chart-seating";
