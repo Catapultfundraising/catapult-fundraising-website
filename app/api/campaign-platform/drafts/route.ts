@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   let body; try { body = JSON.parse(raw); } catch { return NextResponse.json({ error: "Invalid JSON." }, { status: 400 }); }
   if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   try {
-    const draft = await createNarrativeDraft(await getStore(), actor, body, (system, session, ref) => complete(system, [{ role: "user", content: "Organize the supplied facts into the requested paragraph draft. Return the JSON only." }], session, ref, 2400));
+    const draft = await createNarrativeDraft(await getStore(), actor, body, (system, session, ref, factIds) => complete(system, [{ role: "user", content: "Organize the supplied facts into the requested paragraph draft. Return the JSON only." }], session, ref, 2400, factIds));
     return NextResponse.json({ draft, ai: true }, { headers: { "cache-control": "no-store" } });
   } catch (e) {
     if (e instanceof AccessError) return accessFailure(e);

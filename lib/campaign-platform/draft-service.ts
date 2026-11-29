@@ -4,7 +4,7 @@ import { withInfo } from "./campaign-info";
 import { DraftGenerationError, draftPrompt, narrativeFacts, narrativeSource, parseNarrative, type DraftKind, type NarrativeDraft } from "./narrative";
 
 export type DraftRequest = { campaignId?: unknown; ownerTenant?: unknown; kind?: unknown; source?: unknown };
-export async function createNarrativeDraft(store: CampaignStore, actor: Session, body: DraftRequest, complete: (system: string, actor: Session, ref: CampaignRef) => Promise<string | null>): Promise<NarrativeDraft> {
+export async function createNarrativeDraft(store: CampaignStore, actor: Session, body: DraftRequest, complete: (system: string, actor: Session, ref: CampaignRef, factIds: string[]) => Promise<string | null>): Promise<NarrativeDraft> {
   if (!validCampaignId(body.campaignId) || !["case", "website"].includes(String(body.kind)) || typeof body.source !== "string" || body.source.length > 23000 || (body.ownerTenant !== undefined && (typeof body.ownerTenant !== "string" || body.ownerTenant.length > 160))) throw new AccessError("invalid", "Invalid draft request.");
   const kind = body.kind as DraftKind;
   const ref = { id: body.campaignId, tenantId: typeof body.ownerTenant === "string" ? body.ownerTenant : actor.tenantId };
@@ -19,7 +19,7 @@ export async function createNarrativeDraft(store: CampaignStore, actor: Session,
   const facts = narrativeFacts(campaign.info, campaign.goal, kind);
   if (facts.length < 3 || !facts.some(f => f.id === "need" || f.id === "project")) throw new AccessError("invalid", "Add your campaign description and need before generating a draft.");
   let raw: string | null;
-  try { raw = await complete(draftPrompt(facts, kind), actor, ref); }
+  try { raw = await complete(draftPrompt(facts, kind), actor, ref, facts.map(f => f.id)); }
   catch { throw new DraftGenerationError("provider_transport", "AI transport is unavailable."); }
   // Re-check permission AND current approved facts after AI. Downgrade/revoke/edit invalidates the result.
   await read();
