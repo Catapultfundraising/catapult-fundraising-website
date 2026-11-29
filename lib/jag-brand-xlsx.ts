@@ -90,7 +90,7 @@ export async function buildBrandedWorkbook(opts: BrandedXlsxOptions): Promise<Ex
     cell.value = xmlSafe(c.label) as string;
     cell.font = { ...(client ? { name: "Arial" } : {}), bold: true, color: { argb: WHITE }, size: 10 };
     cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: NAVY } };
-    cell.alignment = { vertical: "middle", horizontal: c.kind && c.kind !== "text" ? "right" : "left", wrapText: true };
+    cell.alignment = { vertical: "middle", horizontal: c.kind && c.kind !== "text" ? "right" : "left", wrapText: true, ...(client ? { indent: 1 } : {}) };
   });
   head.height = 22;
   let r = 6, band = 0;
@@ -111,7 +111,7 @@ export async function buildBrandedWorkbook(opts: BrandedXlsxOptions): Promise<Ex
         if (band % 2) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: CREAM } };
         cell.border = { bottom: { style: "thin", color: { argb: "FFD6CDBA" } } };
         cell.font = { ...(client ? { name: "Arial" } : {}), size: 10, color: { argb: client ? "FF0E1E31" : NAVY } };
-        if (client) cell.alignment = { vertical: "top", wrapText: true, horizontal: typeof row[i] === "number" ? "right" : "left" };
+        if (client) cell.alignment = { vertical: "top", wrapText: true, horizontal: typeof row[i] === "number" ? "right" : "left", indent: 1 };
       });
       r++; band++;
     }
@@ -120,8 +120,12 @@ export async function buildBrandedWorkbook(opts: BrandedXlsxOptions): Promise<Ex
   for (const note of opts.notes ?? []) { put(r, note, { size: 9, italic: true, color: { argb: "FF5A6675" } }); r++; }
   if (!client) put(r + 1, `Growing your donor base at every stage of the giving journey  ·  catapultfr.com · ${FIRM_PHONE} · ${FIRM_EMAIL}`, { size: 9, bold: true, color: { argb: BRASS } }, NAVY, 20);
   opts.cols.forEach((c, i) => {
-    let w = c.label.length;
-    for (const s of opts.sections) for (const row of s.rows.slice(0, 400)) w = Math.max(w, String(row[i] ?? "").length + (c.kind === "usd" ? 4 : 0));
+    let w = c.label.length + (client ? 3 : 0);
+    for (const s of opts.sections) for (const row of s.rows.slice(0, 400)) {
+      const rendered = client && c.kind === "usd" && typeof row[i] === "number"
+        ? `${client.currency} ${Math.round(Number(row[i])).toLocaleString("en-US")}` : String(row[i] ?? "");
+      w = Math.max(w, client ? rendered.length + 3 : rendered.length + (c.kind === "usd" ? 4 : 0));
+    }
     ws.getColumn(i + 1).width = Math.min(48, Math.max(10, w + 2));
   });
   ws.pageSetup = { orientation: opts.cols.length > 6 ? "landscape" : "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: "5:5" };
@@ -133,7 +137,7 @@ export async function buildBrandedWorkbook(opts: BrandedXlsxOptions): Promise<Ex
     ws.headerFooter = { oddFooter: `&L${client.attribution}&RPage &P of &N`, evenFooter: `&L${client.attribution}&RPage &P of &N`, firstFooter: `&L${client.attribution}&RPage &P of &N` };
     for (let row = 6; row <= ws.rowCount; row++) {
       let lines = 1;
-      ws.getRow(row).eachCell((cell, i) => { const width = ws.getColumn(i).width || 18; lines = Math.max(lines, ...String(cell.value ?? "").split("\n").map(text => Math.ceil(text.length / Math.max(1, width - 2)))); });
+      ws.getRow(row).eachCell((cell, i) => { const width = ws.getColumn(i).width || 18; lines = Math.max(lines, ...String(cell.value ?? "").split("\n").map(text => Math.ceil(text.length / Math.max(1, width - 5)))); });
       ws.getRow(row).height = Math.min(409, Math.max(18, lines * 13 + 4));
     }
   }
