@@ -4,11 +4,11 @@ const assert=require("node:assert/strict"),fs=require("node:fs");
 (async()=>{
  const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
  try{
-  const context=await browser.newContext(),attempts=[],requests=[],errors=[];
+  const context=await browser.newContext({ignoreHTTPSErrors:true}),attempts=[],requests=[],errors=[];
   await context.addInitScript(()=>localStorage.setItem("catapult_cookie_consent","accepted"));
   await context.route("**/*",async route=>{const u=new URL(route.request().url());if(u.hostname!=="127.0.0.1"&&u.hostname!=="localhost"){attempts.push(u.hostname);await route.abort();}else await route.continue();});
   const page=await context.newPage();page.on("request",r=>requests.push({url:r.url(),body:r.postData()??""}));page.on("pageerror",e=>errors.push(e.message));
-  await page.goto("http://127.0.0.1:3210/campaign-platform-preview?privacy-check=1#invite=fictional-INITIAL-OPAQUE",{waitUntil:"networkidle"});
+  await page.goto((process.env.CP_PRIVACY_QA_ORIGIN??"https://127.0.0.1:3444")+"/campaign-platform-preview?privacy-check=1#invite=fictional-INITIAL-OPAQUE",{waitUntil:"networkidle"});
   await page.getByRole("heading",{name:"Private campaign invitation"}).waitFor();
   assert.equal(new URL(page.url()).hash,"");
   assert.equal(await page.evaluate(()=>Object.prototype.hasOwnProperty.call(window,"__catapultLaunchInvite")),false);
