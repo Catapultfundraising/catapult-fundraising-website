@@ -5,7 +5,7 @@ export async function complete(system: string, messages: ChatMsg[],actor:Session
   const key = process.env.OPENAI_API_KEY;
   if (key) {
     const r = await fetch("https://api.openai.com/v1/chat/completions", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-      body: JSON.stringify({ model: process.env.OPENAI_MODEL || "gpt-4o-mini", temperature: 0.3, max_tokens: maxTokens, messages: [{ role: "system", content: system }, ...messages] }) });
+      body: JSON.stringify({ model: process.env.OPENAI_MODEL || "gpt-4o-mini", temperature: 0.3, max_tokens: maxTokens, ...(maxTokens > 700 ? { response_format: { type: "json_object" } } : {}), messages: [{ role: "system", content: system }, ...messages] }) });
     const j = await r.json().catch(() => ({})); return r.ok ? (j.choices?.[0]?.message?.content ?? null) : null;
   }
   const secret = process.env.PORTAL_WRITE_SECRET; if (!secret) return null;

@@ -10,7 +10,7 @@ export async function createNarrativeDraft(store: CampaignStore, actor: Session,
   const ref = { id: body.campaignId, tenantId: typeof body.ownerTenant === "string" ? body.ownerTenant : actor.tenantId };
   const read = async () => {
     const campaign = await store.getCampaign(actor, ref.id, ref.tenantId);
-    if (!campaign || !campaign.access || campaign.access.role === "viewer") throw new AccessError("denied", "Only campaign administrators and staff can generate drafts.");
+    if (!campaign || !campaign.access || !["administrator", "staff"].includes(campaign.access.role)) throw new AccessError("denied", "Only campaign administrators and staff can generate drafts.");
     const info = withInfo(campaign.info);
     if (narrativeSource(info, campaign.goal, kind) !== body.source) throw new AccessError("conflict", "Campaign facts changed or are not saved yet. Wait for Saved, then generate again.");
     return { info, goal: campaign.goal };

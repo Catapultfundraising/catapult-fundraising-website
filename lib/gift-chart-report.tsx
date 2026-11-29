@@ -2,9 +2,10 @@ import React from "react";
 import { Document, Page, View, Text, Image, StyleSheet, Font } from "@react-pdf/renderer";
 import { formatCompactDollars as dollarsCompact, formatDollars as dollars, formatShare, type GiftChart } from "@/lib/gift-chart";
 import { FIRM_EMAIL, FIRM_PHONE } from "@/lib/constants";
+import { contrastInk } from "@/lib/campaign-platform/report-brand";
 import { POWERED_BY } from "@/lib/campaign-platform/onboarding";
 
-export interface GiftChartReportBrand { logo?: string; campaign?: string; accent: string; currency?: string }
+export interface GiftChartReportBrand { logo?: string; campaign?: string; primary?: string; accent: string; currency?: string }
 // Same brand assets (logo + fonts) the JAG weekly summary PDF registers, so
 // every Catapult print piece uses one lockup and one pair of typefaces.
 const LOGO_URL =
@@ -175,6 +176,7 @@ function levelLabel(row: { level: number | null; under?: number }, formatDollars
 /** Shared public report presentation. The caller owns all chart values. Omitting brand preserves the public edition. */
 export function GiftChartReport({ chart, org = "", preparedOn, brand }: { chart: GiftChart; org?: string; preparedOn: string; brand?: GiftChartReportBrand }) {
   const currency = brand?.currency || "USD";
+  const headStyle = brand ? { ...styles.tCellHead, color: contrastInk(brand.accent) } : styles.tCellHead;
   const formatDollars = (n: number) => currency === "USD" ? dollars(n) : n.toLocaleString("en-US", { style: "currency", currency, maximumFractionDigits: 0 });
   const formatCompactDollars = (n: number) => currency === "USD" ? dollarsCompact(n) : n.toLocaleString("en-US", { style: "currency", currency, notation: "compact", maximumFractionDigits: 1 });
   const stats = [
@@ -213,7 +215,7 @@ export function GiftChartReport({ chart, org = "", preparedOn, brand }: { chart:
       title={`Suggested Gift Chart for ${formatDollars(chart.goal)}`}
       author={brand ? org : "Catapult Fundraising"}
     >
-      <Page size={[PAGE_W, PAGE_H]} style={styles.page}>
+      <Page size={[PAGE_W, PAGE_H]} style={[styles.page, ...(brand?.primary ? [{ color: brand.primary }] : [])]}>
         <View fixed>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
             {brand ? (brand.logo ? <Image src={brand.logo} style={{ height: 38, width: 180, objectFit: "contain", objectPosition: "left" }} /> : <Text style={styles.title}>{org}</Text>) : <Image src={LOGO_URL} style={styles.logo} />}
@@ -247,12 +249,12 @@ export function GiftChartReport({ chart, org = "", preparedOn, brand }: { chart:
         <View wrap={false}>
           <Text style={styles.sectionTitle}>The chart</Text>
           <View style={[styles.tHeadRow, ...(brand ? [{ backgroundColor: brand.accent }] : [])]}>
-            <Text style={[styles.tCellHead, { width: COLS.gifts }]}>GIFTS</Text>
-            <Text style={[styles.tCellHead, { width: COLS.level }]}>GIFT LEVEL</Text>
-            <Text style={[styles.tCellHead, { width: COLS.value }]}>VALUE</Text>
-            <Text style={[styles.tCellHead, { width: COLS.cumulative }]}>CUMULATIVE</Text>
-            <Text style={[styles.tCellHead, { width: COLS.prospects }]}>PROSPECTS</Text>
-            <Text style={[styles.tCellHead, { width: COLS.tier }]}>GIVING TIER TOTALS</Text>
+            <Text style={[headStyle, { width: COLS.gifts }]}>GIFTS</Text>
+            <Text style={[headStyle, { width: COLS.level }]}>GIFT LEVEL</Text>
+            <Text style={[headStyle, { width: COLS.value }]}>VALUE</Text>
+            <Text style={[headStyle, { width: COLS.cumulative }]}>CUMULATIVE</Text>
+            <Text style={[headStyle, { width: COLS.prospects }]}>PROSPECTS</Text>
+            <Text style={[headStyle, { width: COLS.tier }]}>GIVING TIER TOTALS</Text>
           </View>
         </View>
         {chart.rows.map((row, index) => (
@@ -315,7 +317,7 @@ export function GiftChartReport({ chart, org = "", preparedOn, brand }: { chart:
           <Text style={styles.sectionTitle}>The same chart as a pyramid</Text>
           {chart.rows.map((row, index) => (
             <View key={`band-${index}`} style={styles.bandRow}>
-              <View style={[styles.band, { width: bandWidth(row) }]}>
+              <View style={[styles.band, { width: bandWidth(row) }, ...(brand?.primary ? [{backgroundColor: brand.primary}] : [])]}>
                 <Text style={styles.bandText}>
                   {row.gifts === null
                     ? `Many gifts ${levelLabel(row, formatDollars).toLowerCase()}`

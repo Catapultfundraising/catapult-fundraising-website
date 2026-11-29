@@ -30,7 +30,7 @@ export async function suggestedGiftChartPdfBlob(t: ExportTable): Promise<Blob> {
   const brand = t.brand!, supplied = t.suggestedGiftChart!;
   // The displayed owner clamps supported goals. Its final cumulative is the authoritative displayed goal.
   const chart = summarizeGiftChartRows(supplied.rows[supplied.rows.length - 1]?.cumulative ?? supplied.goal, supplied.rows);
-  return pdf(<GiftChartReport chart={chart} org={brand.org} preparedOn={new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })} brand={{ logo: safeLogo(brand.logo), campaign: brand.campaign, accent: safeColor(brand.accent, "#B28C46"), currency: brand.currency }} />).toBlob();
+  return pdf(<GiftChartReport chart={chart} org={brand.org} preparedOn={new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })} brand={{ logo: safeLogo(brand.logo), campaign: brand.campaign, primary: safeColor(brand.primary), accent: safeColor(brand.accent, "#B28C46"), currency: brand.currency }} />).toBlob();
 }
 
 /** Launch tables use the live dashboard print kit; data and column order belong to the caller. */
