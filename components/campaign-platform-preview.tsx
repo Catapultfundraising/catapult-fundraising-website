@@ -77,42 +77,78 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
   const [campaigns,setCampaigns]=useState<TenantRecord[]>([]);
   const [inviteToken,setInviteToken]=useState("");
   const [accessEpoch,setAccessEpoch]=useState(0);
-  const activeTenant=useRef<TenantRecord|null>(null); activeTenant.current=tenant;
+  const activeTenant=useRef<TenantRecord|null>(null); 
   const readOnly=tenant?.access?.role==="viewer";
-  function denyAccess(text="Campaign permission could not be confirmed. Reload or select an accessible campaign.") {
-    if(saveTimer.current)clearTimeout(saveTimer.current);
-    generation.current++;setAccessEpoch(x=>x+1);setRecovery(null);setCampaigns([]);setTenant(null);activeTenant.current=null;setSetupOpen(false);setGt(null);
-    try{localStorage.removeItem(browserKey(scope.current));}catch{}
-    clearRefresh();setMsg(text);
+  function showTenant(t:TenantRecord|null){activeTenant.current=t;setTenant(t);}
+  function captureScope(){
+    const t=activeTenant.current;
+    return {epoch:generation.current,email:scope.current,id:t?.id??null,owner:t?.access?.tenantId??null,role:t?.access?.role??null};
   }
-  async function checkAccess(expected=activeTenant.current, quiet=false) {
-    if(!expected||!scope.current)return !scope.current;
-    const epoch=generation.current,owner=expected.access?.tenantId;
-    if(!owner)return false; // A signed-in unsaved campaign must save before download.
+  type ScopeTicket=ReturnType<typeof captureScope>;
+  function current(ticket:ScopeTicket){
+    const now=captureScope();
+    return Object.keys(now).every(k=>now[k as keyof ScopeTicket]===ticket[k as keyof ScopeTicket]);
+  }
+  function clearActive(){
+    if(saveTimer.current){clearTimeout(saveTimer.current);saveTimer.current=null;}
+    generation.current++;showTenant(null);setRecovery(null);setSetupOpen(false);setGt(null);setProgress(null);clearRefresh();
+  }
+  function denyAccess(text="Campaign permission could not be confirmed. Reload or select an accessible campaign.") {
+    clearActive();setAccessEpoch(x=>x+1);setCampaigns([]);
+    try{localStorage.removeItem(browserKey(scope.current));}catch{}
+    setMsg(text);
+  }
+  async function checkAccess(expected=activeTenant.current,quiet=false){
+    const ticket=captureScope();
+    if(!expected||!ticket.email)return !ticket.email;
+    const owner=expected.access?.tenantId;
+    if(!owner||ticket.id!==expected.id||ticket.owner!==owner)return false;
     try{
       const j=await accessRequest({op:"check",ref:{tenantId:owner,id:expected.id}});
-      if(epoch!==generation.current||activeTenant.current?.id!==expected.id||activeTenant.current?.access?.tenantId!==owner)return false;
+      if(!current(ticket))return false;
       if(j.role!==expected.access?.role){
-        setAccessEpoch(x=>x+1);setRecovery(null);
-        const r=await fetch("/api/campaign-platform/campaigns",{cache:"no-store"});const c=await r.json();
-        const current=c.campaigns?.find((t:TenantRecord)=>t.id===expected.id&&t.access?.tenantId===owner);
-        if(!r.ok||!current){denyAccess();return false;}
-        generation.current++;setTenant(current);activeTenant.current=current;setSetupOpen(false);
-        setMsg(`Campaign access changed to ${j.role}. Saved campaign reloaded.`);return false;
+        const response=await fetch("/api/campaign-platform/campaigns",{cache:"no-store"});
+        if(!current(ticket))return false;
+        const body=await response.json();
+        if(!current(ticket))return false;
+        const fresh=body.campaigns?.find((t:TenantRecord)=>t.id===expected.id&&t.access?.tenantId===owner);
+        if(!response.ok||!fresh){denyAccess();return false;}
+        generation.current++;setAccessEpoch(x=>x+1);setRecovery(null);showTenant(fresh);setSetupOpen(false);
+        setMsg(`Campaign access changed to ${fresh.access.role}. Saved campaign reloaded.`);return false;
       }
       return true;
-    }catch(e){if(epoch===generation.current){if((e as {status?:number}).status===403||(e as {status?:number}).status===404||(e as {status?:number}).status===401)denyAccess((e as Error).message);else if(!quiet)setMsg("Could not confirm access. Retry when connected.");}return false;}
+    }catch(e){
+      if(current(ticket)){
+        if([401,403,404].includes((e as {status:number}).status))denyAccess((e as Error).message);
+        else if(!quiet)setMsg("Could not confirm access. Retry when connected.");
+      }
+      return false;
+    }
   }
-  async function reloadCampaigns(select?:{id:string;tenantId:string}){
-    const r=await fetch("/api/campaign-platform/campaigns",{cache:"no-store"}),j=await r.json();
-    if(!r.ok)throw new Error(j.error||"Campaigns unavailable.");setCampaigns(j.campaigns??[]);
-    const chosen=select?j.campaigns?.find((t:TenantRecord)=>t.id===select.id&&t.access?.tenantId===select.tenantId):j.campaigns?.[0];
-    if(chosen){generation.current++;loaded(chosen);}return chosen;
+  async function reloadCampaigns(select?:{id:string;tenantId:string},ticket=captureScope(),success?:string){
+    if(!current(ticket))return null;
+    const response=await fetch("/api/campaign-platform/campaigns",{cache:"no-store"});
+    if(!current(ticket))return null;
+    const body=await response.json();
+    if(!current(ticket))return null;
+    if(!response.ok)throw new Error(body.error||"Campaigns unavailable.");
+    setCampaigns(body.campaigns??[]);
+    const chosen=select?body.campaigns?.find((t:TenantRecord)=>t.id===select.id&&t.access?.tenantId===select.tenantId):body.campaigns?.[0];
+    if(success)setMsg(success);
+    if(chosen)loaded(chosen);
+    return chosen??null;
   }
   async function acceptInvite(){
-    try{const j=await accessRequest({op:"redeem",token:inviteToken});setInviteToken("");history.replaceState(null,"",location.pathname+location.search);await reloadCampaigns(j);setMsg("Invitation accepted. Campaign access is now active.");}catch(e){setMsg((e as Error).message);}
+    const ticket=captureScope(),token=inviteToken;
+    try{
+      const invitation=await accessRequest({op:"redeem",token});
+      if(!current(ticket))return;
+      setInviteToken("");history.replaceState(null,"",location.pathname+location.search);
+      await reloadCampaigns(invitation,ticket,"Invitation accepted. Campaign access is now active.");
+      // reloadCampaigns owns its guarded state update; no unfenced continuation after it.
+    }catch(e){if(current(ticket))setMsg((e as Error).message);}
   }
-  useEffect(()=>{const h=new URLSearchParams(location.hash.slice(1));const token=h.get("invite");if(token){setInviteToken(token);history.replaceState(null,"",location.pathname+location.search);}},[]);
+  useEffect(()=>{function intake(){const transient=window as Window&{__catapultLaunchInvite?:string};const token=transient.__catapultLaunchInvite??new URLSearchParams(location.hash.slice(1)).get("invite");delete transient.__catapultLaunchInvite;if(token){setInviteToken(token);if(location.hash)history.replaceState(null,"",location.pathname+location.search);}}intake();window.addEventListener("catapult-launch-invite",intake);window.addEventListener("hashchange",intake);window.addEventListener("popstate",intake);return()=>{window.removeEventListener("catapult-launch-invite",intake);window.removeEventListener("hashchange",intake);window.removeEventListener("popstate",intake);};},[]);
   useEffect(()=>{
     const expected=tenant,epoch=generation.current;
     const remove=installCampaignGuard(async()=>epoch===generation.current&&await checkAccess(expected));
@@ -127,54 +163,99 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
   const saveQueue = useRef<Promise<unknown>>(Promise.resolve());
   const scope = useRef<string | null>(null);
   const generation = useRef(0);
+  const authQueue=useRef<Promise<unknown>>(Promise.resolve());
+  function authRequest(path:string,method:string,ticket:ScopeTicket,body?:object){
+    const task=authQueue.current.catch(()=>{}).then(async()=>{
+      if(!current(ticket))return null;
+      const response=await fetch(path,{method,headers:body?{"content-type":"application/json"}:undefined,body:body?JSON.stringify(body):undefined});
+      if(!current(ticket))return null;
+      const result=await response.json().catch(()=>({}));
+      if(!current(ticket))return null;
+      return {response,result};
+    });
+    authQueue.current=task;return task;
+  }
   const browserKey = (email: string | null) => email ? `${KEY}:${email.toLowerCase()}` : KEY;
   const remember = (t: TenantRecord) => { if(t.access&&!t.access.owner)return; try { localStorage.setItem(browserKey(scope.current), JSON.stringify(t)); } catch { setMsg("Browser storage is full. Keep this page open and save to your account, or remove an attachment."); } };
-  const loaded = (t: TenantRecord) => { setTenant(t); setSetupOpen(!!t.info?.setup && !t.info.setup.completed); if (scope.current && t.access?.owner && t.access.role!=="viewer") try { const raw = localStorage.getItem(browserKey(scope.current)); const copy = raw ? JSON.parse(raw) : null; if (copy?.id === t.id && copy?.access?.tenantId===t.access?.tenantId && JSON.stringify(copy) !== JSON.stringify(t)) setRecovery(copy); } catch {} };
+  const loaded = (t: TenantRecord) => { showTenant(t); setSetupOpen(!!t.info?.setup && !t.info.setup.completed); if (scope.current && t.access?.owner && t.access.role!=="viewer") try { const raw = localStorage.getItem(browserKey(scope.current)); const copy = raw ? JSON.parse(raw) : null; if (copy?.id === t.id && copy?.access?.tenantId===t.access?.tenantId && JSON.stringify(copy) !== JSON.stringify(t)) setRecovery(copy); } catch {} };
   const [refreshOpen, setRefreshOpen] = useState(false);
   const [rt, setRt] = useState<Table>(null);
   const [rm, setRm] = useState<FieldMap>({});
   const [nameFallback, setNameFallback] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
 
-  useEffect(() => { const epoch = generation.current; let active = true; fetch("/api/campaign-platform/login").then((r) => r.json()).then(async (j) => {
-    if (!active || generation.current !== epoch) return;
-    scope.current = j.email ?? null; setWho(j.email ?? null);
-    if (j.email) { const c = await fetch("/api/campaign-platform/campaigns",{cache:"no-store"}).then((r) => r.json()); if (active && generation.current === epoch) {setCampaigns(c.campaigns??[]);if(c.campaigns?.[0])loaded(c.campaigns[0]);else if(c.error)setMsg(c.error);} }
-    else { try { const local = localStorage.getItem(KEY); if (local) loaded(JSON.parse(local)); } catch {} }
-  }).catch(() => { setMsg("Could not check your session. Please sign in again."); }); return () => { active = false; if (saveTimer.current) clearTimeout(saveTimer.current); }; }, []);
-  async function signIn() {
-    generation.current++;
-    const r = await fetch("/api/campaign-platform/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: em, password: pw }) });
-    const j = await r.json(); if (!r.ok) { setMsg(j.error ?? "Sign-in failed"); return; }
-    generation.current++; scope.current = j.email; setRecovery(null); setTenant(null); setWho(j.email); setPw(""); setMsg(""); clearRefresh();
-    const c = await fetch("/api/campaign-platform/campaigns").then((x) => x.json()).catch(() => ({}));
-    setCampaigns(c.campaigns??[]); if (c.campaigns?.[0]) loaded(c.campaigns[0]); else { setTenant(null); setMsg(c.error ? `Could not load saved campaigns: ${c.error}` : "No saved campaign on this account yet. Create one below and it will save automatically."); }
+  useEffect(()=>{
+    let alive=true,ticket=captureScope();
+    void(async()=>{
+      const response=await fetch("/api/campaign-platform/login");
+      if(!alive||!current(ticket))return;
+      const session=await response.json();
+      if(!alive||!current(ticket))return;
+      scope.current=session.email??null;setWho(session.email??null);ticket=captureScope();
+      if(session.email)await reloadCampaigns(undefined,ticket);
+      else if(current(ticket)){
+        try{const local=localStorage.getItem(KEY);if(local)loaded(JSON.parse(local));}catch{}
+      }
+    })().catch(()=>{if(alive&&current(ticket))setMsg("Could not check your session. Please sign in again.");});
+    return()=>{alive=false;generation.current++;activeTenant.current=null;if(saveTimer.current)clearTimeout(saveTimer.current);};
+  },[]); // eslint-disable-line react-hooks/exhaustive-deps
+  function beginAccountChange(){
+    clearActive();scope.current=null;setWho(null);setCampaigns([]);setMsg("");
+    return captureScope();
   }
-  async function register() {
-    generation.current++;
-    const r = await fetch("/api/campaign-platform/register", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: em, password: pw }) });
-    const j = await r.json(); if (!r.ok) { setMsg(j.error ?? "Could not create account"); return; }
-    generation.current++; scope.current = j.email; setRecovery(null); setTenant(null); setWho(j.email); setCampaigns([]); setPw(""); setMsg("Account created. Create your campaign below to begin guided setup. A donor file is optional.");
+  async function signIn(){
+    const credentials={email:em,password:pw},ticket=beginAccountChange();
+    try{
+      const reply=await authRequest("/api/campaign-platform/login","POST",ticket,credentials);
+      if(!reply||!current(ticket))return;
+      if(!reply.response.ok){setMsg(reply.result.error??"Sign-in failed");return;}
+      scope.current=reply.result.email;setWho(reply.result.email);setPw("");const account=captureScope();
+      try{
+        const chosen=await reloadCampaigns(undefined,account);
+        if(!current(account))return;
+        if(!chosen)setMsg("No saved campaign on this account yet. Create one below and it will save automatically.");
+      }catch(e){if(current(account))setMsg(`Could not load saved campaigns: ${(e as Error).message}`);}
+    }catch{if(current(ticket))setMsg("Sign-in failed (network). Please retry.");}
   }
-  async function signOut() { if (saveTimer.current) clearTimeout(saveTimer.current); setRecovery(null); generation.current++; scope.current = null; clearRefresh(); await fetch("/api/campaign-platform/login", { method: "DELETE" }); setWho(null); setCampaigns([]); setTenant(null); setGt(null); setMsg(""); setSetupOpen(false); }
+  async function register(){
+    const credentials={email:em,password:pw},ticket=beginAccountChange();
+    try{
+      const reply=await authRequest("/api/campaign-platform/register","POST",ticket,credentials);
+      if(!reply||!current(ticket))return;
+      if(!reply.response.ok){setMsg(reply.result.error??"Could not create account");return;}
+      scope.current=reply.result.email;setWho(reply.result.email);setPw("");
+      setMsg("Account created. Create your campaign below to begin guided setup. A donor file is optional.");
+    }catch{if(current(ticket))setMsg("Account creation failed (network). Please retry.");}
+  }
+  async function signOut(){
+    const ticket=beginAccountChange();
+    try{await authRequest("/api/campaign-platform/login","DELETE",ticket);}
+    catch{if(current(ticket))setMsg("Could not confirm sign-out. Please retry before leaving this device.");}
+  }
   async function saveRemote(t: TenantRecord | null = tenant, auto = false) {
     if (!t || t.access?.role==="viewer") return false;
     const sizeError = campaignSizeError(t); if (sizeError) { setMsg(sizeError); return false; }
     if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null; }
-    const email = scope.current, epoch = generation.current, revision = editRevision.current;
-    if (!email) { setMsg("Saved in this browser only. Sign in to save to your account."); return false; }
+    const ticket=captureScope(),revision=editRevision.current;
+    if(!ticket.email){setMsg("Saved in this browser only. Sign in to save to your account.");return false;}
+    if(ticket.id!==t.id||ticket.owner!==(t.access?.tenantId??null))return false;
     setMsg("Saving changes to your account…");
-    const snapshot = JSON.stringify(t);
-    const pending = saveQueue.current.catch(() => {}).then(async () => {
-      if (scope.current !== email || generation.current !== epoch) return false;
-      try {
-        const r = await fetch("/api/campaign-platform/campaigns", { method: "POST", headers: { "content-type": "application/json" }, body: snapshot });
-        const j = await r.json().catch(() => ({}));
-        if(!r.ok&&(r.status===401||r.status===403||r.status===404)){if(scope.current===email&&generation.current===epoch)denyAccess(j.error);return false;}
-        if(r.ok&&!t.access&&scope.current===email&&generation.current===epoch){await reloadCampaigns({id:t.id,tenantId:j.tenantId});}
-        if (scope.current === email && generation.current === epoch && revision === editRevision.current) setMsg(r.ok ? "Saved to your account" : `Save failed: ${j.error ?? r.status}. Keep this page open and retry.`);
-        return r.ok;
-      } catch { if (scope.current === email && generation.current === epoch && revision === editRevision.current) setMsg("Save failed (network). Your browser copy is retained; retry saving."); return false; }
+    const snapshot=JSON.stringify(t);
+    const pending=saveQueue.current.catch(()=>{}).then(async()=>{
+      if(!current(ticket))return false;
+      try{
+        const response=await fetch("/api/campaign-platform/campaigns",{method:"POST",headers:{"content-type":"application/json"},body:snapshot});
+        if(!current(ticket))return false;
+        const body=await response.json().catch(()=>({}));
+        if(!current(ticket))return false;
+        if(!response.ok&&[401,403,404].includes(response.status)){denyAccess(body.error);return false;}
+        if(response.ok&&!t.access){
+          await reloadCampaigns({id:t.id,tenantId:body.tenantId},ticket,"Saved to your account");
+          return true;
+        }
+        if(revision===editRevision.current)setMsg(response.ok?"Saved to your account":`Save failed: ${body.error??response.status}. Keep this page open and retry.`);
+        return response.ok;
+      }catch{if(current(ticket)&&revision===editRevision.current)setMsg("Save failed (network). Your browser copy is retained; retry saving.");return false;}
     });
     saveQueue.current = pending;
     return pending;
@@ -184,18 +265,18 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
   const goalOk = goal >= 100_000 && goal <= 500_000_000;
 
   async function create() {
-    const epoch = generation.current;
+    const ticket=captureScope();
     const g = gt ? buildGifts(gt.rows, gm) : { gifts: [], constituents: [], problems: [] };
     setProblems(g.problems.slice(0, 8));
     if (gt && !g.constituents.length) return;
     const base: TenantRecord = { id: `t-${Date.now()}`, name: name.trim() || "My campaign", goal, createdAt: new Date().toISOString(), gifts: g.gifts, prospects: [], constituents: g.constituents, info: withInfo({ orgName: name.trim(), setup: { version: 1, step: 0, values: { primary: "#0E1E31", accent: "#B28C46", currency: "USD" }, attachments: [] } }) };
     // Sample DonorSearch results only (fictitious). Live searches arrive with the server-side queue.
-    const t = withIdentities(await enrichTenant(base, sampleProvider, (d, n) => setProgress([d, n])));
-    if (generation.current !== epoch) return;
-    setProgress(null); remember(t); setTenant(t); setSetupOpen(true);
+    const t = withIdentities(await enrichTenant(base, sampleProvider, (d, n) => {if(current(ticket))setProgress([d,n]);}));
+    if (!current(ticket)) return;
+    setProgress(null); remember(t); showTenant(t); setSetupOpen(true);
     if (who) await saveRemote(t, true);
   }
-  function reset() { if (saveTimer.current) clearTimeout(saveTimer.current); setRecovery(null); generation.current++; clearRefresh(); localStorage.removeItem(browserKey(scope.current)); setSetupOpen(false); setTenant(null); setGt(null); setProblems([]); }
+  function reset() { clearActive(); localStorage.removeItem(browserKey(scope.current)); setSetupOpen(false); showTenant(null); setGt(null); setProblems([]); }
 
   const refresh = useMemo(() => {
     if (!tenant || !rt) return null;
@@ -205,8 +286,8 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
   const clearRefresh = () => { setRefreshOpen(false); setRt(null); setRm({}); setNameFallback(false); };
   const dash = useMemo(() => (tenant ? buildDashboard(tenant) : null), [tenant]);
   // Every manual change updates the tenant record, keeps a browser copy, and saves to the signed-in account.
-  const renderEpoch = generation.current;
-  const commit = (incoming: TenantRecord) => { if (readOnly)return; if (renderEpoch !== generation.current || who !== scope.current) return; const t = withIdentities(incoming); const error = campaignSizeError(t); if (error) { setMsg(error); return; } setTenant(t); remember(t); editRevision.current++; if (who) { setMsg("Changes saved in this browser; saving to your account…"); if (saveTimer.current) clearTimeout(saveTimer.current); saveTimer.current = setTimeout(() => { void saveRemote(t, true); }, 500); } else setMsg("Saved in this browser only. Sign in to save to your account."); };
+  const renderEpoch = generation.current,renderTicket=captureScope();
+  const commit = (incoming: TenantRecord) => { if (readOnly)return; if (!current(renderTicket) || renderEpoch !== generation.current || who !== scope.current) return; const t = withIdentities(incoming); const error = campaignSizeError(t); if (error) { setMsg(error); return; } showTenant(t); remember(t); editRevision.current++; if (who) { setMsg("Changes saved in this browser; saving to your account…"); if (saveTimer.current) clearTimeout(saveTimer.current); saveTimer.current = setTimeout(() => { void saveRemote(t, true); }, 500); } else setMsg("Saved in this browser only. Sign in to save to your account."); };
   const data: DashboardData | null = useMemo(() => (tenant ? {
     org: tenant.name, campaign: tenant.info?.projectName || "Campaign", asOf: new Date().toLocaleDateString("en-US"), goal: tenant.goal, donors: tenantToDonors(tenant),
     tenant: {
@@ -236,7 +317,7 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
         {msg && <span className="text-gray-600">{msg}</span>}
       </section>
 
-      {who&&campaigns.length>0&&<label className="block text-sm">Campaign<select aria-label="Active campaign" className="ml-2 max-w-full border rounded p-2" value={tenant?JSON.stringify([tenant.access?.tenantId,tenant.id]):""} onChange={e=>{const [owner,id]=JSON.parse(e.target.value);const next=campaigns.find(c=>c.id===id&&c.access?.tenantId===owner);if(next){if(saveTimer.current)clearTimeout(saveTimer.current);generation.current++;setRecovery(null);clearRefresh();loaded(next);void checkAccess(next);}}}>{!tenant&&<option value="">Choose campaign</option>}{campaigns.map(c=><option key={`${c.access?.tenantId}/${c.id}`} value={JSON.stringify([c.access?.tenantId,c.id])}>{c.name} · {c.access?.role}</option>)}</select><button className="ml-3 underline" onClick={()=>{reset();}}>New campaign</button></label>}
+      {who&&campaigns.length>0&&<label className="block text-sm">Campaign<select aria-label="Active campaign" className="ml-2 max-w-full border rounded p-2" value={tenant?JSON.stringify([tenant.access?.tenantId,tenant.id]):""} onChange={e=>{const [owner,id]=JSON.parse(e.target.value);const next=campaigns.find(c=>c.id===id&&c.access?.tenantId===owner);if(next){if(saveTimer.current)clearTimeout(saveTimer.current);clearActive();loaded(next);void checkAccess(next);}}}>{!tenant&&<option value="">Choose campaign</option>}{campaigns.map(c=><option key={`${c.access?.tenantId}/${c.id}`} value={JSON.stringify([c.access?.tenantId,c.id])}>{c.name} · {c.access?.role}</option>)}</select><button className="ml-3 underline" onClick={()=>{reset();}}>New campaign</button></label>}
       {inviteToken&&<section className="rounded-lg border bg-amber-50 p-4 text-sm space-y-2"><h2 className="font-semibold">Private campaign invitation</h2><p>Sign in or create an account with the intended recipient’s email, then accept. Only that account email and this private one-use link can redeem access. No automatic email was sent.</p>{who&&<button className="rounded border bg-white p-2" onClick={()=>void acceptInvite()}>Accept campaign invitation as {who}</button>}<button className="ml-3 underline" onClick={()=>setInviteToken("")}>Dismiss invitation</button></section>}
       {recovery && !readOnly && <section role="status" className="bg-amber-50 p-4 text-sm space-x-3"><span>A different browser copy of this campaign was retained, possibly from an unconfirmed save. The saved account version is displayed. Review before restoring.</span><button className="underline" onClick={() => { commit({...recovery,access:tenant?.access}); setRecovery(null); }}>Restore browser copy</button><button className="underline" onClick={() => { setRecovery(null); if (tenant) remember(tenant); }}>Keep account version</button></section>}
       {!tenant || !dash ? (
@@ -270,16 +351,16 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
               </div>}
             </>}
           </section>}
-          {tenant.access&&who&&<CampaignTeam key={`${tenant.access.tenantId}/${tenant.id}/${tenant.access.role}`} campaign={{tenantId:tenant.access.tenantId,id:tenant.id}} role={tenant.access.role} onDenied={()=>denyAccess()}/>}
+          {tenant.access&&who&&<CampaignTeam key={`${tenant.access.tenantId}/${tenant.id}/${tenant.access.role}`} campaign={{tenantId:tenant.access.tenantId,id:tenant.id}} role={tenant.access.role} onDenied={()=>{if(current(renderTicket))denyAccess();}}/>}
           {!readOnly&&<div className="flex flex-wrap items-center gap-3"><button className="rounded px-4 py-2 text-white" style={{ background: NAVY }} onClick={() => setSetupOpen(!setupOpen)}>{setupOpen ? "Hide setup" : tenant.info?.setup?.completed ? "Edit campaign setup" : "Complete campaign setup"}</button><span className="text-sm text-gray-500">Logo, campaign details, supporting documents and download branding</span></div>}
           {setupOpen && !readOnly ? <CampaignOnboarding key={tenant.id} tenant={tenant} onChange={commit} onClose={() => setSetupOpen(false)} saveStatus={msg || (who ? "Campaign loaded from your account. Changes save automatically." : "Changes are kept in this browser. Sign in to save to your account.")} onRetry={() => { remember(tenant); void saveRemote(tenant); }} donorUpload={allowRefresh ? <section className="mt-5 border-t pt-4 space-y-3"><h3 className="font-semibold">Donor file (optional)</h3><p className="text-sm">Review matching before applying. Existing IDs, manual edits and notes stay protected. Uploading never counts the setup funding figures as extra gifts.</p><UploadStep title="Upload / map donor file" fields={GIFT_FIELDS} table={rt} setTable={setRt} map={rm} setMap={setRm} sample={SAMPLE_GIFTS_CSV} sampleName="sample-constituents.csv" />{refresh?.error && <p role="alert" className="text-red-700">{refresh.error}</p>}{refresh?.review && <div className="text-sm"><p>{refresh.review.matched} matched · {refresh.review.added} new · {refresh.review.retained} absent retained. Manual / legacy gifts protected for {refresh.review.protectedGifts} people.</p><button className="underline" onClick={() => { commit(refresh.review!.campaign); clearRefresh(); }}>Apply reviewed donor file</button></div>}</section> : undefined} /> : <DemoDataDashboard key={JSON.stringify([who,tenant.access?.tenantId,tenant.id,tenant.access?.role])} data={data!} />}
           <div className="flex items-center gap-4 text-xs text-gray-500">
-            <button className="underline" onClick={async () => { try{const recheck=await authorizeCampaignDownload();const text=enrichedCsv(tenant);await recheck();download("enriched-constituents.csv",text);}catch{setMsg("Download blocked: could not confirm access.");} }}>Download enriched file</button>
+            <button className="underline" onClick={async () => { try{const recheck=await authorizeCampaignDownload();const text=enrichedCsv(tenant);await recheck();download("enriched-constituents.csv",text);}catch{if(current(renderTicket))setMsg("Download blocked: could not confirm access.");} }}>Download enriched file</button>
             <span>Ratings in this preview are fictitious samples. PIR ordering from this screen comes in a later step.</span>
           </div>
         </>
       )}
-      <CampaignEdge key={accessEpoch} accountKey={who} campaignId={tenant?.id} ownerTenant={tenant?.access?.tenantId} onDenied={()=>denyAccess()} />
+      <CampaignEdge key={accessEpoch} accountKey={who} campaignId={tenant?.id} ownerTenant={tenant?.access?.tenantId} onDenied={()=>{if(current(renderTicket))denyAccess();}} />
       <footer className="border-t pt-5 text-center text-xs text-gray-500">Powered by <a className="underline" href="https://catapultfr.com" target="_blank" rel="noreferrer">Catapult Launch · catapultfr.com</a></footer>
     </main>
   );
