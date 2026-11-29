@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getStore, currentSession } from "@/lib/campaign-platform/server";
-import { retrieve, campaignContext, systemPrompt, fallbackAnswer, cleanHistory, type ChatMsg } from "@/lib/campaign-platform/assistant";
+import { retrieve, campaignContext, buildAssistantPrompt, fallbackAnswer, cleanHistory, type ChatMsg } from "@/lib/campaign-platform/assistant";
+
+import { retrieveWebsite } from "@/lib/campaign-platform/website-knowledge.server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -21,7 +23,7 @@ async function complete(system: string, messages: ChatMsg[]): Promise<string | n
 }
 
 export async function POST(req: Request) {
-  const s = await currentSession(); if (!s) return NextResponse.json({ error: "Sign in to use the assistant" }, { status: 401 });
+  const s = await currentSession(); if (!s) return NextResponse.json({ error: "Sign in to Ask Edge" }, { status: 401 });
   const b = (await req.json().catch(() => null)) as { campaignId?: unknown; messages?: unknown } | null;
   const messages = cleanHistory(b?.messages); if (!messages) return NextResponse.json({ error: "Ask a question" }, { status: 400 });
   const question = messages[messages.length - 1].content;
@@ -29,9 +31,10 @@ export async function POST(req: Request) {
   const store = await getStore();
   const campaign = typeof b?.campaignId === "string" && b.campaignId.length <= 64 ? await store.getCampaign(s, b.campaignId).catch(() => null) : null;
   const topics = retrieve(question);
+  const prompt = buildAssistantPrompt(topics, campaignContext(campaign), retrieveWebsite(question));
   let text: string | null = null;
-  try { text = await complete(systemPrompt(topics, campaignContext(campaign)), messages); } catch { text = null; }
+  try { text = await complete(prompt.system, messages); } catch { text = null; }
   // Internal trace only (server log): which guidance topics were used. Never returned to the subscriber.
-  console.log(JSON.stringify({ cpAssistant: { tenant: s.tenantId, topics: topics.map((t) => t.topic), ai: !!text } }));
+  console.log(JSON.stringify({ cpAssistant: { tenant: s.tenantId, topics: topics.map((t) => t.topic), website: prompt.websiteUsed.map((c) => ({ id: c.id, url: c.url })), ai: !!text } }));
   return NextResponse.json({ answer: text ?? fallbackAnswer(topics), limited: !text });
 }

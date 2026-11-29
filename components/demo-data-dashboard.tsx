@@ -18,7 +18,6 @@ import { DEMO_TABS, DEMO_HELP_TOPICS, demoSearch, demoTopicForTab, type DemoTab 
 import { downloadTable, type Cell, type ExportBrand } from "@/lib/demo-dashboard/export";
 import { exampleRatings, RATING_DONE, RATING_MEMBERS } from "@/lib/demo-dashboard/ratings";
 import { CampaignInfoPanel, CaseFaqPanel, SurveyPanel, WebsitePanel } from "@/components/campaign-planning";
-import { CampaignAssistant } from "@/components/campaign-assistant";
 import type { CampaignInfo } from "@/lib/campaign-platform/campaign-info";
 import { FIELDS, DEFAULT_SETUP, runReport, seatGiftChart, type FieldKey, type ReportSetup } from "@/lib/demo-dashboard/logic";
 
@@ -612,7 +611,7 @@ export function DemoDataDashboard({ data = DEFAULT_DATA }: { data?: DashboardDat
   const DEMO_DONORS = data.donors; const tenant = data.tenant;
   const BY_ID = useMemo(() => new Map(DEMO_DONORS.map((d) => [d.cptid, d])), [DEMO_DONORS]);
   const DEMO_ORG_LABEL = data.org; const DEMO_AS_OF = data.asOf;
-  const TABS = useMemo(() => (tenant ? [...DEMO_TABS.filter((t) => t !== "Prospect Ratings"), ...(tenant.info ? ["Campaign Info", "Case + FAQ", "Survey Call", "Website", "Ask"] : [])] : DEMO_TABS) as unknown as readonly DemoTab[], [tenant]);
+  const TABS = useMemo(() => (tenant ? [...DEMO_TABS.filter((t) => t !== "Prospect Ratings"), ...(tenant.info ? ["Campaign Info", "Case + FAQ", "Survey Call", "Website"] : [])] : DEMO_TABS) as unknown as readonly DemoTab[], [tenant]);
   const [tab, setTab] = useUrlState<DemoTab>("tab", "Overview", TABS);
   const [rec, setRec] = useState<number | null>(null);
   const [drill, setDrill] = useState<{ title: string; sub: string; ids: number[] } | null>(null);
@@ -722,7 +721,7 @@ export function DemoDataDashboard({ data = DEFAULT_DATA }: { data?: DashboardDat
           {tab === "Prospect Ratings" && <Ratings />}
           {tab === "Campaign Prospects" && <CampaignProspects />}
           {tenant?.info && tenant.onInfo && tenant.onGoal && (() => { const pp = { info: tenant.info, goal: data.goal, raised: tenant.raised ?? 0, onInfo: tenant.onInfo, onGoal: tenant.onGoal }; return <>
-            {(tab as string) === "Campaign Info" && <CampaignInfoPanel {...pp} />}{(tab as string) === "Case + FAQ" && <CaseFaqPanel {...pp} />}{(tab as string) === "Survey Call" && <SurveyPanel {...pp} />}{(tab as string) === "Website" && <WebsitePanel {...pp} />}{(tab as string) === "Ask" && <CampaignAssistant campaignId={tenant.campaignId} signedIn={!!tenant.signedIn} />}</>; })()}
+            {(tab as string) === "Campaign Info" && <CampaignInfoPanel {...pp} />}{(tab as string) === "Case + FAQ" && <CaseFaqPanel {...pp} />}{(tab as string) === "Survey Call" && <SurveyPanel {...pp} />}{(tab as string) === "Website" && <WebsitePanel {...pp} />}</>; })()}
         </SafeBoundary>
         {!tenant && <p className="mt-10 text-xs text-[rgb(var(--ink))]/50">Sample dashboard for demonstration. All names, figures, emails and phone numbers are fictional. Campaign commitments are shown separately from historical giving.</p>}
       </div>

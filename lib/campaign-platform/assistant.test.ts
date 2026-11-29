@@ -20,7 +20,7 @@ test("context comes only from the given campaign and handles none", () => {
 test("history validation and fallback", () => {
   assert.equal(cleanHistory([]), null); assert.equal(cleanHistory([{ role: "assistant", content: "x" }]), null);
   assert.equal(cleanHistory([{ role: "system", content: "x" }, { role: "user", content: "q" }])!.length, 1);
-  assert.match(fallbackAnswer([]), /don't have guidance/);
+  assert.match(fallbackAnswer([]), /temporarily unavailable/);
 });
 
 test("assistant retains the Studio distinction between committed, cash received and outstanding pledges", () => {

@@ -8,6 +8,7 @@ import {
   GIFT_FIELDS, SAMPLE_GIFTS_CSV, TEMPLATE_CSV, autoMap, buildDashboard, buildGifts, buildProspects, readTable,
   type FieldMap, type TenantRecord,
 } from "@/lib/campaign-platform/tenant";
+import { CampaignEdge } from "@/components/campaign-assistant";
 import { withInfo } from "@/lib/campaign-platform/campaign-info";
 import { DemoDataDashboard, type DashboardData } from "@/components/demo-data-dashboard";
 import { tenantToDonors, applyEdit, applyNotes, addPerson, addGift } from "@/lib/campaign-platform/adapter";
@@ -138,16 +139,16 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
   } : null), [tenant, who]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <main className="mx-auto max-w-5xl p-6 space-y-6" style={{ color: NAVY }}>
+    <main className="mx-auto max-w-5xl p-6 pb-24 space-y-6" style={{ color: NAVY }}>
       <header>
         <p className="text-xs uppercase tracking-widest" style={{ color: GOLD }}>Internal preview · sample data only</p>
         <h1 className="text-3xl font-semibold">Campaign platform: upload to dashboard</h1>
-        <p className="text-gray-600 text-sm">Upload one constituent file. The platform adds DonorSearch ratings (sample results in this preview), then builds the campaign dashboard, gift chart and Gift Chart to Prospects from that file. A browser copy is kept locally. Signed-in changes save to your account; Ask sends your campaign context for AI processing.</p>
+        <p className="text-gray-600 text-sm">Upload one constituent file. The platform adds DonorSearch ratings (sample results in this preview), then builds the campaign dashboard, gift chart and Gift Chart to Prospects from that file. A browser copy is kept locally. Signed-in changes save to your account; Ask Edge sends your campaign context for AI processing.</p>
       </header>
 
-      <section className="rounded-lg border bg-white p-4 text-sm flex flex-wrap items-center gap-3">
+      <section id="campaign-account" className="rounded-lg border bg-white p-4 text-sm flex flex-wrap items-center gap-3">
         {who ? (<><span>Signed in as <b>{who}</b></span>{tenant && <button className="rounded px-3 py-1 text-white" style={{ background: NAVY }} onClick={() => saveRemote()}>Save campaign</button>}<button className="underline text-gray-500" onClick={signOut}>Sign out</button></>) : (<>
-          <input className="border rounded px-2 py-1" placeholder="Email" value={em} onChange={(e) => setEm(e.target.value)} />
+          <input id="campaign-account-email" aria-label="Account email" className="border rounded px-2 py-1" placeholder="Email" value={em} onChange={(e) => setEm(e.target.value)} />
           <input className="border rounded px-2 py-1" type="password" placeholder="Password" value={pw} onChange={(e) => setPw(e.target.value)} />
           <button className="rounded px-3 py-1 text-white" style={{ background: NAVY }} onClick={signIn}>Sign in</button>
           <button className="rounded px-3 py-1 border" onClick={register}>Create account</button>
@@ -193,6 +194,7 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
           </div>
         </>
       )}
+      <CampaignEdge accountKey={who} campaignId={tenant?.id} />
     </main>
   );
 }
