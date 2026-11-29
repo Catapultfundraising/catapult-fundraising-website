@@ -85,3 +85,17 @@ setup; no global configuration was added. `test-campaign-ledger.cjs` has a stale
 expected-payload assertion that excludes the now-required `Prospect notes` column;
 the identical assertion fails against exact main `53f8559`. Do not remove notes
 or weaken projection to make that stale assertion pass.
+
+## Financial source trace
+
+At main `53f8559`, `components/portal-v2.tsx` CampaignProgress calls
+`campaignByLevel(chart, state.gifts)` and displays its secured, received and
+pledge-face totals. `components/campaign-gifts.tsx` embeds that same progress
+component; `campaign-ledger.ts` owns row tables, not a second secured-total
+calculation. This branch exposes `outstandingPledges` additively from the same
+credit owner. It does not adopt Launch’s distinct additive outstanding-row
+ledger convention. A same-donor $100 received/$400 pledge means $400 secured,
+$100 received and $300 outstanding; an overpaid pledge has $0 outstanding.
+Canonical values use integer cents and legacy values retain their existing
+number arithmetic. Exact current-value follow-ups (including outstanding)
+bypass AI through the actual authenticated route.

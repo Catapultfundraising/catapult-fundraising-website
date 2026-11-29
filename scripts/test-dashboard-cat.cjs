@@ -42,7 +42,7 @@ const req=(body,headers={})=>new NextRequest("https://fictional.test/api/jag-dat
     assert.equal((await route.POST(req(msg("hello"),{origin:"https://evil.test"}))).status,400);
     assert.equal((await route.POST(req(msg("hello"),{"content-type":"text/plain"}))).status,400);
     const source=fs.readFileSync(`app/api/${client}-data-assistant/route.ts`,"utf8");
-    assert.match(source,new RegExp(`dashboardAssistantRoute\\("${client}", is\\w+DataAuthed\\)`));
+    assert.ok(source.includes(`dashboardAssistantRoute("${client}", is${client[0].toUpperCase()+client.slice(1)}DataAuthed)`));
     assert.match(fs.readFileSync(`components/${client}-data-dashboard.tsx`,"utf8"),new RegExp(`<DashboardCat client="${client}"`));
     const cap=client[0].toUpperCase()+client.slice(1);
     process.env[client.toUpperCase()+"_DATA_PASSWORD"]="fictional-password";
@@ -57,7 +57,12 @@ const req=(body,headers={})=>new NextRequest("https://fictional.test/api/jag-dat
     assert.equal(chart.limited,false);assert.match(chart.answer,/0 prospects listed in saved GC2P/);
     assert.match(chart.answer,/not an unsaved goal slider/);
     const progress=await answerDashboardQuestion(client,msg("What is our campaign progress?"));
-    assert.match(progress.answer,/\$400/);assert.match(progress.answer,/Cash received: \$100/);assert.match(progress.answer,/not cash received/);assert.match(progress.answer,/Outstanding pledge balances are not separately reported/);assert.equal(progress.limited,false);
+    assert.match(progress.answer,/\$400/);assert.match(progress.answer,/Cash received: \$100/);assert.match(progress.answer,/not cash received/);assert.match(progress.answer,/Outstanding pledge balance \(not cash received\): \$300/);assert.equal(progress.limited,false);
+    const financialRoute=dashboardAssistantRoute(client,async()=>true);
+    const outstanding=await financialRoute.POST(req(msg("What is still outstanding?")));
+    assert.equal(outstanding.status,200);const current=await outstanding.json();
+    assert.equal(current.limited,false);assert.match(current.answer,/Total commitments secured \(not cash received\): \$400/);
+    assert.match(current.answer,/Cash received: \$100/);assert.match(current.answer,/Outstanding pledge balance \(not cash received\): \$300/);
     await answerDashboardQuestion(client,{...msg("Summarize their notes"),recordId:7});
     assert.equal(calls.at(-1)[1],client);assert.equal(calls.at(-1)[2].query.filters[0].value,"7");
   }
@@ -70,6 +75,13 @@ const req=(body,headers={})=>new NextRequest("https://fictional.test/api/jag-dat
   const p={title:"Bounded",cols:[{label:"Notes"}],sections:[{rows:Array.from({length:21},(_,i)=>[`fictional row ${i}`])}]};
   assert.match(payloadText(p),/PARTIAL/);assert.doesNotMatch(payloadText(p),/fictional row 20/);
   assert.match(payloadText({...p,sections:[{rows:[["x".repeat(8000)]]}]}),/PARTIAL/);
+  const {campaignByLevel,PORTAL_V2}=require("../lib/portal-v2/clients.ts");
+  const exact=campaignByLevel(PORTAL_V2.pvas.chart(PORTAL_V2.pvas.goal),[
+    {...gifts[0],amount:999,amountExact:"0.10"},{...gifts[1],amount:999,amountExact:"0.40"},
+    {...gifts[0],cptid:2,amount:999,amountExact:"0.20"}]);
+  assert.equal(exact.raised,0.60);assert.equal(exact.totalGifts,0.30);assert.equal(exact.outstandingPledges,0.30);
+  const overpaid=campaignByLevel(PORTAL_V2.jag.chart(PORTAL_V2.jag.goal),[{...gifts[0],amount:500},gifts[1]]);
+  assert.equal(overpaid.outstandingPledges,0);assert.equal(overpaid.raised,500);
   delete process.env.ENGAGE_EMPLOYEE_ASSIST_URL;
   const fallback=await answerDashboardQuestion("jag",msg("How should we recruit a campaign chair?"));assert.equal(fallback.limited,true);assert.match(fallback.answer,/not available/);
   process.env.ENGAGE_EMPLOYEE_ASSIST_URL="https://evil.test/api/employee-cat-assist";process.env.PORTAL_WRITE_SECRET="fictional-local-secret";

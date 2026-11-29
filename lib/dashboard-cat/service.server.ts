@@ -44,13 +44,13 @@ export async function answerDashboardQuestion(client: PortalClient, body: Assist
   const q = question.toLowerCase();
   // Explanatory "how" questions still go to guidance. Exact current values bypass AI.
   const chart = /(?:show|our|current|coverage|how many).*(?:gift.chart|gc2p)|(?:gift.chart|gc2p).*coverage/i.test(question);
-  const progress = !chart && /(?:our|current|campaign|cash|received).*(?:progress|raised|secured|commitment|received|pledge|total)|how much.*(?:raised|received|secured)/i.test(question) && !/^(?:how (?:do|should|can)|what is a )/i.test(question);
+  const progress = !chart && /\b(?:progress|raised|secured|commitments?|cash|received|outstanding|pledges?|remaining|goal)\b/i.test(question) && !/^(?:how (?:do|should|can)|what is a )/i.test(question);
   if (progress || chart) {
     const view = await readCurrentDashboardExportView(client);
     const cfg = PORTAL_V2[client], goal = (view.state as typeof view.state & { goal?: number }).goal ?? cfg.goal;
     if (progress) {
       const c = campaignByLevel(cfg.chart(goal), view.state.gifts);
-      return { answer: `${client.toUpperCase()} · Saved campaign progress\n\nTotal commitments secured (not cash received): ${usd(c.raised)} of the ${usd(goal)} goal.\nCash received: ${usd(c.totalGifts)}.\nPledge face value: ${usd(c.totalPledges)}. This is not additional cash and is not the outstanding balance.\n\nThese are the Campaign Progress owner's totals, using the larger of each donor’s gifts and pledges so pledge payments are not double counted. Outstanding pledge balances are not separately reported in this view.`, limited: false };
+      return { answer: `${client.toUpperCase()} · Saved campaign progress\n\nTotal commitments secured (not cash received): ${usd(c.raised)} of the ${usd(goal)} goal.\nCash received: ${usd(c.totalGifts)}.\nOutstanding pledge balance (not cash received): ${usd(c.outstandingPledges)}.\nPledge face value: ${usd(c.totalPledges)}. This is not additional cash and is not the outstanding balance.\n\nThese are the Campaign Progress owner's totals, using the larger of each donor’s gifts and pledges so pledge payments are not double counted. Outstanding is the unreceived portion of those same secured commitments, calculated by that owner.`, limited: false };
     }
     const snapshot = await view.snapshot(), context = { snapshot, index: view.projection.index, tracking: view.tracking };
     const chartModel = buildDashboardExportModel(client, { ...context, table: "GiftChartTab.0", parameters: { goal } });
@@ -79,7 +79,7 @@ export async function answerDashboardQuestion(client: PortalClient, body: Assist
   const help = topicsFor(client).map(t => ({ t, score: question.toLowerCase().split(/\W+/).filter(w=>w.length>3 && `${t.title} ${t.summary}`.toLowerCase().includes(w)).length }))
     .filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,3).map(({t})=>`${t.title}\n${t.summary}\n${t.steps.join("\n")}\n${(t.notes??[]).join("\n")}`).join("\n\n").slice(0,4000);
   const topics = retrieve(question);
-  const prompt = buildAssistantPrompt(topics, `Active employee dashboard: ${client.toUpperCase()}. Read-only. Answer ONLY about this client's data, never another client. Never claim to edit anything. Do not compute financial totals, outstanding balances or chart counts from partial records. Use Campaign Progress and Gift Chart controls for exact current totals.\nDashboard feature help:\n${help}`, retrieveWebsite(question), facts);
+  const prompt = buildAssistantPrompt(topics, `Active employee dashboard: ${client.toUpperCase()}. Read-only. Answer ONLY about this client's data, never another client. Never claim to edit anything. Do not compute financial totals, outstanding balances or chart counts from partial records. For financial arithmetic or forecasts not present here, do not calculate or guess: explain that exact current totals require a campaign-progress question and projections need staff review. Use Campaign Progress and Gift Chart controls for exact current totals.\nDashboard feature help:\n${help}`, retrieveWebsite(question), facts);
   const text = await complete(client, prompt.system, body.messages);
   return { answer: text ?? `CAT’s AI connection is not available in this preview. I cannot yet interpret your question about saved records.\n\n${help || fallbackAnswer(topics)}`, limited: !text };
 }
