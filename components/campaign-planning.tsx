@@ -1,7 +1,7 @@
 "use client";
 // Campaign planning kit panels for the client dashboard: campaign info, case + FAQ, survey call, website.
 import { useMemo, useState } from "react";
-import { buildGiftChart } from "@/lib/gift-chart";
+import { buildHouseChart as buildGiftChart } from "@/lib/campaign-platform/house-chart";
 import { type CampaignInfo, type Faq, type SurveyQuestion, generateCase, generateFaq, missing, suggestFacts, surveyScript, tally, usd, websiteHtml } from "@/lib/campaign-platform/campaign-info";
 
 export type PlanProps = { info: CampaignInfo; goal: number; raised: number; onInfo: (i: CampaignInfo) => void; onGoal: (g: number) => void };

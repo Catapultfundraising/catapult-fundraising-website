@@ -2,6 +2,7 @@
 // Pure functions only (no server, no SQL) so the six live dashboards are untouched.
 import { parseCsv } from "@/lib/portal-v2/csv-parse";
 import { buildGiftChart, type GiftChart } from "@/lib/gift-chart";
+import { buildHouseChart } from "./house-chart";
 import { campaignByLevel, type PortalGift, type CampaignLevel } from "@/lib/portal-v2/clients";
 
 export type TenantRecord = { id: string; name: string; goal: number; createdAt: string; gifts: Gift[]; prospects: Prospect[]; constituents?: Constituent[];
@@ -153,7 +154,7 @@ export type Dashboard = { chart: GiftChart; levels: CampaignLevel[]; raised: num
 
 /** GC2P: seat open prospects, largest capacity first, at the highest level they can reach that still has an open slot. Donors are candidates for further gifts; their remaining capacity is used. */
 export function buildDashboard(t: TenantRecord): Dashboard {
-  const chart = buildGiftChart(t.goal);
+  const chart = buildHouseChart(t.goal);
   const pg: PortalGift[] = t.gifts.map((g, i) => ({ id: i, cptid: null, donor_name: g.donor, kind: g.kind, amount: g.amount, gift_date: g.date }));
   const c = campaignByLevel(chart, pg);
   const open: Record<number, number> = {}; c.levels.forEach((l) => (open[l.level] = l.remaining));

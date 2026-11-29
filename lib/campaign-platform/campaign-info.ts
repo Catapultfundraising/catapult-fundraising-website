@@ -1,6 +1,7 @@
 // Campaign planning kit: campaign information -> case for support, FAQ, survey call, public website page.
 // Everything here is built ONLY from what the client entered or approved. Missing facts become visible [ADD: ...] markers; nothing is invented.
-import { buildGiftChart, type GiftChart } from "@/lib/gift-chart";
+import type { GiftChart } from "@/lib/gift-chart";
+import { buildHouseChart as buildGiftChart } from "./house-chart";
 
 export type Leader = { name: string; role: string; bio: string };
 export type BudgetLine = { label: string; amount: number };
