@@ -4,6 +4,8 @@ const assert=require("node:assert/strict"),fs=require("node:fs");
 const dir="/workspace/report-format-ui-evidence",before=process.env.CP_QA_BEFORE==="1";
 fs.mkdirSync(dir,{recursive:true});
 const title="Fictional Harbor Learning Center";
+const fixture=JSON.stringify({title:"Room to Learn",sections:[{heading:"A Place for Families",paragraphs:[{text:"Families need a quiet place to read and study together. Our center will create a reading room and provide books for local families.",factIds:["need","project"]}]},{heading:"Learning Together",paragraphs:[{text:"Our center offers weekly reading sessions for families in the harbor neighborhood. In 2025, 120 learners attended reading sessions.",factIds:["story","impact0"]}]}]});
+const provider=require("node:http").createServer((req,res)=>{let body="";req.on("data",c=>body+=c);req.on("end",()=>{const b=JSON.parse(body);assert.equal(b.action,"assist");assert.equal(b.purpose,"draft");res.writeHead(200,{"content-type":"application/json"});res.end(JSON.stringify({text:fixture}));});}).listen(3250,"127.0.0.1");
 (async()=>{
  const browser=await chromium.launch({headless:true,args:["--no-sandbox"]}),context=await browser.newContext({ignoreHTTPSErrors:true,acceptDownloads:true,viewport:{width:1440,height:1050}}),page=await context.newPage();page.setDefaultTimeout(20000);
  const errors=[];page.on("pageerror",e=>errors.push(e.message));
@@ -26,7 +28,7 @@ const title="Fictional Harbor Learning Center";
  await page.getByRole("button",{name:"Case + FAQ",exact:true}).click();
  const panel=page.locator("section").filter({has:page.getByRole("heading",{name:"Case for support",exact:true})}).last();
  await panel.scrollIntoViewIfNeeded();
- if(before){await panel.screenshot({path:dir+"/case-before.png"});await browser.close();console.log("PASS baseline892 actual account/create/info/case user path captured");return;}
+ if(before){await panel.screenshot({path:dir+"/case-before.png"});await browser.close();provider.close();console.log("PASS baseline892 actual account/create/info/case user path captured");return;}
  const draftResponse=page.waitForResponse(r=>r.url().includes("/api/campaign-platform/drafts")&&r.request().method()==="POST");
  await page.getByRole("button",{name:"Draft case summary with AI",exact:true}).click();
  const dr=await draftResponse;assert.equal(dr.status(),200,await dr.text());
@@ -60,5 +62,5 @@ const title="Fictional Harbor Learning Center";
  await page.setViewportSize({width:390,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"mobile390 no overflow");await page.screenshot({path:dir+"/website-mobile.png",fullPage:true});
  assert.deepEqual(errors,[]);
  fs.writeFileSync(dir+"/result.json",JSON.stringify({pass:true,mode:"actual built local HTTPS UI; fictional accounts + deterministic provider wire (not a live AI claim)",checks:["account/create/info real controls","case AI button -> actual protected route200","editable paragraphs persisted after reload","actual Word download","real JPEG normalization upload","private by default","alt/caption/public/placement persisted","website AI button -> actual protected route200","actual downloadable self-contained HTML/photos/attribution","invalid MIME spoof rejected","390px no overflow"],pageErrors:errors},null,2));
- await browser.close();console.log("PASS actual built HTTPS paragraph/photo/download/save/reopen path; provider stub disclosed");
+ await browser.close();provider.close();console.log("PASS actual built HTTPS paragraph/photo/download/save/reopen path; provider stub disclosed");
 })().catch(e=>{console.error(e);process.exit(1)});
