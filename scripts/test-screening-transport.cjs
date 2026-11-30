@@ -110,16 +110,27 @@ async function status(p,n){const r=await p;assert.equal(r.status,n,JSON.stringif
  const fresh=await store.getCampaign(owner,ref.id),p=fresh.constituents[0];
  const freshFields=Object.fromEntries(IDENTITY_FIELDS.map(([k])=>[k,k==="state"?p.state:p.profile[k]??""]));
  const second=correctIdentity(fresh,p.cptid,JSON.stringify([p.recordKey,p.profile,p.state]),{...freshFields,first:"Second reviewed identity"});
+ await store.saveCampaign(owner,second);
+ // A much older form is not an idempotent replay if its target was never saved.
+ // This exercises the public website POST, not just the injected store facade.
+ session=owner;
+ await status(campaigns.POST(req(competing,"campaigns")),409);
+ assert.equal((await store.getCampaign(owner,ref.id)).constituents[0].profile.first,"Second reviewed identity");
+ await store.saveCampaign(owner,corrected); // genuine historical replay
+ assert.equal((await store.getCampaign(owner,ref.id)).constituents[0].profile.first,"Second reviewed identity");
+ console.log("PASS actual website POST denies divergent shorter-history correction409; genuine older replay preserves current identity");
  // Two local edits may be coalesced into one debounced remote write. The first
  // newly added preimage must still bind the actual server state.
  const p2=second.constituents[0];
- const coalesced=correctIdentity(second,p2.cptid,JSON.stringify([p2.recordKey,p2.profile,p2.state]),{...freshFields,first:"Final coalesced identity"});
+ const intermediate=correctIdentity(second,p2.cptid,JSON.stringify([p2.recordKey,p2.profile,p2.state]),{...freshFields,first:"Intermediate coalesced identity"});
+ const p3=intermediate.constituents[0];
+ const coalesced=correctIdentity(intermediate,p3.cptid,JSON.stringify([p3.recordKey,p3.profile,p3.state]),{...freshFields,first:"Final coalesced identity"});
  await store.saveCampaign(owner,coalesced);
  const finalIdentity=await store.getCampaign(owner,ref.id);
  assert.equal(finalIdentity.constituents[0].profile.first,"Final coalesced identity");
- assert.equal(finalIdentity.constituents[0].identityHistory.length,3);
+ assert.equal(finalIdentity.constituents[0].identityHistory.length,4);
  await store.saveCampaign(owner,coalesced);
- assert.equal((await store.getCampaign(owner,ref.id)).constituents[0].identityHistory.length,3);
+ assert.equal((await store.getCampaign(owner,ref.id)).constituents[0].identityHistory.length,4);
  assert.deepEqual(finalIdentity.gifts,beforeIdentity.gifts);
  assert.deepEqual(finalIdentity.sourceImports,beforeIdentity.sourceImports);
  console.log("PASS actual sender/backend stale ordinary save retains manual identity overlay/history and original money");

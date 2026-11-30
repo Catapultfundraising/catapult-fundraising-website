@@ -51,6 +51,12 @@ function preserveManualIdentity(old:ManualIdentity|undefined,person:ManualIdenti
       const expected=next[current.length];
       if(!equalIdentityPart(expected,{profile:old.profile??{},state:old.state??""})||!Object.keys(patch).length)throw Error("identity-edit-conflict");
       acceptNew=true;
+    }else if(next.length<current.length){
+      // A genuine older replay targets the effective identity retained as the
+      // next historical preimage. A different target from that old form is a
+      // stale new correction, not a successful no-op.
+      const known=current[next.length];
+      if(Object.entries(patch).some(([key,value])=>value!==(key==="state"?known.state:known.profile[key]??"")))throw Error("identity-edit-conflict");
     }else if(next.length===current.length&&!equalIdentityPart(prior,patch)){
       // Same preimage, different target: another writer already corrected it.
       throw Error("identity-edit-conflict");
