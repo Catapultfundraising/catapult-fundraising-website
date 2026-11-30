@@ -165,7 +165,7 @@ export default function CampaignSolicitorPortfolioPage() {
         <P>{"Ask the solicitor if they understand the relationship, feel comfortable with the proposed approach and have what they need to make the next contact. If they don't, work through it before sending them out."}</P>
         <P>{"A good portfolio makes it easier for a volunteer to have a meaningful conversation with a donor. It also helps the campaign team stay organized and make sure no relationship gets lost along the way."}</P>
         <P>{"If your campaign team needs help organizing prospect assignments and preparing solicitors for donor conversations, we'd be glad to talk."}</P>
-        <P><a className="underline underline-offset-4 [overflow-wrap:anywhere]" href="https://go.catapultfr.com/meetings/anthonya">{"Schedule a conversation with Catapult Fundraising: https://go.catapultfr.com/meetings/anthonya"}</a></P>
+        <a className="mt-5 inline-flex rounded-full bg-[rgb(var(--brass))] px-6 py-3 font-semibold text-[rgb(var(--navy))]" href="https://go.catapultfr.com/meetings/anthonya">Schedule a conversation</a>
         </div>
         <div className="clear-both" />
       </article>

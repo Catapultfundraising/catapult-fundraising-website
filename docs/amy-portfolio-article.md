@@ -12,3 +12,4 @@ Preview only. Do not merge until Anthony explicitly approves.
 - Social image uses the established navy/photo/serif social-card layout, official logo and Amy’s correct byline. It is also the Open Graph image.
 - No social post was published or scheduled. No draft was sent to Amy or Zina.
 - November 30 is the prepared article date. If approval/publication occurs later, align the index, visible date, JSON-LD and sitemap before merge.
+- Anthony’s preview feedback: replaced the final visible scheduling sentence/URL with a “Schedule a conversation” button using the exact gold pill classes from Jeff’s Mission Before Recognition article. Destination remains `https://go.catapultfr.com/meetings/anthonya`. All 64 preceding narrative/checklist blocks remain verbatim; the original 65-block source fixture remains unchanged for provenance.
