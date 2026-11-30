@@ -3,11 +3,12 @@ import {createHash} from "node:crypto";
 import {get,head,put,BlobNotFoundError} from "@vercel/blob";
 import type {PortalClient} from "@/lib/portal-v2/clients";
 import {MAX_MANIFEST,MAX_DOCUMENT,parseManifest,parsePointer,parseSnapshot,type SourceManifest,type DocumentSnapshot} from "./documents";
+import {PRODUCTION_SOURCE_PREFIX,productionSourcesReady} from "./production-documents.server";
 export const digest=(b:Uint8Array|string)=>createHash("sha256").update(b).digest("hex");
 export type PrivateRead={bytes:Buffer;etag:string};
 export type DocumentStore={read:(path:string,max:number)=>Promise<PrivateRead|null>;write:(path:string,bytes:Buffer,expected:string|null)=>Promise<void>};
 /** Preview admission can never switch a future production corpus pointer. */
-export const prefix=(client:PortalClient)=>`employee-cat-sources/${process.env.VERCEL_ENV==="preview"?"employee-preview":"production-held"}/${client}`;
+export const prefix=(client:PortalClient)=>process.env.VERCEL_ENV==="preview"?`employee-cat-sources/employee-preview/${client}`:`${PRODUCTION_SOURCE_PREFIX}/${client}`;
 export const pointerPath=(client:PortalClient)=>`${prefix(client)}/current.json`;
 export const manifestPath=(client:PortalClient,generation:string)=>`${prefix(client)}/${generation}/manifest.json`;
 export const sourcePath=(client:PortalClient,generation:string,id:string)=>`${prefix(client)}/${generation}/${id}.json`;
@@ -38,9 +39,11 @@ export const privateDocumentStore:DocumentStore={
 export function decode(bytes:Buffer):unknown{return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));}
 export type CurrentSources={manifest:SourceManifest;pointer:PrivateRead};
 export async function currentSources(client:PortalClient,store:DocumentStore=privateDocumentStore):Promise<CurrentSources|null>{
- if(process.env.VERCEL_ENV!=="preview")return null; // production activation is separately held
+ const activation=process.env.VERCEL_ENV==="production"?await productionSourcesReady(store):null;
+ if(process.env.VERCEL_ENV!=="preview"&&!activation)return null;
  const pointer=await store.read(pointerPath(client),1000);if(!pointer)return null;
  const p=parsePointer(decode(pointer.bytes),client);if(!p)throw Error("document_pointer");
+ if(activation&&(p.generation!==activation.clients[client].generation||p.manifestSha256!==activation.clients[client].manifestSha256))throw Error("document_activation");
  const raw=await store.read(manifestPath(client,p.generation),MAX_MANIFEST);
  if(!raw||digest(raw.bytes)!==p.manifestSha256)throw Error("document_manifest");
  const manifest=parseManifest(decode(raw.bytes),client);if(!manifest||manifest.generation!==p.generation)throw Error("document_manifest");
@@ -54,6 +57,10 @@ export async function sourceSnapshot(client:PortalClient,manifest:SourceManifest
  return doc;
 }
 export async function stillCurrent(client:PortalClient,current:CurrentSources,store:DocumentStore=privateDocumentStore){
+ if(process.env.VERCEL_ENV!=="preview"){
+  const a=await productionSourcesReady(store);
+  if(!a||current.manifest.generation!==a.clients[client].generation||digest(JSON.stringify(current.manifest))!==a.clients[client].manifestSha256)return false;
+ }
  const p=await store.read(pointerPath(client),1000);
  return !!p&&p.etag===current.pointer.etag&&p.bytes.equals(current.pointer.bytes);
 }
