@@ -165,7 +165,7 @@ async function seed(c,g=gen){
  let responseBody=await(await realHttp.POST(request("Draft an appointment letter based on our case for support."))).json();assert.match(responseBody.answer,/did not retrieve/);assert.equal(provider.length,pc+1);assert.equal(reads.length,rc);
  pc=provider.length;replyPlan=plan;responseBody=await(await realHttp.POST(request("Draft based on our case for support and meeting notes."))).json();assert.match(responseBody.answer,/omitted/);assert.equal(provider.length,pc+1);assert.equal(reads.length,rc);
  await withManifest(m=>m.verifiedAt=new Date(Date.now()-8*86400000).toISOString(),async()=>assert.match((await answerDocuments("jag",plan,"our case",complete)).answer,/expired/));
- await withManifest(m=>m.verifiedAt=new Date(Date.now()-2*86400000).toISOString(),async()=>assert.match((await answerDocuments("jag",plan,"our latest case",complete)).answer,/more than24 hours old/));
+ await withManifest(m=>m.verifiedAt=new Date(Date.now()-2*86400000).toISOString(),async()=>assert.match((await answerDocuments("jag",plan,"our latest case",complete)).answer,/more than 24 hours ago/));
  await withManifest(m=>{m.sources[0].label="draft";m.sources[0].preferred=false;},async()=>assert.match((await answerDocuments("jag",plan,"our case",complete)).answer,/no admitted non-draft/));
  await withManifest(m=>{const s=m.sources[0];s.preferred=false;m.sources.push({...s,id:"case2",identity:{...s.identity,itemId:"ZZTEST_OTHER"}});},async()=>assert.match((await answerDocuments("jag",plan,"our case",complete)).answer,/multiple case versions/));
  tamper=true;x=await answerDocuments("jag",plan,"our case",complete);assert.match(x.answer,/integrity/);tamper=false;
