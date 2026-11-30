@@ -2,17 +2,20 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { AccessError, CampaignAccess, parseAccess, type AccessPort, type CampaignRef, type Principal } from "./access-model";
 import { screeningSource, type ScreeningInput } from "./screening-source";
+import { screeningUsage, screeningQuote, validBulkMetadata, type ScreeningBatch, type ScreeningAllocation } from "./screening-bulk";
 export type IdentityEvidence = {section:string;name:string;address:string;city:string;state:string;quality:string};
 export type ScreeningResult = {source:"donorsearch";identityReview:"required";capacityHorizonYears:5;
   estimatedCapacity:number|null;rating:string;hasDetailedRecords:boolean;identityEvidence:IdentityEvidence[]};
-type Status="queued"|"submitting"|"recovery-required"|"review-required"|"accepted"|"rejected"|"stale";
+type Status="queued"|"submitting"|"recovery-required"|"review-required"|"accepted"|"rejected"|"stale"|"no-match";
 type Claim={hash:string;until:number;mode:"submit"|"recover";actor:string};
 export type ScreeningManifest={id:string;cptid:number;recordKey:string;input:ScreeningInput;inputDigest:string;identity:string;previousDs:string;
   createdBy:string;createdAt:number;status:Status;submittedAt:number|null;claim:Claim|null;result:ScreeningResult|null;
-  review:null|{by:string;at:number;decision:"accept"|"reject";reason:string};failure:null|"ambiguous"|"missing-stored"|"source-changed"};
-type Registry={kind:"launch-screening-v1";version:1;tenantId:string;campaignId:string;revision:number;requests:ScreeningManifest[]};
+  review:null|{by:string;at:number;decision:"accept"|"reject";reason:string};failure:null|"ambiguous"|"missing-stored"|"source-changed";
+  acceptedAt?:number;allocation?:ScreeningAllocation};
+type Registry={kind:"launch-screening-v1";version:1;tenantId:string;campaignId:string;revision:number;requests:ScreeningManifest[];batch?:ScreeningBatch};
 export type ScreeningCommand={op:string;ref:CampaignRef;cptid?:number;id?:string;mode?:"submit"|"recover";token?:string;
-  outcome?:"result"|"ambiguous"|"missing-stored";result?:ScreeningResult;decision?:"accept"|"reject";reason?:string;confirmed?:boolean};
+  outcome?:"result"|"no-match"|"ambiguous"|"missing-stored";result?:ScreeningResult;decision?:"accept"|"reject";reason?:string;confirmed?:boolean;
+  digest?:string;quantity?:number;totalCents?:number};
 const hash=(s:string)=>createHash("sha256").update(s).digest("hex");
 export const screeningId=(id:string)=>"cp-screen-"+hash(id).slice(0,48);
 const fail=(code:ConstructorParameters<typeof AccessError>[0],message:string):never=>{throw new AccessError(code,message);};
@@ -34,14 +37,14 @@ function parse(raw:string|null,ref:CampaignRef):Registry {
   try{
     if(raw.length>6_000_000)throw 0;
     const s=JSON.parse(raw) as Registry;
-    if(!s||!exact(s,["kind","version","tenantId","campaignId","revision","requests"])||s.kind!=="launch-screening-v1"||s.version!==1||
+    if(!s||!exact(s,["kind","version","tenantId","campaignId","revision","requests",...(s.batch!==undefined?["batch"]:[])])||s.kind!=="launch-screening-v1"||s.version!==1||
       s.tenantId!==ref.tenantId||s.campaignId!==ref.id||!Number.isSafeInteger(s.revision)||s.revision<0||!Array.isArray(s.requests)||s.requests.length>5000)throw 0;
     const ids=new Set<string>();
     for(const r of s.requests){
-      if(!r||!exact(r,["id","cptid","recordKey","input","inputDigest","identity","previousDs","createdBy","createdAt","status","submittedAt","claim","result","review","failure"])||
+      if(!r||!exact(r,["id","cptid","recordKey","input","inputDigest","identity","previousDs","createdBy","createdAt","status","submittedAt","claim","result","review","failure",...(r.acceptedAt!==undefined?["acceptedAt"]:[]),...(r.allocation!==undefined?["allocation"]:[])])||
         !hex(r.id,20)||ids.has(r.id)||!Number.isSafeInteger(r.cptid)||r.cptid<100001||!str(r.recordKey,512)||!r.recordKey||
         !str(r.createdBy,254)||!epoch(r.createdAt)||!str(r.identity,4000)||!str(r.previousDs,16000)||!hex(r.inputDigest,64)||r.inputDigest!==hash(r.identity)||
-        !["queued","submitting","recovery-required","review-required","accepted","rejected","stale"].includes(r.status)||
+        !["queued","submitting","recovery-required","review-required","accepted","rejected","stale","no-match"].includes(r.status)||
         !(r.submittedAt===null||epoch(r.submittedAt))||!(r.result===null||validScreeningResult(r.result))||
         ![null,"ambiguous","missing-stored","source-changed"].includes(r.failure))throw 0;
       if(!obj(r.input)||!str(r.input.firstName,35)||!r.input.firstName||!str(r.input.lastName,35)||!r.input.lastName||
@@ -61,8 +64,10 @@ function parse(raw:string|null,ref:CampaignRef):Registry {
       if(r.status!=="submitting"&&r.claim!==null)throw 0;
       if(["review-required","accepted"].includes(r.status)&&!r.result)throw 0;
       if(r.status==="accepted"&&r.review?.decision!=="accept"||r.status==="rejected"&&r.review?.decision!=="reject")throw 0;
+      if(r.status==="no-match"&&(r.acceptedAt===undefined||r.result!==null||r.claim!==null))throw 0;
       ids.add(r.id);
     }
+    if(!validBulkMetadata(s.batch,s.requests))throw 0;
     return s;
   }catch{return fail("unavailable","Screening metadata needs review. No request was created or resent.");}
 }
@@ -96,6 +101,8 @@ export class CampaignScreening {
     const x=await this.snapshot(s,ref),source=this.source(x.body!,cptid),digest=hash(source.identity);
     const existing=x.registry.requests.find(r=>r.inputDigest===digest&&r.cptid===cptid);
     if(existing)return {id:existing.id,status:existing.status,existing:true};
+    if(x.registry.requests.some(r=>r.submittedAt!==null&&(r.cptid===cptid||r.recordKey===source.person.recordKey)))
+      fail("conflict","This stable prospect already has a submitted request. Changed input does not authorize another search; recover the original request or hold for reviewed re-screen policy.");
     if(x.registry.requests.length>=5000)fail("unavailable","Screening history safety limit reached. Archive review is required; this is not a billing allowance.");
     const r:ScreeningManifest={id:randomBytes(10).toString("hex"),cptid,recordKey:source.person.recordKey,input:source.input,
       inputDigest:digest,identity:source.identity,previousDs:source.previousDs,createdBy:x.actor.email,createdAt:this.now(),
@@ -107,9 +114,32 @@ export class CampaignScreening {
     if(!["submit","recover"].includes(mode))fail("invalid","Invalid screening operation.");
     if(x.registry.requests.some(q=>q.claim&&q.claim.until>now))fail("conflict","A campaign screening is already in progress.");
     if(mode==="submit"&&(r.status!=="queued"||r.submittedAt!==null))fail("conflict","Submission was already claimed. Recover the stored profile; never resend.");
+    if(mode==="submit"){
+      if(x.registry.requests.some(q=>q.id!==r.id&&q.submittedAt!==null&&(q.cptid===r.cptid||q.recordKey===r.recordKey)))
+        fail("conflict","This stable prospect already has a submitted request. Intentional re-screening is held.");
+      const batch=x.registry.batch;
+      if(batch?.items.some(i=>i.requestId===r.id)&&(batch.state!=="running"||batch.startedBy?.email!==x.actor.email||batch.startedBy?.tenantId!==x.actor.tenantId))
+        fail("conflict","The batch is paused or owned by another runner. Resume explicitly before submitting.");
+      const usage=screeningUsage(x.registry.requests);
+      if(usage.reserved>=usage.included){
+        const c=batch?.consent;
+        const spent=x.registry.requests.filter(q=>q.allocation?.approval?.id===c?.id&&q.allocation?.kind==="excess").length;
+        if(!c||!c.requestIds.includes(r.id)||spent>=c.quantity)
+          return fail("conflict","Campaign allowance reached. An administrator must approve the exact remaining quantity and price before another submission.");
+        // Consent issuer must still be an administrator immediately before the
+        // new claim; ACL CAS prevents a completed revoke racing this write.
+        await this.access.read((await this.port.account(c.by))??{email:"",tenantId:""},ref,"admin");
+        r.allocation={at:now,kind:"excess",unitCents:40,approval:{id:c.id,batchId:batch!.id,digest:c.digest,by:c.by,at:c.at,quantity:c.quantity,totalCents:c.totalCents}};
+      }else r.allocation={at:now,kind:"included",unitCents:0,approval:null};
+    }
     if(mode==="recover"&&!(r.status==="recovery-required"||r.status==="submitting"&&r.claim!.until<=now))fail("conflict","Stored-profile recovery is not available.");
-    const source=this.source(x.body!,r.cptid);
-    if(hash(source.identity)!==r.inputDigest){r.status="stale";r.claim=null;r.failure="source-changed";await this.commit(x,ref);fail("conflict","Source identity changed. Review it before preparing a new request.");}
+    let source:ReturnType<CampaignScreening["source"]>;
+    try{source=this.source(x.body!,r.cptid);}catch{
+      if(mode==="submit")delete r.allocation;r.status="stale";r.claim=null;r.failure="source-changed";
+      if(x.registry.batch)x.registry.batch.state="paused";
+      await this.commit(x,ref);return fail("conflict","Source identity is no longer eligible. Review and refresh the paused plan; no request was sent.");
+    }
+    if(hash(source.identity)!==r.inputDigest||source.previousDs!==r.previousDs){if(mode==="submit")delete r.allocation;r.status="stale";r.claim=null;r.failure="source-changed";await this.commit(x,ref);fail("conflict","Source identity or saved rating changed. Review it before preparing a new request.");}
     const token=randomBytes(32).toString("hex");r.status="submitting";r.submittedAt??=now;
     r.claim={hash:hash(token),until:now+120_000,mode,actor:x.actor.email};await this.commit(x,ref);
     return {id:r.id,token,mode,input:r.input};
@@ -122,16 +152,109 @@ export class CampaignScreening {
     const x=await this.snapshot(s,ref),r=this.request(x,id);this.checkClaim(x,r,token);
     const source=this.source(x.body!,r.cptid);
     if(hash(source.identity)!==r.inputDigest||source.previousDs!==r.previousDs)fail("conflict","Source identity or rating changed. No provider request is permitted.");
+    const b=x.registry.batch;
+    if(r.claim!.mode==="submit"&&b?.items.some(i=>i.requestId===id)&&(b.state!=="running"||b.startedBy?.email!==x.actor.email||b.startedBy?.tenantId!==x.actor.tenantId))
+      fail("conflict","The batch was paused or its runner changed. No provider request is permitted.");
+    if(r.claim!.mode==="submit"&&r.allocation?.approval){
+      const approver=await this.port.account(r.allocation.approval.by);
+      const checked=await this.access.read(approver??{email:"",tenantId:""},ref,"admin");
+      if(checked.raw!==x.raw||checked.body!==x.body)fail("conflict","Campaign access or source changed during validation. No provider request is permitted.");
+    }
     return {id:r.id,input:r.input,mode:r.claim!.mode};
   }
-  async finish(s:Principal,ref:CampaignRef,id:string,token:string,outcome:"result"|"ambiguous"|"missing-stored",result?:ScreeningResult){
+  async finish(s:Principal,ref:CampaignRef,id:string,token:string,outcome:"result"|"no-match"|"ambiguous"|"missing-stored",result?:ScreeningResult){
     const x=await this.snapshot(s,ref),r=this.request(x,id);this.checkClaim(x,r,token);
-    if(!["result","ambiguous","missing-stored"].includes(outcome)||outcome==="result"&&!validScreeningResult(result))fail("invalid","Invalid screening result.");
+    if(!["result","no-match","ambiguous","missing-stored"].includes(outcome)||outcome==="result"&&!validScreeningResult(result)||outcome==="no-match"&&r.claim!.mode!=="submit")fail("invalid","Invalid screening result.");
     let same=false;try{const source=screeningSource(x.body!,r.cptid);same=hash(source.identity)===r.inputDigest&&source.previousDs===r.previousDs;}catch{}
     r.claim=null;r.result=outcome==="result"?result!:null;
-    r.status=!same?"stale":outcome==="result"?"review-required":"recovery-required";
-    r.failure=!same?"source-changed":outcome==="result"?null:outcome;
+    if(outcome==="result"||outcome==="no-match")r.acceptedAt??=this.now();
+    r.status=!same?"stale":outcome==="result"?"review-required":outcome==="no-match"?"no-match":"recovery-required";
+    r.failure=!same?"source-changed":outcome==="result"||outcome==="no-match"?null:outcome;
+    // One uncertain outcome stops the batch, never auto-reads or re-submits.
+    if(x.registry.batch&&(r.status==="recovery-required"||r.status==="stale"))x.registry.batch.state="paused";
     await this.commit(x,ref);return {id:r.id,status:r.status};
+  }
+  async bulkList(s:Principal,ref:CampaignRef){
+    const x=await this.snapshot(s,ref),b=x.registry.batch,now=this.now();
+    const items=b?.items.map(i=>({...i,status:i.held??(()=>{
+      const r=x.registry.requests.find(r=>r.id===i.requestId)!;
+      return r.status==="submitting"&&r.claim!.until<=now?"recovery-required":r.status;
+    })()}));
+    const progress:Record<string,number>={};
+    for(const i of items??[])progress[i.status]=(progress[i.status]??0)+1;
+    return {revision:x.registry.revision,usage:screeningUsage(x.registry.requests),
+      batch:b?{...b,quote:screeningQuote(x.registry.requests,b,hash(x.body!)),items:items!,progress}:null};
+  }
+  async bulkPrepare(s:Principal,ref:CampaignRef){
+    const x=await this.snapshot(s,ref),prior=x.registry.batch;
+    if(prior?.state==="running"||x.registry.requests.some(r=>r.claim&&r.claim.until>this.now()))fail("conflict","Pause the current batch and let its active claim settle before preparing another plan.");
+    const people=JSON.parse(x.body!).constituents;
+    if(!Array.isArray(people)||people.length>5000)fail("invalid","Supply a saved constituent file within the 5,000-person technical plan bound.");
+    if(new Set(people.map((p:{cptid?:unknown}|null)=>p?.cptid)).size!==people.length||new Set(people.map((p:{recordKey?:unknown}|null)=>p?.recordKey)).size!==people.length)
+      fail("invalid","Resolve duplicate stable constituent identities before preparing the file.");
+    const batch:ScreeningBatch={id:randomBytes(10).toString("hex"),createdAt:this.now(),createdBy:x.actor.email,state:"paused",startedBy:null,consent:null,items:[]};
+    for(const p of people){
+      if(!p||!Number.isSafeInteger(p.cptid)||typeof p.recordKey!=="string")fail("invalid","Review stable constituent identities before preparing the file.");
+      let held:ScreeningBatch["items"][number]["held"]=p.excluded?"excluded":null,request:ScreeningManifest|undefined;
+      const submitted=x.registry.requests.find(r=>r.submittedAt!==null&&(r.cptid===p.cptid||r.recordKey===p.recordKey));
+      if(!held){
+        try{
+          // The canonical projection uses only this supplied constituent.
+          // Avoid reparsing a multi-megabyte original file for every person.
+          const source=screeningSource(JSON.stringify({constituents:[p]}),p.cptid),digest=hash(source.identity);
+          if(submitted){if(submitted.inputDigest===digest)request=submitted;else held="repeat-held";}
+          else{
+            request=x.registry.requests.find(r=>r.cptid===p.cptid&&r.inputDigest===digest&&r.previousDs===source.previousDs&&r.status==="queued");
+            if(!request){
+              request={id:randomBytes(10).toString("hex"),cptid:p.cptid,recordKey:p.recordKey,input:source.input,inputDigest:digest,
+                identity:source.identity,previousDs:source.previousDs,createdBy:x.actor.email,createdAt:this.now(),status:"queued",submittedAt:null,claim:null,result:null,review:null,failure:null};
+              x.registry.requests.push(request);
+            }
+          }
+        }catch{held="missing-identity";}
+      }
+      batch.items.push({cptid:p.cptid,recordKey:p.recordKey,requestId:request?.id??null,held});
+    }
+    if(x.registry.requests.length>5000)fail("unavailable","Screening history safety limit reached. No partial plan was saved.");
+    x.registry.batch=batch;await this.commit(x,ref);return {id:batch.id,state:batch.state};
+  }
+  async bulkPause(s:Principal,ref:CampaignRef){
+    const x=await this.snapshot(s,ref);
+    if(!x.registry.batch)fail("not-found","Prepare a file plan first.");
+    x.registry.batch!.state="paused";await this.commit(x,ref);
+    return {state:"paused",notice:"An already-dispatched request may finish; pausing prevents the next submission. Uncertain requests are recovery-only."};
+  }
+  async bulkConsent(s:Principal,ref:CampaignRef,digest:string,quantity:number,totalCents:number,confirmed:boolean){
+    const x=await this.snapshot(s,ref);
+    if(x.role!=="administrator")fail("denied","Only a campaign administrator can approve excess screening quantity.");
+    const b=x.registry.batch;if(!b||b.state!=="paused")fail("conflict","Pause and reload the plan before approving excess quantity.");
+    const q=screeningQuote(x.registry.requests,b!,hash(x.body!));
+    if(!confirmed||q.digest!==digest||q.quantity!==quantity||q.totalCents!==totalCents||quantity<=0)
+      fail("conflict","The screening quantity or price changed. Reload and review the exact quote.");
+    b!.consent={id:randomBytes(10).toString("hex"),digest,quantity,totalCents,by:x.actor.email,at:this.now(),unitCents:40,
+      requestIds:b!.items.flatMap(i=>i.requestId?[i.requestId]:[])};
+    await this.commit(x,ref);return {approved:true,charged:false};
+  }
+  async bulkResume(s:Principal,ref:CampaignRef){
+    const x=await this.snapshot(s,ref),b=x.registry.batch;
+    if(!b)fail("not-found","Prepare a file plan first.");
+    if(x.registry.requests.some(r=>r.status==="recovery-required"||r.status==="submitting"&&r.claim!.until<=this.now()))
+      fail("conflict","Reconcile uncertain original requests before resuming. Recovery never submits a second search.");
+    const q=screeningQuote(x.registry.requests,b!,hash(x.body!));
+    if(q.quantity&&(!b!.consent||b!.consent.digest!==q.digest||b!.consent.quantity!==q.quantity))
+      fail("conflict","Administrator approval of the current exact excess quantity is required.");
+    b!.state="running";b!.startedBy=x.actor;await this.commit(x,ref);return {state:"running"};
+  }
+  async bulkNext(s:Principal,ref:CampaignRef){
+    const x=await this.snapshot(s,ref),b=x.registry.batch;
+    if(!b||b.state!=="running")return {id:null,state:"paused"};
+    if(b.startedBy?.email!==x.actor.email||b.startedBy.tenantId!==x.actor.tenantId)fail("denied","Only the explicitly resumed runner may advance this plan.");
+    if(x.registry.requests.some(r=>r.status==="recovery-required"||r.status==="submitting")){
+      b.state="paused";await this.commit(x,ref);return {id:null,state:"paused",reason:"claim-or-recovery"};
+    }
+    const next=b.items.map(i=>x.registry.requests.find(r=>r.id===i.requestId)).find(r=>r?.status==="queued");
+    if(!next){b.state="paused";await this.commit(x,ref);return {id:null,state:"complete"};}
+    return {id:next.id,state:"running"};
   }
   async review(s:Principal,ref:CampaignRef,id:string,decision:"accept"|"reject",reason:string,confirmed:boolean){
     if(!["accept","reject"].includes(decision)||!str(reason,2000)||!reason.trim()||!confirmed)fail("invalid","Confirm identity/evidence review and enter a reason.");
@@ -158,6 +281,12 @@ export class CampaignScreening {
 export async function runScreening(service:CampaignScreening,s:Principal,c:ScreeningCommand):Promise<unknown>{
   if(!c||typeof c.op!=="string")fail("invalid","Invalid screening request.");
   switch(c.op){
+    case "bulkList":return service.bulkList(s,c.ref);
+    case "bulkPrepare":return service.bulkPrepare(s,c.ref);
+    case "bulkPause":return service.bulkPause(s,c.ref);
+    case "bulkConsent":return service.bulkConsent(s,c.ref,c.digest!,c.quantity!,c.totalCents!,c.confirmed===true);
+    case "bulkResume":return service.bulkResume(s,c.ref);
+    case "bulkNext":return service.bulkNext(s,c.ref);
     case "list":return service.list(s,c.ref);
     case "prepare":return service.prepare(s,c.ref,c.cptid!);
     case "claim":return service.claim(s,c.ref,c.id!,c.mode!);

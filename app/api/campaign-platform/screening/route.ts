@@ -13,7 +13,7 @@ export async function POST(req:Request){
  // No provider/credential is configured, no paid/read operation approved.
  const configuration={enabled:false,allowPaidSubmission:false,allowStoredRead:false};
  const b=await req.json().catch(()=>null);
- if(!b||!["list","prepare","submit","recover","review"].includes(b.op))return NextResponse.json({error:"Invalid screening request"},{status:400,headers:{"cache-control":"no-store"}});
+ if(!b||!["list","prepare","submit","recover","review","bulkList","bulkPrepare","bulkPause","bulkConsent","bulkResume"].includes(b.op))return NextResponse.json({error:"Invalid screening request"},{status:400,headers:{"cache-control":"no-store"}});
  try{return NextResponse.json(await new ScreeningCoordinator(await getStore(),configuration).execute(session,b.ref,b),
    {headers:{"cache-control":"no-store"}});}catch(e){return accessFailure(e);}
 }

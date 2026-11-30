@@ -40,7 +40,7 @@ body.constituents[0].annualGiving=importOwner.buildGifts(sourceTable.rows,source
 body.constituents[0].profile.zip="00001-1234";
 const result={source:"donorsearch",identityReview:"required",capacityHorizonYears:5,estimatedCapacity:250000,rating:"B",hasDetailedRecords:true,
  identityEvidence:[{section:"Real estate owner",name:"Fictional-Anne Example",address:"123 Fictional-Only Way",city:"",state:"NV",quality:"1"}]};
-async function status(p,n){const r=await p;assert.equal(r.status,n,JSON.stringify(await r.json()));return r}
+async function status(p,n){const r=await p;assert.equal(r.status,n,JSON.stringify(await r.clone().json()));return r}
 (async()=>{
  for(const s of [owner,staff,viewer,other])await store.createAccount(s.email,"fictional-password-123",s.tenantId);
  session=owner;await status(campaigns.POST(req(body,"campaigns")),200);
@@ -135,5 +135,27 @@ async function status(p,n){const r=await p;assert.equal(r.status,n,JSON.stringif
  assert.deepEqual(finalIdentity.sourceImports,beforeIdentity.sourceImports);
  console.log("PASS actual sender/backend stale ordinary save retains manual identity overlay/history and original money");
  console.log("PASS actual sender/backend stale competing correction conflicts; sequential/coalesced corrections and replay retain exact history without duplicate append");
+ const bulkRef={tenantId:owner.tenantId,id:"fictional-whole-file"};
+ const bulkBody={...body,id:bulkRef.id,constituents:Array.from({length:3},(_,i)=>({...body.constituents[0],cptid:110001+i,recordKey:`bulk${i}`,profile:{first:`Fictional${i}`,last:"Example"}}))};
+ session=owner;await status(campaigns.POST(req(bulkBody,"campaigns")),200);
+ await status(screeningRoute.POST(req({op:"bulkPrepare",ref:bulkRef})),200);
+ let bulk=await (await status(screeningRoute.POST(req({op:"bulkList",ref:bulkRef})),200)).json();
+ assert.equal(bulk.runtimeActivated,false);assert.equal(bulk.batch.state,"paused");assert.equal(bulk.batch.quote.newProspects,3);assert.equal(bulk.usage.reserved,0);
+ assert.doesNotMatch(JSON.stringify(bulk),/"token"|"hash"|"previousDs"|"input"/);
+ for(const op of ["bulkNext","claim","finish","validate"])await status(screeningRoute.POST(req({op,ref:bulkRef})),400);
+ await status(screeningRoute.POST(req({op:"bulkResume",ref:bulkRef})),503);
+ session=viewer;await status(screeningRoute.POST(req({op:"bulkList",ref:bulkRef})),403);session=owner;
+ let bulkSubmits=0;
+ const runtime={enabled:true,allowPaidSubmission:true,provider:{submit:async()=>{bulkSubmits++;return null},readStored:async()=>{throw Error("No implicit recovery")}}};
+ await new ScreeningCoordinator(store,runtime).execute(owner,bulkRef,{op:"bulkResume"});
+ await new ScreeningCoordinator(store,runtime).tick(owner,bulkRef);
+ await new ScreeningCoordinator(store,runtime).tick(owner,bulkRef);
+ bulk=await (await status(screeningRoute.POST(req({op:"bulkList",ref:bulkRef})),200)).json();
+ assert.equal(bulk.usage.accepted,2);assert.equal(bulk.usage.reserved,2);assert.equal(bulk.batch.progress["no-match"],2);
+ await status(screeningRoute.POST(req({op:"bulkPause",ref:bulkRef})),200);
+ await new ScreeningCoordinator(store,runtime).tick(owner,bulkRef);assert.equal(bulkSubmits,2);
+ assert.deepEqual((await store.getCampaign(owner,bulkRef.id)).gifts,bulkBody.gifts);
+ assert.deepEqual((await store.getCampaign(owner,bulkRef.id)).sourceImports,bulkBody.sourceImports);
+ console.log("PASS actual public bulk facade -> EngageStore -> backend: provider-free paused plan/list, hidden internal tick/claim/finish, off resume503, viewer403, fresh-runner continuation, no-match accounting, pause and exact money/source preservation");
  console.log("PASS actual website sender + backend POST + backend memory: default-off503/no side effects, exact nested protocol, identity-bound durable claims, ambiguous no-resubmit/GET recovery, explicit staff review, viewer/outsider/revocation denial, source-money preservation, stale normal-save protection, reserved sidecars and token nonexposure. Fictional provider only; SQL engine and paid runtime not activated.");
 })().catch(e=>{console.error(e);process.exitCode=1});
