@@ -2,7 +2,7 @@ import "server-only";
 import {answerDocuments} from "./documents-answer.server";
 import {documentIntentProblem} from "./documents";
 import { dashboardCoverage } from "./chart";
-import { parsePlan, PLANNER_SYSTEM, executePlan, renderPlan, planIntentProblem, verificationPrompt, identicalPlan } from "./semantic";
+import { parsePlan, PLANNER_SYSTEM, executePlan, renderPlan, planIntentProblem, verificationPrompt, identicalPlan, canonicalRelativePeriod } from "./semantic";
 import { buildReportRows } from "@/lib/portal-v2/report-route";
 import { PORTAL_V2, campaignByLevel, type PortalClient } from "@/lib/portal-v2/clients";
 import { readCurrentDashboardExportView } from "@/lib/portal-v2/dashboard-export.server";
@@ -66,7 +66,8 @@ async function answerWithinDeadline(client: PortalClient, body: AssistantRequest
   // Planning sees user intent only: no assistant prose, donor file, credentials or client selector.
   const planned = await complete(client, `${PLANNER_SYSTEM}\n${clock.context}\nCurrent employee dashboard: ${client.toUpperCase()}. Current selectedRecordId: ${body.recordId ?? "none"}.\n${framing}`,
     planningMessages, "plan", planningDeadline);
-  const plan = planned ? parsePlan(planned) : null;
+  const parsed = planned ? parsePlan(planned) : null;
+  const plan = parsed ? canonicalRelativePeriod(parsed, question, clock) : null;
   if (!plan) return { answer: "CAT could not validate a supported read-only query for that question. No data query was executed. Please rephrase with the fields and filters you need, or use Reports. This is not a dashboard access denial.", limited: true };
   if (plan.operation === "clarify" || plan.operation === "unsupported") return { answer: `${plan.operation === "clarify" ? "Please clarify" : "Unsupported read-only request"}: ${plan.reason}`, limited: false };
   const sourceProblem=documentIntentProblem(plan,question,client);

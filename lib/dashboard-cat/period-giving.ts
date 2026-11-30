@@ -16,7 +16,7 @@ export function trustedPeriodClock(now: Date) {
     const get = (key: string) => Number(parts.find(p => p.type === key)?.value);
     const year = get("year"), month = get("month"), day = get("day");
     if (!Number.isInteger(year) || year < 1901 || year > 9998) throw Error("Current period clock unavailable");
-    return { year, month, day, context: `Trusted current Pacific date: ${year}-${String(month).padStart(2,"0")}-${String(day).padStart(2,"0")}. Previous completed calendar year: ${year-1}. JAG/CSNF previous completed July-start fiscal ending year: ${month >= 7 ? year : year-1}. Resolve relative periods from this date, NEVER source asOf or newest gift.` };
+    return { year, month, day, context: `Trusted current Pacific date: ${year}-${String(month).padStart(2,"0")}-${String(day).padStart(2,"0")}. Previous completed calendar year: ${year-1}. JAG/CSNF previous completed July-start fiscal ending year: ${month >= 7 ? year : year-1}. For last year/last calendar year use calendar year:null; for last fiscal year use fiscal year:null. The server resolves these from this date, NEVER source asOf or newest gift.` };
 }
 type Clock = ReturnType<typeof trustedPeriodClock>;
 export function resolveGivingPeriod(client: PortalClient, plan: PeriodGivingPlan, clock: Clock) {
