@@ -176,7 +176,12 @@ export const ANSWERS: Answer[] = [
   },
   {
     slug: "is-my-nonprofit-ready-for-a-capital-campaign",
-    lastModified: "2026-11-16",
+    lastModified: "2026-11-30",
+    primaryService: {
+      label: "Commission a capital campaign feasibility study",
+      href: "/services/feasibility-study",
+      blurb: "When your board needs donor evidence before setting a goal, Catapult manages confidential interviews and presents a written report with goal, gift chart and leadership recommendations.",
+    },
     introLinks: [
       { label: "campaign readiness assessment", href: "/resources/campaign-readiness-assessment" },
       { label: "capital campaign feasibility study", href: "/services/feasibility-study" },
@@ -184,7 +189,7 @@ export const ANSWERS: Answer[] = [
     pillar: "Capital Campaigns",
     question: "How do I know if my nonprofit is ready for a capital campaign?",
     metaTitle: "Is my nonprofit ready for a capital campaign?",
-    metaDescription: "Readiness is exactly what a feasibility study is designed to answer honestly, before an organization commits publicly to a dollar goal.",
+    metaDescription: "Review your board, case, donor prospects and staffing with a free readiness assessment, then test donor support through a confidential feasibility study.",
     answer: [
       "Start by reviewing your board’s commitment, case for support, donor prospects and capacity to manage a campaign. Catapult’s free campaign readiness assessment helps you review those foundations. A capital campaign feasibility study then tests donor support through confidential interviews with board members, staff and top prospects, giving your board evidence to set or adjust the goal and timing.",
       "A few practical signals we look for: a board willing to give and ask first, a compelling and specific project (not just \"we need money\"), a donor file with at least a handful of prospects capable of leadership-level gifts, and organizational capacity to track pledges and steward donors for years, not months.",
@@ -351,7 +356,7 @@ export const ANSWERS: Answer[] = [
     primaryService: {
       label: "Capital campaign consulting firm",
       href: "/services/capital-campaign",
-      blurb: "Review who handles feasibility, campaign planning, volunteer coaching and public-phase donor outreach in Catapult’s campaign consulting scope.",
+      blurb: "Ready to discuss an engagement? Review Catapult’s feasibility, planning, major gift coaching and staffed public-phase calling, then request a scope for your campaign.",
     },
     pillar: "Capital Campaigns",
     question: "How do you choose a capital campaign consulting firm?",

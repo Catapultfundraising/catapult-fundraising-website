@@ -35,7 +35,7 @@ const jsonLd = {
   "@type": "BlogPosting",
   headline: "How Much Does a Capital Campaign Cost?",
   datePublished: "2026-08-07",
-  dateModified: "2026-08-07",
+  dateModified: "2026-11-30",
   description:
     "What drives capital campaign consulting fees, typical fee structures, and how to think about ROI before you sign a contract.",
   author: {
@@ -119,7 +119,13 @@ export default function HowMuchDoesACapitalCampaignCostPost() {
           anything.
         </p>
       <div className="clear-both" />
-
+        <p className="mt-6 text-lg leading-relaxed text-[rgb(var(--ink))]/70">
+          Comparing firms for an upcoming campaign? Review{" "}
+          <Link href="/services/capital-campaign" className="font-semibold text-[rgb(var(--navy))] underline">
+            Catapult’s capital campaign consulting services
+          </Link>{" "}
+          for the work behind the fee, from feasibility interviews to public-phase calling.
+        </p>
 
         <h2 className="mt-10 font-display text-2xl text-[rgb(var(--navy))] sm:text-[28px]">
           What drives the fee
