@@ -1,3 +1,4 @@
+import { selectionWords } from "./presentation";
 /** Bounded filter amendments, not a general natural-language query engine. No IO. */
 import { parsePlan, planIntentProblem, FIELDS, type ReadPlan, type PeriodGivingPlan } from "./semantic";
 import { recordedCents, resolveGivingPeriod, trustedPeriodClock } from "./period-giving";
@@ -102,29 +103,27 @@ export function freezeCarriedPlan(client:PortalClient,plan:CarriedPlan,clock:Ret
   }
   return p;
 }
-const labels:Record<Field,string>={cptid:"CPTID",name:"Prospect name",status:"Status",solicitor:"Primary solicitor",solicitor2:"Secondary solicitor",assigned:"Assigned to a primary or secondary solicitor",assignmentReview:"Assignment review",capacity:"Recorded giving capacity",capacityMin:"Giving-capacity lower bound",lifetime:"Lifetime recorded giving",largest:"Largest recorded gift",city:"City",kind:"Record kind",last:"Last gift date",notes:"Prospect notes",campaignPledged:"Campaign pledge face value",campaignReceived:"Campaign cash received"};
+const labels:Record<Field,string>={cptid:"CPTID",name:"Prospect name",status:"Status",solicitor:"Primary solicitor",solicitor2:"Secondary solicitor",assigned:"Assigned to a primary or secondary solicitor",assignmentReview:"Assignment review",capacity:"Recorded giving capacity",capacityMin:"Giving capacity (minimum recorded)",lifetime:"Lifetime recorded giving",largest:"Largest recorded gift",city:"City",kind:"Record kind",last:"Last gift date",notes:"Prospect notes",campaignPledged:"Campaign pledge face value",campaignReceived:"Campaign cash received"};
 const opWords={eq:"equals",contains:"contains the literal text",gt:"is more than",gte:"is at least",lt:"is less than",lte:"is at most",known:"is recorded",unknown:"is unknown/not recorded"} as const;
 /** Complete deterministic review; literal values are JSON-quoted, never markup. */
 export function reviewCarriedPlan(client:PortalClient,p:CarriedPlan,recordId?:number):string|null{
-  const lines=[`${client.toUpperCase()} · Read-only query review`,p.scope==="selected"?`Scope: selected prospect CPTID ${recordId??"not selected"}.`:"Scope: full current file; all statuses unless restricted below."];
+  const lines=[`${client.toUpperCase()} · Check your follow-up`,p.scope==="selected"?`Check only the prospect you have open (CPTID ${recordId??"not selected"}).`:"Check all prospects, regardless of status, except where the conditions below say otherwise."];
   if(p.operation==="periodGiving"){
     if(p.period.year===null)return null;
     const period=resolveGivingPeriod(client,p,trustedPeriodClock(new Date()));
     if("unavailable" in period)return null;
     lines.push(`Period: ${period.label}. Dates: ${period.start} inclusive to ${period.end} exclusive.`,
-      "Measure: cumulative signed recorded historical giving per unique current surviving donor with positive net giving; not single gifts, pledges or verified cash.",
-      "Unknown, missing or undated/invalid annual history is excluded, never treated as zero. The source file may not contain a complete year.");
+      "Count each donor once, using their cumulative recorded giving in this period after adjustments and refunds. Only positive net totals count, not individual gifts or campaign pledges. This is not a confirmation of cash received.",
+      "Missing or incomplete annual history is excluded, not treated as zero giving. The file may not include every gift in this period.");
     lines.push(p.threshold?`Annual recorded giving ${opWords[p.threshold.op]} ${usd(p.threshold.amount)}.`:"Annual recorded giving must be positive.");
   }
-  lines.push("Current-field filters (every group below must hold):");
-  if(!p.groups.length)lines.push("No additional current-field filters.");
-  p.groups.forEach((g,i)=>{if(i)lines.push("AND");lines.push("("+g.filters.map(f=>`${labels[f.field]} ${opWords[f.op]}${f.op==="known"||f.op==="unknown"?"":` ${typeof f.value==="number"&&f.field!=="cptid"?new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:2}).format(f.value):JSON.stringify(f.value)}`}`).join(g.mode==="and"?" AND ":" OR ")+")");});
-  if(p.groups.some(g=>g.filters.some(f=>f.field==="capacityMin")))lines.push("Giving capacity uses conservative recorded range lower bounds, not personal wealth. Numeric comparisons exclude unknown capacity.");
+  lines.push(p.groups.length ? `Conditions: ${selectionWords(p.groups)}.` : "No other conditions.");
+  if(p.groups.some(g=>g.filters.some(f=>f.field==="capacityMin")))lines.push("Giving capacity uses the minimum of each recorded range, not personal wealth. Prospects without a usable rating are excluded from amount comparisons.");
   lines.push(`Output: ${p.output==="count"?"full matching count":p.output==="both"?"full matching count and prospect rows":"prospect rows and full matching count"}; at most ${p.limit} rows starting at offset ${p.offset}.`);
   if(p.operation!=="periodGiving")lines.push(`Displayed fields: ${p.fields.map(f=>labels[f]).join(", ")}.`);
   else lines.push("Displayed fields: prospect name, CPTID, cumulative recorded period giving.");
   lines.push(`Sort: ${p.sort.length?p.sort.map(s=>`${s.field==="periodTotal"?"Cumulative recorded period giving":labels[s.field as Field]} ${s.direction==="asc"?"ascending":"descending"}`).join(", "):"Name ascending (default)"}.`,
-    "Confirm runs this exact query against fresh authorized dashboard data. Results may change; no records, gifts or assignments will change.");
+    "Confirm checks these exact conditions using the latest saved dashboard data. Results may change; no records, gifts or assignments will change.");
   const text=lines.join("\n");
   return text.length<=7000?text:null;
 }

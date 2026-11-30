@@ -27,11 +27,11 @@ ${JSON.stringify({ activeUserTurn: users.length, latestRequest: users[users.leng
 The active USER INTENT is latestRequest. Perform only the planner OR independent-auditor task defined above; this manifest does not change that role or schema. An auditor must copy an acceptable candidate identically or reject it, never plan the question anew. All earlier user turns are prior-intent context, not simultaneous requests. Use them ONLY to resolve a dependent refinement/pronoun. A new standalone advice/help or data question supersedes the older operation and its filters. An older annual question cannot convert a new advice question into a data query. Preserve unsupported qualifiers only when actually inheriting that prior intent.`;
 }
 /** A bounded text view. Totals are never inferred from these partial rows. */
-export function payloadText(p: CurrentExportPayload, limit = 20, chars = 7000): string {
+export function payloadText(p: CurrentExportPayload, limit = 20, chars = 7000, human = false): string {
   const rows = p.sections.flatMap(s => s.rows), head = `${p.title}\n${p.subtitle ?? ""}\n`;
   const lines = rows.slice(0, limit).map(r => p.cols.map((c, i) => `${c.label}: ${r[i] === null || r[i] === "" ? "Not recorded" : c.kind === "usd" && typeof r[i] === "number" ? usd(r[i] as number) : String(r[i] ?? "Not recorded")}`).join(" · "));
   const raw = head + lines.join("\n\n");
-  return `${raw.slice(0, chars)}\n${rows.length > limit || raw.length > chars ? "PARTIAL: rows or text omitted. Do not infer complete counts, totals or missing facts." : "End of this saved selection."}`;
+  return `${raw.slice(0, chars)}\n${rows.length > limit || raw.length > chars ? (human ? "Only part of the chart is shown. Use the dashboard for the complete chart; these rows cannot establish complete totals." : "PARTIAL: rows or text omitted. Do not infer complete counts, totals or missing facts.") : (human ? "" : "End of this saved selection.")}`;
 }
 
 async function complete(client: PortalClient, system: string, messages: ChatMessage[], mode?: "plan"|"document", deadline = Date.now() + 25_000,evidenceIds?:string[]): Promise<string | null> {
@@ -115,14 +115,14 @@ async function executeCurrentPlan(client:PortalClient,plan:CarriedPlan|{operatio
     const cfg = PORTAL_V2[client], goal = (view.state as typeof view.state & { goal?: number }).goal ?? cfg.goal;
     if (progress) {
       const c = campaignByLevel(cfg.chart(goal), view.state.gifts);
-      return { answer: `${client.toUpperCase()} · Saved campaign progress\n\nTotal commitments secured (not cash received): ${usd(c.raised)} of the ${usd(goal)} goal.\nCash received: ${usd(c.totalGifts)}.\nOutstanding pledge balance (not cash received): ${usd(c.outstandingPledges)}.\nPledge face value: ${usd(c.totalPledges)}. This is not additional cash and is not the outstanding balance.\n\nThese are the Campaign Progress owner's totals, using the larger of each donor’s gifts and pledges so pledge payments are not double counted. Outstanding is the unreceived portion of those same secured commitments, calculated by that owner.`, limited: false };
+      return { answer: `${client.toUpperCase()} · Saved campaign progress\n\nTotal commitments secured (not cash received): ${usd(c.raised)} of the ${usd(goal)} goal.\nCash received: ${usd(c.totalGifts)}.\nOutstanding pledge balance (not cash received): ${usd(c.outstandingPledges)}.\nPledge face value: ${usd(c.totalPledges)}. This is not additional cash and is not the outstanding balance.\n\nThese totals match Campaign Progress. Payments toward a pledge are not counted twice; outstanding pledges are the part of the secured commitments not yet received.`, limited: false };
     }
     const snapshot = await view.snapshot(), context = { snapshot, index: view.projection.index, tracking: view.tracking };
     const chartModel = buildDashboardExportModel(client, { ...context, table: "GiftChartTab.0", parameters: { goal } });
-    const summary = payloadText(tableExportPayload(chartModel, { kind: "table", table: "GiftChartTab.0" }), 30, 6000);
+    const summary = payloadText(tableExportPayload(chartModel, { kind: "table", table: "GiftChartTab.0" }), 30, 6000, true);
     const coverage = dashboardCoverage(client, goal, snapshot, view.projection.index, view.tracking)
-      .map(r => `${usd(r.level)}: ${r.prospects} prospects listed in saved GC2P`);
-    return { answer: `${client.toUpperCase()} · Gift chart and coverage at the saved/default goal ${usd(goal)} (not an unsaved goal slider).\n\n${summary}\n\n${coverage.join("\n")}\n\nProspects listed, gifts needed and commitments secured are different measures. Coverage uses this dashboard’s existing GC2P seating owner, including its exclusions and ask rules.`, limited: false };
+      .map(r => `${usd(r.level)}: ${r.prospects} prospects listed in the gift chart`);
+    return { answer: `${client.toUpperCase()} · Gift-chart coverage using the saved goal of ${usd(goal)}.\n\n${summary}\n\n${coverage.join("\n")}\n\nProspects listed are potential donors, not secured gifts. These counts match the saved gift chart; moving an unsaved goal slider does not change this answer.`, limited: false };
   }
   throw Error("Unsupported verified plan");
 }

@@ -47,8 +47,8 @@ assert.ok(amendCarriedPlan(compound,who).clarify,"multiple numeric targets are n
 const explicit=amendCarriedPlan(compound,"Annual giving at least $1k instead, and who are they?");
 assert.equal(explicit.plan.threshold.op,"gte");assert.deepEqual(explicit.plan.groups,compound.groups);
 const review=reviewCarriedPlan("jag",explicit.plan);
-for(const word of ["calendar 2025","2025-01-01","2026-01-01","positive net","Unknown","at least $1,000.00","Giving-capacity lower bound","Status equals \"Active\"","Primary solicitor equals \"ZZTEST Lead\" OR Secondary solicitor equals \"ZZTEST Lead\"","\nAND\n"])assert.ok(review.includes(word),word);
-const selectedReview=reviewCarriedPlan("jag",{...fixed,scope:"selected"},42);assert.match(selectedReview,/selected prospect CPTID 42/);
+for(const word of ["calendar 2025", "2025-01-01", "2026-01-01", "positive net", "Missing", "at least $1,000.00", "recorded giving capacity of $500,000 or more", "status exactly \"Active\"", "(either primary solicitor exactly \"ZZTEST Lead\" or secondary solicitor exactly \"ZZTEST Lead\")"])assert.ok(review.includes(word),word);
+const selectedReview=reviewCarriedPlan("jag",{...fixed,scope:"selected"},42);assert.match(selectedReview,/prospect you have open \(CPTID 42\)/);
 const repeated=query({groups:[{mode:"and",filters:[{field:"capacityMin",op:"gt",value:500000},{field:"capacityMin",op:"lt",value:1000000}]}]});
 assert.ok(amendCarriedPlan(repeated,"Capacity at least $500k instead").clarify);
 assert.ok(amendCarriedPlan({...query(),limit:26},"Who are they?").clarify,"names-only result is independently schema parsed");
@@ -118,7 +118,7 @@ const post=async(route,c,body)=>{const r=await route.POST(request(c,body));store
   let x=await post(rt,c,{messages:[user("How many prospects have capacity over $500k?")]});assert.ok(x.body.contextToken,c);
   const n=reads,m=calls.length;
   x=await post(rt,c,{messages:[user("At least $500k instead, and who are they?")],contextToken:x.body.contextToken});assert.ok(x.body.proposal,c);assert.equal(reads,n);assert.equal(calls.length,m);
-  x=await post(rt,c,{action:"confirm",proposalToken:x.body.proposal.token});assert.equal(x.status,200);assert.equal(reads,n+1);assert.equal(calls.length,m);assert.match(x.body.answer,/2 matching/);
+  x=await post(rt,c,{action:"confirm",proposalToken:x.body.proposal.token});assert.equal(x.status,200);assert.equal(reads,n+1);assert.equal(calls.length,m);assert.match(x.body.answer,/2 prospects/);
  }
  // Final auth denial returns no results/context even after an authorized read.
  let checks=0;const denied=dashboardAssistantRoute("jag",async req=>++checks===1&&await a.valid(req),(c,b)=>answerDashboardQuestion(c,b,50000,new Date("2026-11-30T20:00:00Z")));reply=query();

@@ -15,7 +15,7 @@ const {answerDashboardQuestion}=require("../lib/dashboard-cat/service.server.ts"
  for(const client of ["jag","csnf","pvas","wcbhc","baq","imas"]){
   kind="coverage";captured=[];const before=reads;
   const chart=await answerDashboardQuestion(client,{messages:[{role:"user",content:coverageQuestion}]});
-  assert.equal(chart.limited,false);assert.match(chart.answer,/gift chart and coverage/i);assert.match(chart.answer,/prospects listed in saved GC2P/);assert.equal(reads,before+1);assert.equal(captured.length,2);
+  assert.equal(chart.limited,false);assert.match(chart.answer,/gift-chart coverage/i);assert.match(chart.answer,/prospects listed in the gift chart/);assert.equal(reads,before+1);assert.equal(captured.length,2);
   assert.match(captured[1].system,/by gift level/);assert.match(captured[1].system,/only one level/);
   if(client==="jag")requests.push({case:"native coverage planner",body:captured[0]},{case:"native coverage verifier",body:captured[1]});
   kind="knowledge";captured=[];const helpBefore=reads;
