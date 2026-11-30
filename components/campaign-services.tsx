@@ -1,0 +1,118 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import type { TenantRecord } from "@/lib/campaign-platform/tenant";
+import type { ServiceRequest } from "@/lib/campaign-platform/services-model";
+type ListedRequest = Omit<ServiceRequest, "binding" | "dispatch" | "result" | "externalOrderId" | "eventIds"> & {
+  sourceCurrent: boolean; quoteDigest: string | null; binding: null | { service: string; verified: boolean };
+  result: null | { summary: string; survey: NonNullable<ServiceRequest["result"]>["survey"]; reviewedAt: number; bytes: number };
+};
+const button = "rounded border px-3 py-2 text-sm disabled:opacity-40";
+const input = "mt-1 block w-full min-w-0 max-w-full rounded border p-2";
+/** Saved intake, not a service dispatch or payment screen. Live bridge is deliberately absent. */
+export function CampaignServicesPanel({ campaign, onDenied }: { campaign: TenantRecord; onDenied: () => void }) {
+  const [requests, setRequests] = useState<ListedRequest[] | null>(null), [person, setPerson] = useState("");
+  const [message, setMessage] = useState("No service request is sent and no credits or payment are spent here.");
+  const [busy, setBusy] = useState(false), epoch = useRef(0);
+  const writable = campaign.access?.role !== "viewer", administrator = campaign.access?.role === "administrator";
+  useEffect(() => () => { epoch.current++; }, []);
+  const ref = { tenantId: campaign.access?.tenantId, id: campaign.id };
+  const selected = campaign.constituents?.find(p => p.cptid === Number(person));
+  async function run(command: Record<string, unknown>) {
+    const ticket = ++epoch.current, live = () => ticket === epoch.current; setBusy(true);
+    async function call(c: Record<string, unknown>) {
+      const r = await fetch("/api/campaign-platform/services", { method: "POST", cache: "no-store",
+        headers: { "content-type": "application/json" }, body: JSON.stringify({ ...c, ref }) });
+      const j = await r.json().catch(() => ({}));
+      if (!live()) return null;
+      if (r.status === 401 || r.status === 403) { setRequests(null); onDenied(); return null; }
+      if (!r.ok) throw Error(typeof j.error === "string" ? j.error : "Service intake could not be confirmed. Reload history before retrying.");
+      return j;
+    }
+    try {
+      const response = await call(command); if (!live() || response === null) return;
+      const list = command.op === "list" ? response : await call({ op: "list" }); if (!live() || list === null) return;
+      setRequests(list.requests); setMessage(command.op === "list" ? "Saved service history loaded." :
+        command.op === "authorize" ? "Exact scope and quote approved. No order, payment or credit spend was dispatched." :
+        command.op === "cancel" ? "Prepared intake cancelled. No refund or external cancellation was assumed." :
+        "Intake saved to your campaign account, not sent. No order, credits, payment or calling work was dispatched.");
+    } catch (error) { if (live()) { setRequests(null); setMessage((error as Error).message); } }
+    finally { if (live()) setBusy(false); }
+  }
+  if (!campaign.access) return null;
+  return <details className="mx-auto max-w-7xl px-6 py-3">
+    <summary className="cursor-pointer text-sm font-semibold">PIR &amp; survey services · saved intake</summary>
+    <section className="mt-3 space-y-5 rounded-lg border bg-white p-4 text-sm">
+      <p>Prepare a Prospect Intelligence Report (PIR) or a survey/calling scope for review. These are private campaign records, not public campaign materials. Planning contacts do not grant access.</p>
+      <p className="rounded border border-amber-200 bg-amber-50 p-3">Commerce and service dispatch are not activated in this preview. PIR pricing follows Prospect Intelligence; a current verified quote is required before any approval. Credit eligibility is not assumed. Only campaign administrators may approve a priced scope; staff may prepare it. No automatic emails or service notifications are sent.</p>
+      <p role="status">{message}</p>
+      <button className={button} disabled={busy} onClick={() => void run({ op: "list" })}>Load / reload saved service history</button>
+      {writable && <div className="grid gap-6 lg:grid-cols-2">
+        <form className="min-w-0 space-y-3" onSubmit={e => {
+          e.preventDefault(); const data = new FormData(e.currentTarget), get = (key: string) => String(data.get(key) ?? "");
+          void run({ op: "preparePir", cptid: Number(person), details: { city: get("city"), state: get("state"), relationship: get("relationship"), address: get("address"), employer: get("employer"), notes: get("notes") } });
+        }}>
+          <h2 className="font-semibold">1. Prepare a PIR intake</h2>
+          <p>Uses the last account-saved prospect identity. Required: saved name, city, state and relationship. Optional address/employer help the service team resolve identity. Nothing is screened or ordered by saving.</p>
+          <label className="block">Saved prospect<select className={input} required value={person} onChange={e => setPerson(e.target.value)}>
+            <option value="">Choose a prospect</option>{campaign.constituents?.filter(p => !p.excluded && p.cptid && p.recordKey).map(p =>
+              <option key={p.cptid} value={p.cptid}>{p.name}</option>)}
+          </select></label>
+          <div key={person} className="space-y-3">
+            <label className="block">City<input className={input} name="city" maxLength={150} required defaultValue={selected?.profile?.city ?? ""} /></label>
+            <label className="block">State (two letters)<input className={input} name="state" maxLength={2} minLength={2} pattern="[A-Za-z]{2}" required defaultValue={selected?.state ?? ""} /></label>
+            <label className="block">Relationship to your organization<textarea className={input} name="relationship" maxLength={1500} required /></label>
+            <label className="block">Address (optional)<input className={input} name="address" maxLength={300} defaultValue={selected?.profile?.addr1 ?? ""} /></label>
+            <label className="block">Employer / organization (optional)<input className={input} name="employer" maxLength={300} defaultValue={selected?.profile?.bizName ?? ""} /></label>
+            <label className="block">Identity / research notes (optional)<textarea className={input} name="notes" maxLength={3000} /></label>
+          </div>
+          <button className={button} disabled={busy || !person}>Save PIR intake · not an order</button>
+        </form>
+        <form className="min-w-0 space-y-3" onSubmit={e => {
+          e.preventDefault(); const data = new FormData(e.currentTarget), get = (key: string) => String(data.get(key) ?? "");
+          void run({ op: "prepareSurvey", details: { purpose: get("purpose"), audience: get("audience"), targetResponses: Number(get("target")), contactName: get("contactName"), contactEmail: get("contactEmail"), notes: get("notes") } });
+        }}>
+          <h2 className="font-semibold">2. Prepare a survey / calling scope</h2>
+          <p>First save the questions in Survey Call. This intake retains that exact question set, campaign goal and requested scope. It does not send the donor file, schedule callers or treat existing manual tallies as paid service results.</p>
+          <label className="block">Purpose / decisions to inform<textarea className={input} name="purpose" maxLength={3000} required /></label>
+          <label className="block">Audience and selection criteria<textarea className={input} name="audience" maxLength={2000} required /></label>
+          <label className="block">Requested completed responses<input className={input} name="target" type="number" min={1} max={100000} step={1} required /></label>
+          <label className="block">Scope contact<input className={input} name="contactName" maxLength={200} required defaultValue={campaign.info?.contactName ?? ""} /></label>
+          <label className="block">Scope contact email<input className={input} name="contactEmail" type="email" maxLength={254} required defaultValue={campaign.info?.contactEmail ?? ""} /></label>
+          <label className="block">Timing / constraints / requested deliverables<textarea className={input} name="notes" maxLength={3000} /></label>
+          <button className={button} disabled={busy}>Save survey scope · not dispatched</button>
+        </form>
+      </div>}
+      {requests?.length === 0 && <p>No saved PIR or survey service intake for this campaign.</p>}
+      {requests?.map(q => <article key={q.id} className="space-y-2 border-t py-4">
+        <h3 className="font-semibold">{q.intake.kind === "pir" ? `PIR: ${q.intake.person.name}` : "Survey / calling scope"} · {q.status === "prepared" ? "Saved intake · NOT SENT" : q.status}</h3>
+        <p>Request {q.id} · prepared by {q.createdBy} · {new Date(q.createdAt).toLocaleDateString("en-US")}.</p>
+        {!q.sourceCurrent && <p role="alert" className="text-amber-900">Source identity, campaign goal or questions changed. Original intake retained; prepare a fresh one before service approval or result attachment.</p>}
+        <details><summary className="cursor-pointer underline">Review saved identity / scope snapshot</summary>
+          <div className="mt-2 space-y-2 whitespace-pre-wrap">
+            {q.intake.kind === "pir" ? <><p>{q.intake.person.name}, {q.intake.details.city}, {q.intake.details.state}</p>
+              <p>Relationship: {q.intake.details.relationship}</p><p>Address: {q.intake.details.address || "Not supplied"} · Employer: {q.intake.details.employer || "Not supplied"}</p></> :
+              <><p>{q.intake.campaignName} · goal ${q.intake.goal.toLocaleString("en-US")}</p><p>Purpose: {q.intake.details.purpose}</p><p>Audience: {q.intake.details.audience}</p>
+                <p>Requested completions: {q.intake.details.targetResponses}. Contact: {q.intake.details.contactName}, {q.intake.details.contactEmail}.</p>
+                <ol className="list-decimal pl-5">{q.intake.questions.map(question => <li key={question.id}>{question.text}{question.options.length ? ` (${question.options.join("; ")})` : ""}</li>)}</ol></>}
+            <p>Notes: {q.intake.details.notes || "Not supplied"}</p>
+          </div>
+        </details>
+        <p>{q.binding ? "Service organization mapping verified by the service team." : "No verified service organization mapping or current quote. No credit eligibility has been established."}</p>
+        {q.quote && <p>Verified quote: ${(q.quote.amountCents / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })}{q.quote.credits !== null ? `, or ${q.quote.credits} eligible existing-service credit(s), subject to the service quote` : ""}. Expires {new Date(q.quote.expiresAt).toLocaleString("en-US")}. No payment has been collected here.</p>}
+        {q.status === "quoted" && administrator && <button className={button} disabled={busy || !q.sourceCurrent || !q.quoteDigest} onClick={() => {
+          if (window.confirm("Approve this exact saved scope and current quote? This records approval only; it does not send an order, payment or credit spend.")) void run({
+            op: "authorize", id: q.id, quoteDigest: q.quoteDigest, scopeDigest: q.scopeDigest, confirmed: true,
+          });
+        }}>Approve exact scope and quote · no dispatch</button>}
+        {q.approval && <p>Scope / quote approval recorded by {q.approval.by}. This is not a payment receipt or proof that service work has started.</p>}
+        {q.result && <><p>Staff-reviewed service result attached to this saved {q.intake.kind === "pir" ? "prospect identity" : "survey scope"}.</p>
+          <p className="whitespace-pre-wrap">{q.result.summary}</p>{q.result.survey && <><p>{q.result.survey.completed} completed responses. Multi-select totals may exceed the respondent count; unanswered questions may total less.</p>
+            {q.result.survey.questions.map(row => <div key={row.id}><h4 className="font-medium">{q.intake.kind === "survey" ? q.intake.questions.find(question => question.id === row.id)?.text : row.id}</h4>
+              {row.counts.length ? <dl className="mt-1 flex flex-wrap gap-x-5 gap-y-1">{row.counts.map(count => <div key={count.option}><dt className="inline">{count.option}: </dt><dd className="inline font-semibold">{count.count}</dd></div>)}</dl> : <p>Open-ended response themes are in the staff-reviewed report. Private respondent notes are not included here.</p>}
+            </div>)}</>}
+          <p>Private PDF retrieval requires the verified service bridge, which is not activated.</p></>}
+        {writable && ["prepared", "quoted"].includes(q.status) && <button className={button} disabled={busy} onClick={() => void run({ op: "cancel", id: q.id })}>Cancel saved intake</button>}
+      </article>)}
+    </section>
+  </details>;
+}

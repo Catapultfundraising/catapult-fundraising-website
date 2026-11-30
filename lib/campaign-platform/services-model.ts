@@ -1,0 +1,229 @@
+// Server-owned service history in a reserved campaign sidecar. No provider, billing or dispatch side effects.
+import { randomBytes } from "node:crypto";
+import { AccessError, CampaignAccess, parseAccess, type AccessPort, type CampaignRef, type Principal } from "./access-model";
+import { pirSource, surveySource, serviceDigest, serviceSourceCurrent, validServiceIntake, type ServiceIntake } from "./services-source";
+export type ServiceStatus = "prepared" | "quoted" | "authorized" | "sending" | "recovery-required" | "processing" | "in-review" | "delivered" | "cancelled";
+export type ServiceBinding = { service: "prospect-intelligence" | "catapult-surveys"; organizationId: string; verifiedBy: string; verifiedAt: number; proofRef: string };
+export type ServiceQuote = { id: string; catalogRevision: string; amountCents: number; credits: number | null; currency: "USD"; scopeDigest: string; expiresAt: number };
+export type ServiceResult = { artifactRef: string; reviewedAt: number; reviewerRef: string; externalStatus: "delivered"; sha256: string; bytes: number;
+  summary: string; survey: null | { completed: number; questions: { id: string; counts: { option: string; count: number }[] }[] } };
+export type ServiceUpdate = { eventId: string; externalOrderId: string | null; scopeDigest: string; organizationId: string;
+  status: "quoted" | "processing" | "in-review" | "delivered"; quote: ServiceQuote | null; result: ServiceResult | null };
+export type ServiceRequest = {
+  id: string; intake: ServiceIntake; sourceDigest: string; scopeDigest: string; createdAt: number; createdBy: string;
+  status: ServiceStatus; binding: ServiceBinding | null; quote: ServiceQuote | null;
+  approval: null | { by: string; at: number; quoteDigest: string; scopeDigest: string };
+  dispatch: null | { by: string; at: number; key: string }; externalOrderId: string | null; eventIds: { id: string; digest: string }[];
+  result: ServiceResult | null; cancelledBy: string | null;
+};
+type Registry = { kind: "launch-services-v1"; version: 1; tenantId: string; campaignId: string; revision: number; requests: ServiceRequest[] };
+export type ServicesCommand =
+  | { op: "list"; ref: CampaignRef }
+  | { op: "preparePir"; ref: CampaignRef; cptid: number; details: import("./services-source").PirDetails }
+  | { op: "prepareSurvey"; ref: CampaignRef; details: import("./services-source").SurveyDetails }
+  | { op: "cancel"; ref: CampaignRef; id: string }
+  | { op: "authorize"; ref: CampaignRef; id: string; quoteDigest: string; scopeDigest: string; confirmed: boolean };
+function fail(code: ConstructorParameters<typeof AccessError>[0], message: string): never { throw new AccessError(code, message); }
+const exact = (v: object, keys: string[]) => Object.keys(v).sort().join("|") === keys.slice().sort().join("|");
+const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const text = (v: unknown, max = 300): v is string => typeof v === "string" && v.trim().length > 0 && v.length <= max && !/[\u0000-\u001f\u007f]/.test(v);
+const integer = (v: unknown): v is number => Number.isSafeInteger(v) && Number(v) >= 0;
+const epoch = (v: unknown): v is number => integer(v) && v > 0 && v <= 8640000000000000;
+const hex = (v: unknown, length = 64): v is string => typeof v === "string" && new RegExp(`^[a-f0-9]{${length}}$`).test(v);
+export const servicesId = (id: string) => "cp-services-" + serviceDigest(id).slice(0, 48);
+export function validBinding(v: unknown): v is ServiceBinding {
+  return object(v) && exact(v, ["service", "organizationId", "verifiedBy", "verifiedAt", "proofRef"]) &&
+    ["prospect-intelligence", "catapult-surveys"].includes(v.service as string) && text(v.organizationId) && text(v.verifiedBy) && epoch(v.verifiedAt) && text(v.proofRef);
+}
+export function validQuote(v: unknown): v is ServiceQuote {
+  return object(v) && exact(v, ["id", "catalogRevision", "amountCents", "credits", "currency", "scopeDigest", "expiresAt"]) &&
+    text(v.id) && text(v.catalogRevision) && integer(v.amountCents) && v.amountCents <= 100000000 &&
+    (v.credits === null || integer(v.credits) && v.credits > 0 && v.credits <= 100000) && v.currency === "USD" && hex(v.scopeDigest) && epoch(v.expiresAt);
+}
+export function validResult(v: unknown, intake: ServiceIntake): v is ServiceResult {
+  if (!object(v) || !exact(v, ["artifactRef", "reviewedAt", "reviewerRef", "externalStatus", "sha256", "bytes", "summary", "survey"]) ||
+      !text(v.artifactRef) || !epoch(v.reviewedAt) || !text(v.reviewerRef) || v.externalStatus !== "delivered" || !hex(v.sha256) ||
+      !integer(v.bytes) || v.bytes < 1 || v.bytes > 20000000 || typeof v.summary !== "string" || v.summary.length > 5000) return false;
+  if (intake.kind === "pir") return v.survey === null;
+  const survey = v.survey;
+  if (!object(survey) || !exact(survey, ["completed", "questions"]) || !integer(survey.completed) || survey.completed > 100000 ||
+      !Array.isArray(survey.questions) || survey.questions.length !== intake.questions.length) return false;
+  const rows = survey.questions;
+  return intake.questions.every((q, index) => {
+    const row = rows[index];
+    return object(row) && exact(row, ["id", "counts"]) && row.id === q.id && Array.isArray(row.counts) &&
+      row.counts.length === q.options.length && row.counts.every((c, i) => object(c) && exact(c, ["option", "count"]) &&
+        c.option === q.options[i] && integer(c.count) && c.count <= Number(survey.completed)) &&
+      (q.multi || row.counts.reduce((sum: number, c: { count: number }) => sum + c.count, 0) <= Number(survey.completed));
+  });
+}
+function parse(raw: string | null, ref: CampaignRef): Registry {
+  if (raw === null) return { kind: "launch-services-v1", version: 1, tenantId: ref.tenantId, campaignId: ref.id, revision: 0, requests: [] };
+  try {
+    const r = JSON.parse(raw) as Registry;
+    if (!r || !exact(r, ["kind", "version", "tenantId", "campaignId", "revision", "requests"]) || r.kind !== "launch-services-v1" || r.version !== 1 ||
+        r.tenantId !== ref.tenantId || r.campaignId !== ref.id || !integer(r.revision) || !Array.isArray(r.requests) || r.requests.length > 5000) throw 0;
+    const ids = new Set<string>();
+    for (const q of r.requests) {
+      if (!q || !exact(q, ["id", "intake", "sourceDigest", "scopeDigest", "createdAt", "createdBy", "status", "binding", "quote", "approval", "dispatch", "externalOrderId", "eventIds", "result", "cancelledBy"]) ||
+          !hex(q.id, 20) || ids.has(q.id) || !hex(q.sourceDigest) || !hex(q.scopeDigest) || serviceDigest(q.intake) !== q.scopeDigest ||
+          !epoch(q.createdAt) || !text(q.createdBy) || !["prepared", "quoted", "authorized", "sending", "recovery-required", "processing", "in-review", "delivered", "cancelled"].includes(q.status) ||
+          !validServiceIntake(q.intake) ||
+          q.binding !== null && !validBinding(q.binding) || q.quote !== null && (!validQuote(q.quote) || q.quote.scopeDigest !== q.scopeDigest) ||
+          q.externalOrderId !== null && !text(q.externalOrderId) || !Array.isArray(q.eventIds) || q.eventIds.length > 1000 || new Set(q.eventIds.map(e => e.id)).size !== q.eventIds.length ||
+          !q.eventIds.every(e => object(e) && exact(e, ["id", "digest"]) && hex(e.id) && hex(e.digest)) ||
+          q.result !== null && !validResult(q.result, q.intake) || q.cancelledBy !== null && !text(q.cancelledBy)) throw 0;
+      if (q.approval !== null && (!exact(q.approval, ["by", "at", "quoteDigest", "scopeDigest"]) || !text(q.approval.by) || !epoch(q.approval.at) || !q.quote ||
+          q.approval.quoteDigest !== serviceDigest(q.quote) || q.approval.scopeDigest !== q.scopeDigest)) throw 0;
+      if (q.dispatch !== null && (!exact(q.dispatch, ["by", "at", "key"]) || !text(q.dispatch.by) || !epoch(q.dispatch.at) || !hex(q.dispatch.key) || !q.approval || !q.binding)) throw 0;
+      if (q.status === "prepared" && (q.quote || q.approval || q.dispatch || q.result || q.externalOrderId) ||
+          q.status === "quoted" && (!q.binding || !q.quote || q.approval || q.dispatch) ||
+          ["authorized", "sending", "recovery-required", "processing", "in-review", "delivered"].includes(q.status) && (!q.binding || !q.quote || !q.approval) ||
+          ["sending", "recovery-required", "processing", "in-review", "delivered"].includes(q.status) && !q.dispatch ||
+          ["processing", "in-review", "delivered"].includes(q.status) && !q.externalOrderId ||
+          q.status === "delivered" && !q.result || q.status !== "delivered" && q.result !== null ||
+          q.status === "cancelled" && !q.cancelledBy) throw 0;
+      ids.add(q.id);
+    }
+    return r;
+  } catch { return fail("unavailable", "Service history needs review. No request, charge or status was reset."); }
+}
+export class CampaignServices {
+  constructor(private access: CampaignAccess, private port: AccessPort, private now = () => Date.now()) {}
+  private async snapshot(s: Principal, ref: CampaignRef, mode: "read" | "edit" | "admin" = "read") {
+    const x = await this.access.read(s, ref, mode), rawServices = await this.port.read({ tenantId: ref.tenantId, id: servicesId(ref.id) });
+    if ((x.state?.services === true) !== (rawServices !== null)) fail("unavailable", "Service history anchor is missing or inconsistent. Nothing was reset.");
+    return { ...x, rawServices, registry: parse(rawServices, ref) };
+  }
+  private async commit(x: Awaited<ReturnType<CampaignServices["snapshot"]>>, ref: CampaignRef) {
+    x.registry.revision++; const next = JSON.stringify(x.registry); parse(next, ref);
+    const nextAccess = x.rawServices === null ? JSON.stringify({
+      ...(x.state ?? { kind: "launch-access-v1", version: 1, tenantId: ref.tenantId, campaignId: ref.id, members: [], invites: [] }),
+      revision: (x.state?.revision ?? 0) + 1, services: true,
+    }) : undefined;
+    if (nextAccess) parseAccess(nextAccess, ref);
+    await this.port.commit({ actor: x.actor, ref, expected: x.raw, expectedBody: x.body!,
+      services: { expected: x.rawServices, next }, ...(nextAccess ? { next: nextAccess } : {}) });
+  }
+  private request(x: Awaited<ReturnType<CampaignServices["snapshot"]>>, id: unknown) {
+    if (!hex(id, 20)) return fail("invalid", "Invalid service request.");
+    return x.registry.requests.find(q => q.id === id) ?? fail("not-found", "Service request not found.");
+  }
+  private current(x: Awaited<ReturnType<CampaignServices["snapshot"]>>, q: ServiceRequest) {
+    if (!serviceSourceCurrent(x.body!, q.intake, q.sourceDigest)) fail("conflict", "Saved identity, campaign goal or survey questions changed. Prepare a fresh intake; the original history was retained.");
+  }
+  async list(s: Principal, ref: CampaignRef) {
+    const x = await this.snapshot(s, ref);
+    return { revision: x.registry.revision, requests: x.registry.requests.map(q => ({
+      ...q, sourceCurrent: serviceSourceCurrent(x.body!, q.intake, q.sourceDigest),
+      quoteDigest: q.quote ? serviceDigest(q.quote) : null,
+      // Internal IDs, dispatch keys, organization mapping proof and artifact refs never enter the browser.
+      binding: q.binding ? { service: q.binding.service, verified: true } : null,
+      dispatch: q.dispatch ? { at: q.dispatch.at } : null, externalOrderId: undefined, eventIds: undefined,
+      result: q.result ? { summary: q.result.summary, survey: q.result.survey, reviewedAt: q.result.reviewedAt, bytes: q.result.bytes } : null,
+    })) };
+  }
+  async prepare(s: Principal, ref: CampaignRef, kind: "pir" | "survey", details: unknown, cptid?: number) {
+    const x = await this.snapshot(s, ref, "edit");
+    let source: ReturnType<typeof pirSource>;
+    try { source = kind === "pir" ? pirSource(x.body!, cptid!, details) : surveySource(x.body!, details); }
+    catch { return fail("invalid", kind === "pir" ? "Choose a saved, eligible prospect and supply city, state and relationship. No request was sent." : "Save survey questions, then supply purpose, audience, target and a contact. No service was dispatched."); }
+    const scopeDigest = serviceDigest(source.intake);
+    const existing = x.registry.requests.find(q => q.scopeDigest === scopeDigest && q.sourceDigest === source.sourceDigest && q.status !== "cancelled");
+    if (existing) return { id: existing.id, existing: true };
+    if (x.registry.requests.length >= 5000) fail("unavailable", "Service history safety limit reached; this is not a billing allowance.");
+    const q: ServiceRequest = { id: randomBytes(10).toString("hex"), ...source, scopeDigest, createdAt: this.now(), createdBy: x.actor.email,
+      status: "prepared", binding: null, quote: null, approval: null, dispatch: null, externalOrderId: null, eventIds: [], result: null, cancelledBy: null };
+    x.registry.requests.push(q); await this.commit(x, ref); return { id: q.id, existing: false };
+  }
+  async cancel(s: Principal, ref: CampaignRef, id: string) {
+    const x = await this.snapshot(s, ref, "edit"), q = this.request(x, id);
+    if (!["prepared", "quoted", "cancelled"].includes(q.status)) fail("conflict", "This request has an approval or external history. Cancellation needs service-team review; no refund was assumed.");
+    if (q.status === "cancelled") return { id, status: q.status };
+    q.status = "cancelled"; q.cancelledBy = x.actor.email; await this.commit(x, ref); return { id, status: q.status };
+  }
+  async authorize(s: Principal, ref: CampaignRef, id: string, quoteDigest: string, scopeDigest: string, confirmed: boolean) {
+    const x = await this.snapshot(s, ref, "admin"), q = this.request(x, id); this.current(x, q);
+    if (!confirmed || !q.binding || !q.quote || q.quote.expiresAt <= this.now() || quoteDigest !== serviceDigest(q.quote) || scopeDigest !== q.scopeDigest)
+      fail("conflict", "Review the current verified quote and exact scope before approval. No order or payment was sent.");
+    if (q.status === "authorized") return { id, status: q.status };
+    if (q.status !== "quoted") fail("conflict", "This quote is not awaiting approval.");
+    q.approval = { by: x.actor.email, at: this.now(), quoteDigest, scopeDigest }; q.status = "authorized";
+    await this.commit(x, ref); return { id, status: q.status };
+  }
+  // TRUSTED BRIDGE CONTRACT ONLY. Not accepted by the browser command dispatcher.
+  async bind(s: Principal, ref: CampaignRef, id: string, binding: ServiceBinding) {
+    const x = await this.snapshot(s, ref, "admin"), q = this.request(x, id); this.current(x, q);
+    if (!validBinding(binding) || binding.service !== (q.intake.kind === "pir" ? "prospect-intelligence" : "catapult-surveys") ||
+        binding.verifiedAt > this.now() || q.status !== "prepared") fail("invalid", "Explicit service organization verification is required.");
+    if (q.binding && serviceDigest(q.binding) !== serviceDigest(binding)) fail("conflict", "The verified organization cannot be silently replaced.");
+    q.binding = binding; await this.commit(x, ref);
+  }
+  async claim(s: Principal, ref: CampaignRef, id: string, recover = false) {
+    const x = await this.snapshot(s, ref, "admin"), q = this.request(x, id); this.current(x, q);
+    if (!q.binding || !q.quote || !q.approval) fail("conflict", "A verified organization, quote and administrator approval are required.");
+    if (recover) {
+      if (!["sending", "recovery-required"].includes(q.status) || !q.dispatch) fail("conflict", "Stored-order recovery is not available.");
+    } else {
+      if (q.status !== "authorized" || q.dispatch || q.quote.expiresAt <= this.now()) fail("conflict", "Order already claimed or quote expired. Recover by request key; do not submit again.");
+      q.dispatch = { by: x.actor.email, at: this.now(), key: serviceDigest({ ref, id, scope: q.scopeDigest }) };
+      q.status = "sending"; await this.commit(x, ref);
+    }
+    return { key: q.dispatch!.key, binding: q.binding, quote: q.quote, intake: q.intake, scopeDigest: q.scopeDigest };
+  }
+  async ambiguous(s: Principal, ref: CampaignRef, id: string) {
+    const x = await this.snapshot(s, ref, "admin"), q = this.request(x, id);
+    if (q.status !== "sending") fail("conflict", "Service state changed.");
+    q.status = "recovery-required"; await this.commit(x, ref);
+  }
+  async applyUpdate(s: Principal, ref: CampaignRef, id: string, update: ServiceUpdate) {
+    const x = await this.snapshot(s, ref, "admin"), q = this.request(x, id); this.current(x, q);
+    if (!update || !exact(update, ["eventId", "externalOrderId", "scopeDigest", "organizationId", "status", "quote", "result"]) ||
+        !text(update.eventId) || update.externalOrderId !== null && !text(update.externalOrderId) || !q.binding || update.organizationId !== q.binding.organizationId || update.scopeDigest !== q.scopeDigest)
+      fail("invalid", "Service update does not match the verified organization and exact request scope.");
+    // Hash the ACTUAL entire event, not only its caller-provided event ID.
+    const event = serviceDigest(update), eventId = serviceDigest(update.eventId), previous = q.eventIds.find(e => e.id === eventId);
+    if (previous && previous.digest !== event) fail("conflict", "A service event ID was replayed with changed content.");
+    if (previous) return { id, status: q.status, existing: true };
+    if (q.eventIds.length >= 1000 || q.status === "cancelled" || q.status === "delivered") fail("conflict", "Service history is final or needs review.");
+    if (q.externalOrderId && q.externalOrderId !== update.externalOrderId) fail("conflict", "External order identity changed.");
+    if (update.status === "quoted") {
+      if (!["prepared", "quoted"].includes(q.status) || !validQuote(update.quote) || update.quote.scopeDigest !== q.scopeDigest ||
+          update.quote.expiresAt <= this.now() || update.result !== null || update.externalOrderId !== null) fail("invalid", "Invalid or expired service quote.");
+      q.quote = update.quote; q.status = "quoted";
+    } else {
+      const rank = { processing: 1, "in-review": 2, delivered: 3 };
+      if (!["processing", "in-review", "delivered"].includes(update.status) || !q.dispatch || !q.approval ||
+          !["sending", "recovery-required", "processing", "in-review"].includes(q.status) || update.quote !== null || !update.externalOrderId ||
+          (q.status in rank && rank[update.status as keyof typeof rank] < rank[q.status as keyof typeof rank]) ||
+          (update.status === "delivered" ? !validResult(update.result, q.intake) || update.result.reviewedAt > this.now() : update.result !== null))
+        fail("invalid", "Only the existing service's reviewed, delivered result may be attached. No review gate was bypassed.");
+      q.status = update.status; q.result = update.result;
+    }
+    q.externalOrderId = update.externalOrderId; q.eventIds.push({ id: eventId, digest: event }); await this.commit(x, ref);
+    return { id, status: q.status, existing: false };
+  }
+  async delivered(s: Principal, ref: CampaignRef, id: string) {
+    const x = await this.snapshot(s, ref), q = this.request(x, id); this.current(x, q);
+    if (q.status !== "delivered" || !q.result || !q.binding || !q.externalOrderId) fail("not-found", "A staff-reviewed delivered result is not available.");
+    return { result: q.result, binding: q.binding, externalOrderId: q.externalOrderId };
+  }
+  async bridgeContext(s: Principal, ref: CampaignRef, id: string) {
+    const x = await this.snapshot(s, ref, "admin"), q = this.request(x, id); this.current(x, q);
+    if (!q.binding || q.status === "cancelled") fail("conflict", "Verified service organization mapping is required.");
+    return { binding: q.binding, scopeDigest: q.scopeDigest, intake: q.intake, key: q.dispatch?.key ?? null, externalOrderId: q.externalOrderId };
+  }
+}
+export async function runServices(service: CampaignServices, s: Principal, c: ServicesCommand): Promise<unknown> {
+  if (!c || typeof c !== "object") fail("invalid", "Invalid service request.");
+  const fields = { list: ["op", "ref"], preparePir: ["op", "ref", "cptid", "details"], prepareSurvey: ["op", "ref", "details"],
+    cancel: ["op", "ref", "id"], authorize: ["op", "ref", "id", "quoteDigest", "scopeDigest", "confirmed"] };
+  if (!Object.prototype.hasOwnProperty.call(fields, c.op) || !exact(c, fields[c.op as keyof typeof fields])) fail("invalid", "Invalid service operation or fields.");
+  switch (c.op) {
+    case "list": return service.list(s, c.ref);
+    case "preparePir": return service.prepare(s, c.ref, "pir", c.details, c.cptid);
+    case "prepareSurvey": return service.prepare(s, c.ref, "survey", c.details);
+    case "cancel": return service.cancel(s, c.ref, c.id);
+    case "authorize": return service.authorize(s, c.ref, c.id, c.quoteDigest, c.scopeDigest, c.confirmed === true);
+  }
+}

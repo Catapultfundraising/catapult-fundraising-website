@@ -16,6 +16,7 @@ import { CampaignEdge } from "@/components/campaign-assistant";
 import { CampaignOnboarding } from "@/components/campaign-onboarding";
 import { CampaignOpportunities } from "@/components/campaign-opportunities";
 import { CampaignScreeningPanel } from "@/components/campaign-screening";
+import { CampaignServicesPanel } from "@/components/campaign-services";
 import { CampaignReconciliation } from "@/components/campaign-reconciliation";
 import { campaignSizeError } from "@/lib/campaign-platform/onboarding";
 import { withInfo } from "@/lib/campaign-platform/campaign-info";
@@ -396,6 +397,8 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
           {who&&tenant.access&&<CampaignScreeningPanel key={`screening:${JSON.stringify([who,tenant.access.tenantId,tenant.id,tenant.access.role])}`} campaign={tenant}
             onDenied={()=>{if(current(renderTicket))denyAccess();}}
             onReviewed={()=>{if(current(renderTicket))void reloadCampaigns({id:tenant.id,tenantId:tenant.access!.tenantId},renderTicket,"Reviewed screening saved. Campaign reloaded.");}} />}
+          {who&&tenant.access&&<CampaignServicesPanel key={`services:${JSON.stringify([who,tenant.access.tenantId,tenant.id,tenant.access.role])}`} campaign={tenant}
+            onDenied={()=>{if(current(renderTicket))denyAccess();}} />}
           {setupOpen && !readOnly ? <main className="mx-auto max-w-7xl px-6 py-8"><CampaignOnboarding key={tenant.id} tenant={tenant} onChange={commit} onClose={() => setSetupOpen(false)} saveStatus={msg || (who ? "Campaign loaded from your account. Changes save automatically." : "Changes are kept in this browser. Sign in to save to your account.")} onRetry={() => { remember(tenant); void saveRemote(tenant); }} donorUpload={allowRefresh ? <section className="mt-5 border-t pt-4 space-y-3"><h3 className="font-semibold">Donor file (optional)</h3><p className="text-sm">Review matching before applying. Existing IDs, manual edits and notes stay protected. Uploading never counts the setup funding figures as extra gifts.</p><UploadStep title="Upload / map donor file" fields={GIFT_FIELDS} table={rt} setTable={setRefreshTable} map={rm} setMap={setRefreshMap} sample={SAMPLE_GIFTS_CSV} sampleName="sample-constituents.csv" />{refresh?.error && <p role="alert" className="text-red-700">{refresh.error}</p>}{refresh?.review && <div className="text-sm"><p>{refresh.review.matched} matched · {refresh.review.added} new · {refresh.review.retained} absent retained.</p><CampaignReconciliation review={refresh.review} onChoice={(id, choice) => setReconciliationChoices(x => ({ ...x, [id]: choice }))} /><button disabled={!!refresh.review.unresolved} className="underline disabled:opacity-40" onClick={() => { if (!refresh.review!.unresolved) { commit(refresh.review!.campaign); clearRefresh(); } }}>Apply reviewed donor file</button></div>}</section> : undefined} /></main> : <DemoDataDashboard key={JSON.stringify([who,tenant.access?.tenantId,tenant.id,tenant.access?.role])} data={data!} />}
       </>)}
       <CampaignEdge key={accessEpoch} accountKey={who} campaignId={tenant?.id} ownerTenant={tenant?.access?.tenantId} onDenied={()=>{if(current(renderTicket))denyAccess();}} />

@@ -5,6 +5,7 @@ import { CampaignAccess, AccessError, aclId, isControlId, type AccessPort } from
 import { runAccess, type AccessCommand } from "./access-command";
 import type { TenantRecord } from "./tenant";
 import { CampaignScreening, runScreening, screeningId, type ScreeningCommand } from "./screening-model";
+import { CampaignServices, runServices, servicesId, type ServicesCommand } from "./services-model";
 
 export type Account = { email: string; tenantId: string; salt: string; hash: string };
 export type Session = { email: string; tenantId: string };
@@ -18,6 +19,7 @@ export interface CampaignStore {
   getCampaign(s: Session, id: string, ownerTenant?: string): Promise<TenantRecord | null>;
   access(s: Session, command: AccessCommand): Promise<unknown>;
   screening(s: Session, command: ScreeningCommand): Promise<unknown>;
+  services(s: Session, command: ServicesCommand): Promise<unknown>;
 }
 
 const norm = (e: string) => e.trim().toLowerCase();
@@ -48,6 +50,7 @@ export class MemoryStore implements CampaignStore {
     controls: async () => Array.from(this.aclRows.entries()).filter(([key])=>/^cp-acl-/i.test(key.split("/")[1])).map(([key,body])=>({tenantId:key.split("/")[0],id:key.split("/")[1],body})),
     commit: async (c) => {
       if(c.screening&&c.expectedBody===undefined)throw new AccessError("invalid","Screening requires an atomic campaign source check.");
+      if(c.services&&c.expectedBody===undefined)throw new AccessError("invalid","Services require an atomic campaign source check.");
       const actor=this.accounts.get(c.actor.email);
       if(!actor||actor.tenantId!==c.actor.tenantId)throw new AccessError("denied","Sign in again.");
       const key=`${c.ref.tenantId}/${aclId(c.ref.id)}`;
@@ -59,9 +62,12 @@ export class MemoryStore implements CampaignStore {
       if(c.expectedBody!==undefined&&currentBody!==c.expectedBody)throw new AccessError("conflict","Campaign source changed. Reload before retrying.");
       const screenKey=`${c.ref.tenantId}/${screeningId(c.ref.id)}`;
       if(c.screening&&(this.aclRows.get(screenKey)??null)!==c.screening.expected)throw new AccessError("conflict","Screening changed. Reload before retrying.");
+      const serviceKey=`${c.ref.tenantId}/${servicesId(c.ref.id)}`;
+      if(c.services&&(this.aclRows.get(serviceKey)??null)!==c.services.expected)throw new AccessError("conflict","Services changed. Reload before retrying.");
       const parsedBody=c.body!==undefined?JSON.parse(c.body):undefined;
       if(c.next!==undefined)this.aclRows.set(key,c.next);
       if(c.screening)this.aclRows.set(screenKey,c.screening.next);
+      if(c.services)this.aclRows.set(serviceKey,c.services.next);
       if(c.body!==undefined)rows.set(c.ref.id,parsedBody);
       this.campaigns.set(c.ref.tenantId,rows);
     }
@@ -69,6 +75,7 @@ export class MemoryStore implements CampaignStore {
   private service = new CampaignAccess(this.port);
   async access(s:Session,command:AccessCommand){return runAccess(this.service,s,command);}
   async screening(s:Session,command:ScreeningCommand){return runScreening(new CampaignScreening(this.service,this.port),s,command);}
+  async services(s:Session,command:ServicesCommand){return runServices(new CampaignServices(this.service,this.port),s,command);}
   async saveCampaign(s: Session, c: TenantRecord) {const {access,...body}=c;await this.service.save(s,{tenantId:access?.tenantId??s.tenantId,id:c.id},c.name,JSON.stringify(body));}
   async listCampaigns(s: Session) {return (await this.service.list(s)).map(c=>({...JSON.parse(c.body),access:{tenantId:c.tenantId,role:c.role,owner:c.tenantId===s.tenantId}} as TenantRecord));}
   async getCampaign(s: Session, id: string, ownerTenant=s.tenantId) {const c=await this.service.read(s,{tenantId:ownerTenant,id});return {...JSON.parse(c.body!),access:{tenantId:ownerTenant,role:c.role,owner:ownerTenant===s.tenantId}} as TenantRecord;}
