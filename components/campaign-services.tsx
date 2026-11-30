@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { X } from "lucide-react";
 import type { TenantRecord } from "@/lib/campaign-platform/tenant";
 import type { ServiceRequest } from "@/lib/campaign-platform/services-model";
 type ListedRequest = Omit<ServiceRequest, "binding" | "dispatch" | "result" | "externalOrderId" | "eventIds"> & {
@@ -13,7 +15,10 @@ export type PirIntakeTarget = { tenantId: string; campaignId: string; cptid: num
 export function CampaignServicesPanel({ campaign, onDenied, pirTarget }: { campaign: TenantRecord; onDenied: () => void; pirTarget?: PirIntakeTarget | null }) {
   const [requests, setRequests] = useState<ListedRequest[] | null>(null), [person, setPerson] = useState("");
   const [personKey, setPersonKey] = useState("");
-  const panel = useRef<HTMLDetailsElement>(null), prospectSelect = useRef<HTMLSelectElement>(null);
+  const [drawer, setDrawer] = useState<"pir" | "survey" | null>(null);
+  const prospectSelect = useRef<HTMLSelectElement>(null);
+  const pirEntry = useRef<HTMLButtonElement>(null), surveyEntry = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef<HTMLButtonElement | null>(null);
   const handledTarget = useRef<PirIntakeTarget | null>(null);
   const [message, setMessage] = useState("No service request is sent and no credits or payment are spent here.");
   const [busy, setBusy] = useState(false), epoch = useRef(0);
@@ -26,8 +31,8 @@ export function CampaignServicesPanel({ campaign, onDenied, pirTarget }: { campa
     handledTarget.current = pirTarget;
     setPerson(String(prospect.cptid)); setPersonKey(prospect.recordKey!);
     setMessage(`Prepare a PIR intake for ${prospect.name}. Saving is not an order and sends nothing.`);
-    if (panel.current) { panel.current.open = true; panel.current.scrollIntoView?.({ block: "start", behavior: "smooth" }); }
-    prospectSelect.current?.focus({ preventScroll: true });
+    returnFocus.current = pirEntry.current;
+    setDrawer("pir");
   }, [pirTarget, writable, campaign.id, campaign.access?.tenantId, campaign.constituents]);
   const ref = { tenantId: campaign.access?.tenantId, id: campaign.id };
   const selected = campaign.constituents?.find(p => p.cptid === Number(person) && p.recordKey === personKey && !p.excluded);
@@ -53,20 +58,36 @@ export function CampaignServicesPanel({ campaign, onDenied, pirTarget }: { campa
     finally { if (live()) setBusy(false); }
   }
   if (!campaign.access) return null;
-  return <details ref={panel} className="mx-auto max-w-7xl px-6 py-3">
-    <summary className="cursor-pointer text-sm font-semibold">PIR &amp; survey services · saved intake</summary>
-    <section className="mt-3 space-y-5 rounded-lg border bg-white p-4 text-sm">
+  return <div className="mx-auto max-w-7xl px-6 py-3">
+    <nav aria-label="Research and calling services" className="flex flex-wrap items-center gap-2 text-sm">
+      <span className="mr-1 font-semibold">Research &amp; calling</span>
+      <button type="button" ref={pirEntry} className={button} onClick={() => { returnFocus.current = pirEntry.current; setDrawer("pir"); }}>{writable ? "Request PIR" : "PIR history"}</button>
+      <button type="button" ref={surveyEntry} className={button} onClick={() => { returnFocus.current = surveyEntry.current; setDrawer("survey"); }}>{writable ? "Request survey / calling" : "Survey / calling history"}</button>
+      <span className="text-[rgb(var(--ink))]/60">Saved intake · not sent</span>
+    </nav>
+    <DialogPrimitive.Root open={drawer !== null} onOpenChange={open => { if (!open) setDrawer(null); }}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="fixed inset-0 z-[85] bg-[rgb(var(--navy))]/40" />
+        <DialogPrimitive.Content data-testid="campaign-service-drawer" data-side="left" aria-describedby={undefined}
+          onOpenAutoFocus={event => { if (drawer === "pir" && writable && prospectSelect.current) { event.preventDefault(); prospectSelect.current.focus({ preventScroll: true }); } }}
+          onCloseAutoFocus={event => { event.preventDefault(); returnFocus.current?.focus({ preventScroll: true }); }}
+          className="fixed inset-y-0 left-0 z-[85] flex w-full max-w-full flex-col bg-[rgb(var(--paper))] shadow-2xl focus:outline-none data-[state=open]:animate-in data-[state=open]:slide-in-from-left motion-reduce:animate-none sm:w-[min(760px,100vw)]">
+          <header className="flex items-center gap-3 bg-[rgb(var(--navy))] px-5 py-4 text-white">
+            <DialogPrimitive.Title className="font-display min-w-0 flex-1 text-xl">{drawer === "pir" ? "Prospect Intelligence Reports" : "Survey / calling requests"}</DialogPrimitive.Title>
+            <DialogPrimitive.Close aria-label="Close service drawer" className="shrink-0 rounded-md p-1.5 hover:bg-white/10"><X className="h-5 w-5" /></DialogPrimitive.Close>
+          </header>
+    <section className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain break-words p-5 text-sm">
       <p>Prepare a Prospect Intelligence Report (PIR) or a survey/calling scope for review. These are private campaign records, not public campaign materials. Planning contacts do not grant access.</p>
       <p className="rounded border border-amber-200 bg-amber-50 p-3">Commerce and service dispatch are not activated in this preview. PIR pricing follows Prospect Intelligence; a current verified quote is required before any approval. Credit eligibility is not assumed. Only campaign administrators may approve a priced scope; staff may prepare it. No automatic emails or service notifications are sent.</p>
       <p role="status">{message}</p>
       <button className={button} disabled={busy} onClick={() => void run({ op: "list" })}>Load / reload saved service history</button>
-      {writable && <div className="grid gap-6 lg:grid-cols-2">
-        <form className="min-w-0 space-y-3" onSubmit={e => {
+      {writable && <>
+        {drawer === "pir" && <form className="min-w-0 space-y-3" onSubmit={e => {
           e.preventDefault(); const data = new FormData(e.currentTarget), get = (key: string) => String(data.get(key) ?? "");
           if (!selected) { setMessage("Select a current saved prospect before preparing this intake."); return; }
           void run({ op: "preparePir", cptid: selected.cptid, details: { city: get("city"), state: get("state"), relationship: get("relationship"), address: get("address"), employer: get("employer"), notes: get("notes") } });
         }}>
-          <h2 className="font-semibold">1. Prepare a PIR intake</h2>
+          <h2 className="font-semibold">Prepare a PIR intake</h2>
           <p>Uses the last account-saved prospect identity. Required: saved name, city, state and relationship. Optional address/employer help the service team resolve identity. Nothing is screened or ordered by saving.</p>
           <label className="block">Saved prospect<select ref={prospectSelect} className={input} required value={selected ? person : ""} onChange={e => {
             const prospect = campaign.constituents?.find(p => p.cptid === Number(e.target.value) && !p.excluded);
@@ -84,12 +105,12 @@ export function CampaignServicesPanel({ campaign, onDenied, pirTarget }: { campa
             <label className="block">Identity / research notes (optional)<textarea className={input} name="notes" maxLength={3000} /></label>
           </div>
           <button className={button} disabled={busy || !selected}>Save PIR intake · not an order</button>
-        </form>
-        <form className="min-w-0 space-y-3" onSubmit={e => {
+        </form>}
+        {drawer === "survey" && <form className="min-w-0 space-y-3" onSubmit={e => {
           e.preventDefault(); const data = new FormData(e.currentTarget), get = (key: string) => String(data.get(key) ?? "");
           void run({ op: "prepareSurvey", details: { purpose: get("purpose"), audience: get("audience"), targetResponses: Number(get("target")), contactName: get("contactName"), contactEmail: get("contactEmail"), notes: get("notes") } });
         }}>
-          <h2 className="font-semibold">2. Prepare a survey / calling scope</h2>
+          <h2 className="font-semibold">Prepare a survey / calling scope</h2>
           <p>First save the questions in Survey Call. This intake retains that exact question set, campaign goal and requested scope. It does not send the donor file, schedule callers or treat existing manual tallies as paid service results.</p>
           <label className="block">Purpose / decisions to inform<textarea className={input} name="purpose" maxLength={3000} required /></label>
           <label className="block">Audience and selection criteria<textarea className={input} name="audience" maxLength={2000} required /></label>
@@ -98,10 +119,10 @@ export function CampaignServicesPanel({ campaign, onDenied, pirTarget }: { campa
           <label className="block">Scope contact email<input className={input} name="contactEmail" type="email" maxLength={254} required defaultValue={campaign.info?.contactEmail ?? ""} /></label>
           <label className="block">Timing / constraints / requested deliverables<textarea className={input} name="notes" maxLength={3000} /></label>
           <button className={button} disabled={busy}>Save survey scope · not dispatched</button>
-        </form>
-      </div>}
-      {requests?.length === 0 && <p>No saved PIR or survey service intake for this campaign.</p>}
-      {requests?.map(q => <article key={q.id} className="space-y-2 border-t py-4">
+        </form>}
+      </>}
+      {requests && !requests.some(q => q.intake.kind === drawer) && <p>No saved {drawer === "pir" ? "PIR" : "survey / calling"} service intake for this campaign.</p>}
+      {requests?.filter(q => q.intake.kind === drawer).map(q => <article key={q.id} className="space-y-2 border-t py-4">
         <h3 className="font-semibold">{q.intake.kind === "pir" ? `PIR: ${q.intake.person.name}` : "Survey / calling scope"} · {q.status === "prepared" ? "Saved intake · NOT SENT" : q.status}</h3>
         <p>Request {q.id} · prepared by {q.createdBy} · {new Date(q.createdAt).toLocaleDateString("en-US")}.</p>
         {!q.sourceCurrent && <p role="alert" className="text-amber-900">Source identity, campaign goal or questions changed. Original intake retained; prepare a fresh one before service approval or result attachment.</p>}
@@ -132,5 +153,8 @@ export function CampaignServicesPanel({ campaign, onDenied, pirTarget }: { campa
         {writable && ["prepared", "quoted"].includes(q.status) && <button className={button} disabled={busy} onClick={() => void run({ op: "cancel", id: q.id })}>Cancel saved intake</button>}
       </article>)}
     </section>
-  </details>;
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  </div>;
 }
