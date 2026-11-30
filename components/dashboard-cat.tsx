@@ -6,6 +6,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { useUrlParam, readUrlParam } from "@/lib/use-url-state";
 import type { PortalClient } from "@/lib/portal-v2/clients";
+import { packAssistantRequest, type CatRequest, type ReadProposal } from "@/lib/dashboard-cat/protocol";
 
 type Msg = { role: "user" | "assistant"; content: string };
 const STARTERS = [
@@ -42,9 +43,14 @@ function EdgeConversation({ client, recordId }: { client: PortalClient; recordId
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [limited, setLimited] = useState(false);
+  const [contextToken,setContextToken]=useState<string|null>(null);
+  const [proposal,setProposal]=useState<(ReadProposal&{question:string})|null>(null);
+  const [expired,setExpired]=useState(false);
+  const [carryUnavailable,setCarryUnavailable]=useState(false);
   const request = useRef<AbortController | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
+  const reviewHeading=useRef<HTMLHeadingElement>(null);
   const signInFocus = useRef(false);
   useEffect(() => {
     // Keep old bookmarked Ask links useful without a competing dashboard tab.
@@ -58,37 +64,72 @@ function EdgeConversation({ client, recordId }: { client: PortalClient; recordId
     window.addEventListener("keydown", shortcut, true);
     return () => { window.removeEventListener("keydown", shortcut, true); request.current?.abort(); request.current = null; };
   }, []);
-  useEffect(() => { if (open) end.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [msgs, busy, open]);
+  useEffect(() => { if (open&&!proposal) end.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [msgs, busy, open,proposal]);
+  useEffect(()=>{
+    setExpired(false);
+    if(!proposal)return;
+    reviewHeading.current?.focus();
+    reviewHeading.current?.scrollIntoView({block:"start"});
+    const timer=setTimeout(()=>setExpired(true),Math.max(0,proposal.expiresAt-Date.now()));
+    return()=>clearTimeout(timer);
+  },[proposal]);
+
+  function stopPending(){
+    request.current?.abort();request.current=null;
+    setBusy(false);setProposal(null);setErr("");setLimited(false);
+  }
+  function newQuestion(){stopPending();setContextToken(null);setCarryUnavailable(false);setQ("");composer.current?.focus();}
+  function editProposal(){const text=proposal?.question??"";stopPending();setQ(text);composer.current?.focus();}
+  function cancelProposal(){stopPending();setQ("");composer.current?.focus();}
 
   function clear() {
-    request.current?.abort(); request.current = null;
+    stopPending();setContextToken(null);setCarryUnavailable(false);
     setMsgs([]); setQ(""); setErr(""); setBusy(false); setLimited(false);
   }
-  async function ask(text: string) {
-    const t = text.trim();
-    if (!signedIn || !t || request.current || selectedRecordId(readUrlParam("rec")) !== recordId) return;
+  async function submit(payload:CatRequest,next:Msg[],restore:Msg[],text:string){
+    if(!signedIn||request.current||selectedRecordId(readUrlParam("rec"))!==recordId)return;
     const controller = new AbortController(); request.current = controller;
-    const next = [...msgs, { role: "user" as const, content: t }];
     setMsgs(next); setQ(""); setBusy(true); setErr("");
     try {
+      const raw="action" in payload?JSON.stringify(payload):packAssistantRequest(payload);
+      if(!raw)throw Error("Question body exceeds bound");
       const r = await fetch(`/api/${client}-data-assistant`, {
         method: "POST", signal: controller.signal, headers: { "content-type": "application/json" },
-        body: JSON.stringify({ recordId, messages: next.slice(-10).map(m => ({...m, content:m.content.slice(0,2000)})) }),
+        body: raw,
       });
       const j = await r.json().catch(() => ({}));
       if (request.current !== controller || controller.signal.aborted || selectedRecordId(readUrlParam("rec")) !== recordId) return;
       if(r.status===401||r.status===403||r.status===404){clear();setSignedIn(false);return;}
+      if(j.clearContext){setContextToken(null);setProposal(null);}
       if (!r.ok || typeof j.answer !== "string" || !j.answer.trim()) {
         setErr(typeof j.error === "string" ? j.error : "CAT could not answer. Please try again.");
-        setMsgs(msgs); setQ(t); return;
+        setMsgs(restore); setQ(text); return;
       }
+      if(j.proposal&&!(typeof j.proposal.token==="string"&&j.proposal.token.length<=6000&&/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(j.proposal.token)&&typeof j.proposal.review==="string"&&j.proposal.review.length<=7000&&Number.isSafeInteger(j.proposal.expiresAt)))throw Error("Invalid review");
+      if(j.contextToken!==undefined&&j.contextToken!==null&&!(typeof j.contextToken==="string"&&j.contextToken.length<=6000&&/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(j.contextToken)))throw Error("Invalid context");
+      setContextToken(j.contextToken??null);
+      setCarryUnavailable(j.carryUnavailable===true);
+      setProposal(j.proposal?{...j.proposal,question:text}:null);
       setMsgs([...next, { role: "assistant", content: j.answer }]); setLimited(!!j.limited);
     } catch {
       if (request.current !== controller || controller.signal.aborted || selectedRecordId(readUrlParam("rec")) !== recordId) return;
-      setErr("Could not reach CAT. Please try again."); setMsgs(msgs); setQ(t);
+      setErr("Could not reach CAT. Please try again."); setMsgs(restore); setQ(text);
     } finally {
       if (request.current === controller) { request.current = null; setBusy(false); }
     }
+  }
+  async function confirmProposal(){
+    if(!proposal||expired)return;
+    await submit({action:"confirm",proposalToken:proposal.token,recordId},[...msgs,{role:"user",content:"Confirm this reviewed read-only query."}],msgs,"");
+  }
+  async function ask(text:string){
+    const t=text.trim();if(!t)return;
+    if(!signedIn||request.current||selectedRecordId(readUrlParam("rec"))!==recordId)return;
+    if(t.length>2000){setErr("Keep the full question within 2,000 characters. CAT has not truncated or sent it.");return;}
+    if(proposal&&/^(?:yes|correct|confirm|yes please)[.!]?$/i.test(t)){await confirmProposal();return;}
+    const next=[...msgs,{role:"user" as const,content:t}];
+    setProposal(null);
+    await submit({recordId,messages:next.slice(-10).map(m=>({...m,content:m.content.slice(0,2000)})),...(contextToken?{contextToken}:{})},next,msgs,t);
   }
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
@@ -100,7 +141,7 @@ function EdgeConversation({ client, recordId }: { client: PortalClient; recordId
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[90] bg-[rgb(var(--navy))]/35" />
         <Dialog.Content
-          className="fixed inset-x-0 bottom-0 z-[91] flex h-[min(44rem,100dvh)] max-h-[100dvh] flex-col bg-white text-[rgb(var(--ink))] shadow-2xl outline-none sm:inset-x-auto sm:bottom-6 sm:right-6 sm:top-6 sm:h-auto sm:w-[min(27rem,calc(100vw-3rem))]"
+          className={`fixed inset-x-0 bottom-0 z-[91] flex ${proposal?"h-[100dvh]":"h-[min(44rem,100dvh)]"} max-h-[100dvh] flex-col bg-white text-[rgb(var(--ink))] shadow-2xl outline-none sm:inset-x-auto sm:bottom-6 sm:right-6 sm:top-6 sm:h-auto sm:w-[min(27rem,calc(100vw-3rem))]`}
           onOpenAutoFocus={(e) => { if (signedIn) { e.preventDefault(); composer.current?.focus(); } }}
           onCloseAutoFocus={(e) => {
             if (signInFocus.current) {
@@ -134,11 +175,25 @@ function EdgeConversation({ client, recordId }: { client: PortalClient; recordId
                 </div>)}
               </div>
               {busy && <p role="status" className="mt-4 text-sm text-[rgb(var(--ink))]/65">CAT is thinking…</p>}
+              {proposal&&<section aria-labelledby="cat-read-review" className="mt-4 space-y-3 border-l-2 border-[rgb(var(--brass))] bg-[rgb(var(--paper))] p-4">
+                <h3 id="cat-read-review" ref={reviewHeading} tabIndex={-1} className="font-semibold text-[rgb(var(--navy))] outline-offset-2">Confirm your read-only query</h3>
+                <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{proposal.review}</p>
+                {expired&&<p role="status" className="text-sm">This review expired. Edit or choose New question to prepare another review.</p>}
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" disabled={busy||expired} onClick={()=>void confirmProposal()} className="min-h-11 bg-[rgb(var(--navy))] px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">Confirm</button>
+                  <button type="button" onClick={editProposal} className="min-h-11 border border-[rgb(var(--line))] bg-white px-4 py-2 text-sm font-semibold text-[rgb(var(--navy))]">Edit</button>
+                  <button type="button" onClick={cancelProposal} className="min-h-11 px-4 py-2 text-sm font-semibold text-[rgb(var(--navy))] underline">Cancel</button>
+                </div>
+              </section>}
               {limited && !busy && <p className="mt-3 text-xs text-[rgb(var(--ink))]/60">CAT could not complete a verified response. Check the explanation above or use the dashboard directly.</p>}
               <div ref={end} />
             </div>
             <div className="border-t border-[rgb(var(--line))] p-4">
               {err && <p role="alert" className="mb-3 text-sm text-red-700">{err}</p>}
+              <div className="mb-2 flex items-start justify-between gap-3 text-xs text-[rgb(var(--ink))]/65">
+                <span>{contextToken?"Follow-up: change one numeric comparison or ask for names. Review before CAT queries data.":carryUnavailable?"Quick follow-ups are unavailable for this query. Use New question and restate all conditions.":"New question: previous data filters are not carried."}</span>
+                {(contextToken||proposal||busy||carryUnavailable)&&<button type="button" onClick={newQuestion} className="shrink-0 font-semibold text-[rgb(var(--navy))] underline">New question</button>}
+              </div>
               <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); void ask(q); }}>
                 <label className="min-w-0 flex-1"><span className="sr-only">Your question for CAT</span>
                   <textarea ref={composer} rows={2} className="w-full resize-none border border-[rgb(var(--line))] px-3 py-2 text-base outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[rgb(var(--brass))]" placeholder="Ask CAT a question…" value={q} maxLength={2000} onChange={(e) => setQ(e.target.value)} />
@@ -146,7 +201,7 @@ function EdgeConversation({ client, recordId }: { client: PortalClient; recordId
                 <button type="submit" disabled={busy || !q.trim()} className="min-h-11 bg-[rgb(var(--navy))] px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">Ask CAT</button>
               </form>
               <div className="mt-2 flex items-center justify-between gap-3 text-xs text-[rgb(var(--ink))]/60">
-                <span>Read-only: CAT cannot change records, gifts or assignments. Questions use the existing AI service. Saved data is queried only within this dashboard. Chat is kept only in this page.</span>
+                <span>{proposal?"Read-only. Confirm runs this reviewed query. Edit or Cancel won't change any records.":"Read-only: CAT cannot change records, gifts or assignments. Questions use the existing AI service. Saved data is queried only within this dashboard. Chat is kept only in this page."}</span>
                 {(msgs.length > 0 || busy) && <button type="button" onClick={clear} className="shrink-0 underline">Clear chat</button>}
               </div>
             </div>

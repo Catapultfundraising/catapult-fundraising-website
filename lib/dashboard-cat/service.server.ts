@@ -11,6 +11,8 @@ import { retrieveWebsite } from "./website-knowledge.server";
 import type { AssistantRequest, ChatMessage } from "./protocol";
 import { executePeriodGiving, renderPeriodGiving, trustedPeriodClock } from "./period-giving";
 import { pvasCanonicalEnabled } from "@/lib/portal-v2/pvas-canonical";
+import { freezeCarriedPlan, isCarriedPlan, type CarriedPlan } from "./followup";
+export type ServerAnswer = { answer:string; limited:boolean; verifiedIntent?:CarriedPlan };
 
 const usd = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
 /** Preserve existing user-only message/count/2000-character transport bounds.
@@ -53,34 +55,53 @@ async function complete(client: PortalClient, system: string, messages: ChatMess
   } catch { return null; } finally { clearTimeout(timer); }
 }
 
-async function answerWithinDeadline(client: PortalClient, body: AssistantRequest, deadline: number, planningDeadline: number, clock: ReturnType<typeof trustedPeriodClock>) {
+async function answerWithinDeadline(client: PortalClient, body: AssistantRequest, deadline: number, planningDeadline: number, clock: ReturnType<typeof trustedPeriodClock>, knowledgeOnly=false):Promise<ServerAnswer> {
   const question = body.messages[body.messages.length - 1].content;
-  const framing = intentFraming(body.messages);
+  // Prior record filters now come ONLY from signed server context in the route.
+  // New questions cannot reconstruct a data selection from unsigned chat prose.
+  const planningMessages=body.messages.filter(m=>m.role==="user").slice(-1);
+  const framing = intentFraming(planningMessages);
   // Planning sees user intent only: no assistant prose, donor file, credentials or client selector.
   const planned = await complete(client, `${PLANNER_SYSTEM}\n${clock.context}\nCurrent employee dashboard: ${client.toUpperCase()}. Current selectedRecordId: ${body.recordId ?? "none"}.\n${framing}`,
-    body.messages.filter(m=>m.role === "user"), "plan", planningDeadline);
+    planningMessages, "plan", planningDeadline);
   const plan = planned ? parsePlan(planned) : null;
   if (!plan) return { answer: "CAT could not validate a supported read-only query for that question. No data query was executed. Please rephrase with the fields and filters you need, or use Reports. This is not a dashboard access denial.", limited: true };
   if (plan.operation === "clarify" || plan.operation === "unsupported") return { answer: `${plan.operation === "clarify" ? "Please clarify" : "Unsupported read-only request"}: ${plan.reason}`, limited: false };
-  const intentProblem = planIntentProblem(plan, body.messages.filter(m=>m.role === "user").map(m=>m.content));
+  if(knowledgeOnly&&plan.operation!=="knowledge")return {answer:"This follow-up is outside the supported numeric/names amendments. Choose New question and state the complete data question; no dashboard query was executed.",limited:false};
+  const intentProblem = planIntentProblem(plan, planningMessages.map(m=>m.content));
   if (intentProblem) return { answer: `No dashboard data query was executed. Please clarify: ${intentProblem}`, limited: false };
   if (plan.operation !== "knowledge") {
     const verifiedText = await complete(client, `${verificationPrompt(plan)}\n${clock.context}\nCurrent employee dashboard: ${client.toUpperCase()}. Current selectedRecordId: ${body.recordId ?? "none"}.\n${framing}`,
-      body.messages.filter(m=>m.role === "user"), "plan", planningDeadline);
+      planningMessages, "plan", planningDeadline);
     const verified = verifiedText ? parsePlan(verifiedText) : null;
     if (!verified || Date.now() >= planningDeadline) return { answer: "CAT could not independently verify that this query includes every requested condition within its time budget. No dashboard data query was executed. Please simplify or use Reports.", limited: true };
     if (verified.operation === "clarify" || verified.operation === "unsupported") return { answer: `No dashboard data query was executed. ${verified.operation === "clarify" ? "Please clarify" : "Unsupported read-only request"}: ${verified.reason}`, limited: false };
     if (!identicalPlan(plan, verified)) return { answer: "CAT’s independent completeness check did not confirm the exact same fields, filters and selection. No dashboard data query was executed. Please restate the complete query or use Reports.", limited: true };
   }
+  // The enclosing question deadline already bounds this read; do not add a
+  // second independent timer that outlives a cancelled planning request.
+  if(isCarriedPlan(plan))return executeCurrentPlan(client,plan,body.recordId,clock);
+  if(plan.operation==="progress"||plan.operation==="coverage")return executeCurrentPlan(client,{operation:plan.operation},body.recordId,clock);
+  return answerKnowledge(client,body,question,deadline);
+}
+
+/** Only callers with a verified model plan or signed human-approved proposal
+ * reach this shared deterministic executor. No provider call in this function. */
+export async function executeDashboardPlan(client:PortalClient,plan:CarriedPlan|{operation:"progress"|"coverage"},recordId?:number,clock=trustedPeriodClock(new Date())):Promise<ServerAnswer>{
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  try{return await Promise.race([executeCurrentPlan(client,plan,recordId,clock),new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(Error("CAT read deadline")),50_000);})]);}
+  finally{if(timer)clearTimeout(timer);}
+}
+async function executeCurrentPlan(client:PortalClient,plan:CarriedPlan|{operation:"progress"|"coverage"},recordId:number|undefined,clock:ReturnType<typeof trustedPeriodClock>):Promise<ServerAnswer>{
   if (plan.operation === "periodGiving") {
     const view = await readCurrentDashboardExportView(client);
-    const result = executePeriodGiving(client, plan, view, buildReportRows(view.data,view.state,view.tracking), clock, body.recordId, pvasCanonicalEnabled(client));
-    return { answer: renderPeriodGiving(client,plan,result), limited: false };
+    const result = executePeriodGiving(client, plan, view, buildReportRows(view.data,view.state,view.tracking), clock, recordId, pvasCanonicalEnabled(client));
+    return { answer: renderPeriodGiving(client,plan,result), limited: false,...(!("unavailable" in result)&&!("clarify" in result)?{verifiedIntent:freezeCarriedPlan(client,plan,clock)??undefined}:{}) };
   }
   if (plan.operation === "query" || plan.operation === "details") {
     const view = await readCurrentDashboardExportView(client);
-    const result = executePlan(plan, buildReportRows(view.data, view.state, view.tracking), body.recordId);
-    return { answer: renderPlan(client, plan, result, view.data.asOf), limited: false };
+    const result = executePlan(plan, buildReportRows(view.data, view.state, view.tracking), recordId);
+    return { answer: renderPlan(client, plan, result, view.data.asOf), limited: false,...(!("clarify" in result)?{verifiedIntent:plan}:{}) };
   }
   const progress = plan.operation === "progress";
   if (progress || plan.operation === "coverage") {
@@ -97,6 +118,9 @@ async function answerWithinDeadline(client: PortalClient, body: AssistantRequest
       .map(r => `${usd(r.level)}: ${r.prospects} prospects listed in saved GC2P`);
     return { answer: `${client.toUpperCase()} · Gift chart and coverage at the saved/default goal ${usd(goal)} (not an unsaved goal slider).\n\n${summary}\n\n${coverage.join("\n")}\n\nProspects listed, gifts needed and commitments secured are different measures. Coverage uses this dashboard’s existing GC2P seating owner, including its exclusions and ask rules.`, limited: false };
   }
+  throw Error("Unsupported verified plan");
+}
+async function answerKnowledge(client:PortalClient,body:AssistantRequest,question:string,deadline:number):Promise<ServerAnswer>{
   const help = topicsFor(client).map(t => ({ t, score: question.toLowerCase().split(/\W+/).filter(w=>w.length>3 && `${t.title} ${t.summary}`.toLowerCase().includes(w)).length }))
     .filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,3).map(({t})=>`${t.title}\n${t.summary}\n${t.steps.join("\n")}\n${(t.notes??[]).join("\n")}`).join("\n\n").slice(0,4000);
   const topics = retrieve(question);
@@ -105,14 +129,14 @@ async function answerWithinDeadline(client: PortalClient, body: AssistantRequest
   return { answer: text ?? `CAT’s AI connection is not available in this preview. I cannot yet interpret your question about saved records.\n\n${help || fallbackAnswer(topics)}`, limited: !text };
 }
 
-/** Route maxDuration is60s. Reserve headroom and a single fresh read after both model checks.
+/** Routes allow120s; retain the tighter50s service budget and one fresh read.
  * budgetMs is an internal synthetic-test seam; the browser cannot supply it. */
-export async function answerDashboardQuestion(client: PortalClient, body: AssistantRequest, budgetMs = 50_000, now = new Date()) {
+export async function answerDashboardQuestion(client: PortalClient, body: AssistantRequest, budgetMs = 50_000, now = new Date(),knowledgeOnly=false):Promise<ServerAnswer> {
   const budget = Math.min(50_000, Math.max(1, budgetMs)), deadline = Date.now() + budget;
   const planningDeadline = deadline - Math.min(10_000, Math.max(1, Math.floor(budget / 5)));
   const clock = trustedPeriodClock(now);
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    return await Promise.race([answerWithinDeadline(client, body, deadline, planningDeadline, clock), new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(new Error("CAT request deadline")),budget);})]);
+    return await Promise.race([answerWithinDeadline(client, body, deadline, planningDeadline, clock,knowledgeOnly), new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(new Error("CAT request deadline")),budget);})]);
   } finally { if (timer) clearTimeout(timer); }
 }

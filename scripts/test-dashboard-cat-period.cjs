@@ -132,7 +132,7 @@ const req=(messages)=>new NextRequest("https://fictional.test/api/jag-data-assis
  const answer=await(await route.POST(req([user("How many donors gave last year?"),assistant("FOREIGN FACT"),user("how do you train board members?"),assistant("FOREIGN GUIDANCE"),user("how manybdonors gave more than $1k last year?")]))).json();
  assert.match(answer.answer,/3 confirmed donors/);assert.doesNotMatch(JSON.stringify(calls.at(-1)),/FOREIGN FACT|FOREIGN GUIDANCE|ZZTEST 1/);
  assert.match(calls.at(-1).system,/"latestRequest":"how manybdonors gave more than \$1k last year\?"/);
- assert.deepEqual(calls.at(-1).messages.map(m=>m.content),["How many donors gave last year?","how do you train board members?","how manybdonors gave more than $1k last year?"]);
+ assert.deepEqual(calls.at(-1).messages.map(m=>m.content),["how manybdonors gave more than $1k last year?"],"new data questions use latest intent; only signed server state carries filters");
  const adviceBefore=reads;reply=JSON.stringify({operation:"knowledge"});knowledgeReply="Train board members with role clarity, practice and coaching.";
  const advice=await(await route.POST(req([user("How many donors gave last year?"),assistant("PRIVATE RECORD FACT"),user("how do you train board members?")]))).json();
  assert.match(advice.answer,/role clarity/);assert.equal(reads,adviceBefore,"standalone advice never reads annual data");assert.equal(calls.at(-1).mode,undefined);assert.doesNotMatch(JSON.stringify(calls.at(-1)),/PRIVATE RECORD FACT/);assert.match(calls.at(-2).system,/"latestRequest":"how do you train board members\?"/);knowledgeReply=null;
@@ -140,14 +140,14 @@ const req=(messages)=>new NextRequest("https://fictional.test/api/jag-data-assis
  const detailBefore=reads,annualDetail=await(await route.POST(req([user("List the cumulative recorded giving in calendar 2025 for CPTID 2.")]))).json();
  assert.equal(reads,detailBefore+1);assert.match(annualDetail.answer,/\$1,000\.00/);assert.match(annualDetail.answer,/CPTID 2/);assert.match(annualDetail.answer,/calendar 2025/);
  reply=JSON.stringify(base({threshold:amount("gte","1000.00")}));
- const inclusiveBefore=reads,inclusive=await(await route.POST(req([user("How many donors gave more than $1k last year?"),user("At least $1,000 instead, and who are they?")]))).json();
- assert.equal(reads,inclusiveBefore+1,"dependent names refinement gets one fresh read");assert.match(inclusive.answer,/4 confirmed donors/);assert.match(inclusive.answer,/ZZTEST 2/);
+ const inclusiveBefore=reads,inclusive=await(await route.POST(req([user("How many donors gave at least $1,000 last year, and who are they?")]))).json();
+ assert.equal(reads,inclusiveBefore+1,"complete inclusive restatement gets one fresh read; signed refinement has its own focused gate");assert.match(inclusive.answer,/4 confirmed donors/);assert.match(inclusive.answer,/ZZTEST 2/);
  activeView=pv;reply=JSON.stringify(base({period:{basis:"fiscal",year:2026}}));
  const pvRoute=dashboardAssistantRoute("pvas",async()=>true,(c,b)=>require("../lib/dashboard-cat/service.server.ts").answerDashboardQuestion(c,b,50000,new Date("2026-11-30T18:00:00Z")));
  const fiscal=await(await pvRoute.POST(req([user("How many donors gave in FY2026?")]))).json();assert.match(fiscal.answer,/fiscal|FY/i);assert.doesNotMatch(fiscal.answer,/explicit year/);activeView=makeView();reply=JSON.stringify(base({threshold:amount("gt","1000.00")}));
  const before=reads;reviewer=JSON.stringify(base({threshold:amount("gte","1000.00")}));assert.match((await(await route.POST(req([user("how manybdonors gave more than $1k last year?")]))).json()).answer,/did not confirm/);assert.equal(reads,before);
  reviewer=null;assert.match((await(await route.POST(req([user("How many donors gave more than $1,000 in verified cash received last year?")]))).json()).answer,/classification/);assert.equal(reads,before,"unsupported classification never reads even if provider agrees");
- assert.match((await(await route.POST(req([user("How many donors gave verified cash last year?"),user("Who are they?")]))).json()).answer,/preceding donor-period/);assert.equal(reads,before,"followup cannot erase unsupported classification");
+ assert.match((await(await route.POST(req([user("How many donors gave verified cash last year?"),user("Who are they?")]))).json()).answer,/no current verified query/i);assert.equal(reads,before,"unsigned followup cannot erase unsupported classification");
  assert.equal((await dashboardAssistantRoute("jag",async()=>false).POST(req([user("How many donors gave last year?")]))).status,401);
  reviewer=null;let auth=0;assert.equal((await dashboardAssistantRoute("jag",async()=>++auth===1).POST(req([user("how manybdonors gave more than $1k last year?")]))).status,401);
  console.log("PASS periodGiving strict schema/guards; cents/boundaries/netpositive/unknowns; Pacific/calendar/FY; actual merge/delete/manual/full6001 projection; CYG-only native/GB exclusion; all-six authenticated route + one fresh read; typo/history/user-only/privacy/verifier/auth-expiry.");
