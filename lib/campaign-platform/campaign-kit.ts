@@ -5,6 +5,7 @@ import { seatGiftChart } from "@/lib/demo-dashboard/gift-chart-seating";
 import { buildGiftChart } from "@/lib/gift-chart";
 import { generateCase, generateFaq, missing, type CampaignInfo, type CaseDoc, type Faq } from "./campaign-info";
 import { narrativeSource, type NarrativeDraft } from "./narrative";
+import { launchMoney } from "./us-currency";
 
 export const KIT_REVIEW_NOTICE = "Draft for review. Confirm facts, goal, permissions and gift language with your organization before sharing. Obtain appropriate board, finance and legal review; this material is not legal or tax advice. Downloading does not approve or publish it.";
 export type NextAction = { id: string; title: string; owner: string; due: string; status: "not_started" | "in_progress" | "held" | "done"; notes: string };
@@ -30,7 +31,7 @@ export function compareKitSources(previous: KitSource | undefined, current: KitS
   if (!previous) return [];
   const keys = Array.from(new Set([...Object.keys(previous.fields), ...Object.keys(current.fields)])).sort();
   return [
-    ...(previous.goal !== current.goal ? [{ field: "Campaign goal", before: String(previous.goal), after: String(current.goal) }] : []),
+    ...(previous.goal !== current.goal ? [{ field: "Campaign goal", before: launchMoney(previous.goal), after: launchMoney(current.goal) }] : []),
     ...keys.filter(k => k !== "goal" && previous.fields[k] !== current.fields[k]).map(field => ({ field, before: previous.fields[field] || "Not set", after: current.fields[field] || "Not set" })),
   ];
 }
