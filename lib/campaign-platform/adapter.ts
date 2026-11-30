@@ -5,7 +5,7 @@ import { STAGES } from "@/lib/demo-dashboard/data";
 import { prospectsOf, type Constituent, type TenantNote, type TenantRecord } from "./tenant";
 
 import { ledgerTotals } from "./ledger";
-import { additionalOpportunity } from "./opportunities";
+import { campaignOpportunity } from "./opportunities";
 import { keyOf, newRecordKey, withIdentities } from "./identity";
 export { CPTID_BASE, keyOf } from "./identity";
 const capLabel = (c: number) => (c >= 1e6 ? `$${c / 1e6}M+` : c >= 1e3 ? `$${Math.round(c / 1e3)}K+` : c > 0 ? `$${c}` : "Not rated");
@@ -30,20 +30,23 @@ export function tenantToDonors(t: TenantRecord): Donor[] {
     const p = c.profile ?? {};
     const open = !c.excluded && caps.get(c.name);
     const defaultAsk = open && !pledge ? open.capacity : 0;
-    const opportunity = additionalOpportunity(t, cptid);
-    const ask = opportunity?.accepted ? opportunity.decision!.amount : e.ask ?? defaultAsk;
+    const opportunity = campaignOpportunity(t, cptid);
+    const ask = opportunity?.accepted ? opportunity.decision!.amount :
+      opportunity && !opportunity.additional && opportunity.reviewed ? 0 : e.ask ?? defaultAsk;
     const stage = (STAGES as readonly string[]).includes(e.stage ?? "") ? (e.stage as Stage) : pledge ? "Pledged" : "Identified";
     const flags: string[] = [];
     if (!p.email) flags.push("Missing email");
     if (c.excluded) flags.push(c.excluded);
     if (c.ds?.confidence === "review") flags.push("Check rating match");
+    if (opportunity && !opportunity.additional) flags.push(opportunity.stale ? "Ask review paused: evidence changed" :
+      opportunity.decision ? `Staff ask review: ${opportunity.decision.action}` : "Legacy/unreviewed placement retained");
     const capacity = c.ds?.capacity ?? 0;
     return {
       cptid, name: c.name, type: /foundation|trust|fund\b/i.test(c.name) ? "Foundation" : /\b(inc|llc|corp|company|bank)\b/i.test(c.name) ? "Corporation" : "Individual",
       city: [p.city, c.state].filter(Boolean).join(", "), email: p.email ?? "", phone: p.homePhone || p.cell || "",
       stage, solicitor: e.solicitor ?? "", solicitor2: e.solicitor2 ?? "", capacity, capacityLabel: capLabel(capacity),
       rating: c.ds ? `${RATING_NAMES[c.ds.rating] ?? c.ds.rating}` : "Not rated", ask: c.excluded ? 0 : ask,
-      additionalAsk: opportunity?.accepted || undefined,
+      additionalAsk: opportunity?.additional && opportunity.accepted || undefined,
       gifts, pledge, notes: [...(t.notes?.[k] ?? [])].sort((a, b) => b.date.localeCompare(a.date)), flags,
     };
   });

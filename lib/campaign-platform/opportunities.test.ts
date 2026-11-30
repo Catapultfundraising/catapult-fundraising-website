@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { additionalOpportunity, reviewOpportunity } from "./opportunities";
+import { additionalOpportunity, campaignOpportunity, reviewOpportunity } from "./opportunities";
 import { withIdentities } from "./identity";
 import { applyEdit, addGift, tenantToDonors } from "./adapter";
 import { seatGiftChart } from "@/lib/demo-dashboard/gift-chart-seating";
@@ -98,4 +98,61 @@ test("corrupt accepted decisions cannot seat an unsupported or nonfinite amount"
     for(const key of Object.keys(broken.opportunities))broken.opportunities[key].amount=amount;
     assert.equal(additionalOpportunity(broken,100001)?.accepted,false);
   }
+});
+const firstGift = () => {
+  const t=fixture();t.gifts=[];t.constituents![0].given=0;
+  return applyEdit(t,100001,{ask:100000,solicitor:"Fictional Staff"});
+};
+test("first-gift migration is per person: legacy placement remains until explicit staff review",()=>{
+  const t=firstGift(),original=JSON.stringify(t),p=campaignOpportunity(t,100001)!;
+  assert.equal(p.additional,false);assert.equal(additionalOpportunity(t,100001),null);
+  assert.equal(p.proposed,400000);assert.equal(p.reviewed,false);
+  const donor=tenantToDonors(t)[0];assert.equal(donor.ask,100000);
+  assert.ok(donor.flags.includes("Legacy/unreviewed placement retained"));
+  assert.equal(seatGiftChart(t.goal,[donor]).flatMap(s=>s.prospects).length,1);
+  assert.match(prospectContext(t,"Fictional Person"),/"review":"legacy-unreviewed"/);
+  assert.equal(JSON.stringify(t),original);
+});
+test("first-gift accept/change/reject control seating without rewriting original values",()=>{
+  const t=firstGift(),p=campaignOpportunity(t,100001)!;
+  for(const action of ["accept","change","reject"] as const){
+    const reviewed=reviewOpportunity(t,100001,p.fingerprint,action,action==="accept"?400000:250000,"Reviewed supplied evidence");
+    const restored=JSON.parse(JSON.stringify(reviewed)),d=tenantToDonors(restored)[0];
+    assert.equal(d.ask,action==="accept"?400000:action==="change"?250000:0);
+    assert.equal(d.additionalAsk,undefined);assert.equal(d.pledge,null);
+    assert.deepEqual(reviewed.edits,t.edits);assert.deepEqual(reviewed.gifts,t.gifts);
+    assert.deepEqual(reviewed.constituents,t.constituents);assert.deepEqual(reviewed.notes,t.notes);
+    assert.equal(seatGiftChart(t.goal,[d]).flatMap(s=>s.prospects).length,action==="reject"?0:1);
+    assert.match(prospectContext(restored,"Fictional Person"),new RegExp(`"review":"${action}"`));
+  }
+});
+test("reviewed first-gift changed evidence pauses, never falls back to retained legacy ask",()=>{
+  const t=firstGift(),p=campaignOpportunity(t,100001)!;
+  const reviewed=reviewOpportunity(t,100001,p.fingerprint,"accept",400000,"");
+  for(const changed of [
+    {...reviewed,goal:3000000},applyEdit(reviewed,100001,{ask:99999}),
+    {...reviewed,constituents:reviewed.constituents!.map(c=>({...c,ds:{...c.ds!,capacity:450000}}))},
+    {...reviewed,constituents:reviewed.constituents!.map(c=>({...c,profile:{id:"changed-source"}}))},
+  ]){
+    assert.equal(campaignOpportunity(changed,100001)?.stale,true);
+    assert.equal(tenantToDonors(changed)[0].ask,0);
+    assert.equal(seatGiftChart(changed.goal,tenantToDonors(changed)).flatMap(s=>s.prospects).length,0);
+    assert.match(prospectContext(changed,"Fictional Person"),/"review":"stale-paused"/);
+  }
+  const changed={...reviewed,goal:3000000},again=campaignOpportunity(changed,100001)!;
+  const accepted=reviewOpportunity(changed,100001,again.fingerprint,"change",250000,"Reviewed changed goal");
+  assert.equal(tenantToDonors(accepted)[0].ask,250000);
+});
+test("unsupported first-gift legacy placements may be rejected but never accepted as supported",()=>{
+  const t=firstGift();t.constituents![0].ds!.source="sample";
+  const p=campaignOpportunity(t,100001)!;
+  assert.equal(p.proposed,0);assert.equal(tenantToDonors(t)[0].ask,100000);
+  assert.throws(()=>reviewOpportunity(t,100001,p.fingerprint,"accept",400000,""));
+  assert.throws(()=>reviewOpportunity(t,100001,p.fingerprint,"change",250000,"No evidence"));
+  const rejected=reviewOpportunity(t,100001,p.fingerprint,"reject",0,"Insufficient supplied evidence");
+  assert.equal(tenantToDonors(rejected)[0].ask,0);
+  const html=renderToStaticMarkup(createElement(CampaignOpportunities,{campaign:t,readOnly:false,onChange:()=>{}}));
+  assert.match(html,/Legacy\/unreviewed placement retained/);assert.match(html,/Reject proposal/);
+  assert.doesNotMatch(html,/Accept suggested amount/);
+  assert.doesNotMatch(renderToStaticMarkup(createElement(CampaignOpportunities,{campaign:t,readOnly:true,onChange:()=>{}})),/Save opportunity decision/);
 });
