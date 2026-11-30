@@ -141,3 +141,37 @@ exercises the real selection/Close owner, not a synthetic replacement modal.
 The older all-six shell QA is supplementary, not this integration regression.
 Selected-record note questions containing a financial word keep substantive-note
 context instead of returning only pledge face/received columns.
+
+## Exact full-file giving-capacity counts
+
+“How many prospects with giving capacity of $500k plus?” bypasses AI through
+`lib/dashboard-cat/capacity.ts`. Common $500,000/$0.5m, at least/plus/or more/>=
+forms select an inclusive lower-bound threshold. One threshold only; ranges,
+strict comparisons or unsupported extra filters ask for clarification instead
+of silently inventing a filter. Ask/lifetime-giving/chart-seat counts are not
+interpreted as capacity.
+
+The aggregate calls `readCurrentDashboardExportView` then the existing complete
+`buildReportRows` owner, without runReport/top/preview/export/prompt row limits.
+That owner applies manual-added and campaign-only records, merge/delete removal,
+survivor identity, staff wealth edits, client capacity and matched dashboard
+screening precedence. `parseCapacity` supplies Capacity minimum (parsed): a band
+counts only when its conservative lower bound meets the threshold; unknown or
+crossing ranges are not guessed. No numeric `capMin` fallback or midpoint.
+Plain prospects means all current available file records/all statuses. Explicit
+Campaign Prospects or assigned means the effective primary OR secondary solicitor
+owner (`isCampaignProspect`), not a screened pool, ask tier or GC2P exclusion.
+
+This is the Report Builder capacity owner: PIR-reference values are explicitly
+excluded. Legacy individual WealthSection can separately display a PIR above DS;
+that detail-only reference is not a full-file indexed value. PVAS canonical
+source normalizer projects current canonical wealthCapacity into the base index;
+`canonicalPvasState` retires historical contact/wealth edits and projects current
+merge/delete identity. Current canonical blank remains unknown, not resurrected
+from a historical overlay. Existing source/revision/freshness guards stay intact.
+
+`node scripts/test-dashboard-cat-capacity.cjs` covers Anthony’s exact wording,
+all-six actual route composition, no provider call, boundary amounts
+499999/500000/500001, unknown/crossing ranges, manual precedence, canonical
+retired overlays and blank, deleted/merged/manual-added/campaign-only records,
+all-status versus assigned-only scope, and counts beyond 6000 records.

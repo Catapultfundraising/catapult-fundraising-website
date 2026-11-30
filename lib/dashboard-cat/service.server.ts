@@ -1,5 +1,7 @@
 import "server-only";
 import { dashboardCoverage } from "./chart";
+import { capacityCountIntent, capacityCount } from "./capacity";
+import { buildReportRows } from "@/lib/portal-v2/report-route";
 import { PORTAL_V2, campaignByLevel, type PortalClient } from "@/lib/portal-v2/clients";
 import { reconstructDashboardExport, readCurrentDashboardExportView } from "@/lib/portal-v2/dashboard-export.server";
 import { buildDashboardExportModel, tableExportPayload, type CurrentExportPayload } from "@/lib/portal-v2/dashboard-export-types";
@@ -42,6 +44,14 @@ async function complete(client: PortalClient, system: string, messages: ChatMess
 export async function answerDashboardQuestion(client: PortalClient, body: AssistantRequest) {
   const question = body.messages[body.messages.length - 1].content;
   const q = question.toLowerCase();
+  const capacity = capacityCountIntent(question);
+  if (capacity) {
+    if ("clarify" in capacity) return { answer: 'I can count the complete current file by a giving-capacity minimum. Ask, for example, “How many prospects have giving capacity of $500k plus?” For assigned-only records, say “Campaign Prospects”. Please use one inclusive minimum (at least / plus / or more), without other filters; I will not guess a range, strict comparison or a different financial measure.', limited: false };
+    const view = await readCurrentDashboardExportView(client);
+    const result = capacityCount(buildReportRows(view.data, view.state, view.tracking), capacity);
+    const scope = capacity.assigned ? "assigned Campaign Prospects (effective primary or secondary solicitor; all statuses)" : "prospects in the full current file (all available records and all statuses, assigned or not)";
+    return { answer: `${client.toUpperCase()} · Giving-capacity count\n\n${result.count.toLocaleString("en-US")} ${scope} have a recorded capacity minimum of ${usd(capacity.threshold)} or more (inclusive).\n\nChecked all ${result.total.toLocaleString("en-US")} current records in this scope, not a sample or chat excerpt. ${result.unknown.toLocaleString("en-US")} have blank or unreadable capacity and are not counted. Range lower bounds must meet the threshold; crossing ranges are not counted or assigned a midpoint.\n\nBasis: Report Builder’s Capacity minimum (parsed), including staff wealth edits and client screening. Merged/deleted records are excluded; PIR-reference values are not included. Capacity is not Campaign Ask, lifetime giving or gift-chart seats; GC2P status exclusions are not applied.${view.data.asOf ? ` Data as of ${view.data.asOf}.` : ""}`, limited: false };
+  }
   const idMatch = /\bcptid\s*[:#]?\s*([1-9]\d{0,9})\b/i.exec(question);
   const selectedId = idMatch ? Number(idMatch[1]) : body.recordId;
   const financial = /\b(?:progress|raised|secured|committed|commitments?|cash|received|outstanding|pledge[ds]?|remaining|goal|given|gifts?)\b/i.test(question);
