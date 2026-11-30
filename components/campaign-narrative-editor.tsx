@@ -1,4 +1,5 @@
 "use client";
+import { recordKitVersion } from "@/lib/campaign-platform/campaign-kit";
 import { launchDocument } from "@/lib/campaign-platform/us-currency";
 import { useEffect, useRef, useState } from "react";
 import type { CampaignInfo, CaseDoc } from "@/lib/campaign-platform/campaign-info";
@@ -36,7 +37,8 @@ export function NarrativeEditor({ kind, ...props }: Props & { kind: DraftKind })
       await recheck();
       if (!current()) return;
       if (!response.ok || !result.ai || !result.draft?.document || result.draft.source !== source) throw new Error(result.error || "AI drafting did not complete. Your existing draft was kept.");
-      props.onInfo({ ...latest.current.info, [key]: result.draft });
+      const retained = kind === "case" ? recordKitVersion(latest.current.info, goal, "Before explicit AI case redraft", crypto.randomUUID(), new Date().toISOString()) : latest.current.info;
+      props.onInfo({ ...retained, [key]: result.draft });
       setNotice("AI draft prepared from your saved campaign facts. Review and edit every paragraph before sharing.");
     } catch (e) {
       if (current()) setError(e instanceof Error ? e.message : "AI drafting failed. Your existing draft was kept.");

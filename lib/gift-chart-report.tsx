@@ -174,7 +174,7 @@ function levelLabel(row: { level: number | null; under?: number }, formatDollars
 }
 
 /** Shared public report presentation. The caller owns all chart values. Omitting brand preserves the public edition. */
-export function GiftChartReport({ chart, org = "", preparedOn, brand }: { chart: GiftChart; org?: string; preparedOn: string; brand?: GiftChartReportBrand }) {
+export function GiftChartReportPages({ chart, org = "", preparedOn, brand }: { chart: GiftChart; org?: string; preparedOn: string; brand?: GiftChartReportBrand }) {
   const currency = brand?.currency || "USD";
   const headStyle = brand ? { ...styles.tCellHead, color: contrastInk(brand.accent) } : styles.tCellHead;
   const formatDollars = (n: number) => currency === "USD" ? dollars(n) : n.toLocaleString("en-US", { style: "currency", currency, maximumFractionDigits: 0 });
@@ -211,10 +211,7 @@ export function GiftChartReport({ chart, org = "", preparedOn, brand }: { chart:
   };
 
   return (
-    <Document
-      title={`Suggested Gift Chart for ${formatDollars(chart.goal)}`}
-      author={brand ? org : "Catapult Fundraising"}
-    >
+    <>
       <Page size={[PAGE_W, PAGE_H]} style={[styles.page, ...(brand?.primary ? [{ color: brand.primary }] : [])]}>
         <View fixed>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
@@ -350,7 +347,14 @@ export function GiftChartReport({ chart, org = "", preparedOn, brand }: { chart:
           </View>
         </View>
       </Page>
-    </Document>
+    </>
   );
 
+}
+
+/** Public/default wrapper is unchanged; Launch can compose these exact pages in its board packet. */
+export function GiftChartReport(props: Parameters<typeof GiftChartReportPages>[0]) {
+  const currency = props.brand?.currency || "USD";
+  const formattedGoal = currency === "USD" ? dollars(props.chart.goal) : props.chart.goal.toLocaleString("en-US", { style: "currency", currency, maximumFractionDigits: 0 });
+  return <Document title={`Suggested Gift Chart for ${formattedGoal}`} author={props.brand ? props.org : "Catapult Fundraising"}><GiftChartReportPages {...props} /></Document>;
 }

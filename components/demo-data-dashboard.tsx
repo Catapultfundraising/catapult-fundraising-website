@@ -17,6 +17,8 @@ import {
 import { DEMO_TABS, DEMO_HELP_TOPICS, demoSearch, demoTopicForTab, type DemoTab } from "@/lib/demo-dashboard/help";
 import { downloadTable, type Cell, type ExportBrand } from "@/lib/demo-dashboard/export";
 import { exampleRatings, RATING_DONE, RATING_MEMBERS } from "@/lib/demo-dashboard/ratings";
+import { campaignCoverage } from "@/lib/campaign-platform/campaign-kit";
+import { CampaignKitPanel } from "@/components/campaign-kit-panel";
 import { CampaignInfoPanel, CaseFaqPanel, SurveyPanel, WebsitePanel } from "@/components/campaign-planning";
 import { clientBrand } from "@/lib/campaign-platform/onboarding";
 import type { CampaignInfo } from "@/lib/campaign-platform/campaign-info";
@@ -271,6 +273,7 @@ function GiftChartTab() {
   const DD = useData(); const DEMO_DONORS = DD.donors;
   const nav = useContext(RecordNav)!;
   const seated = seatGiftChart(DD.goal, DEMO_DONORS);
+  const launchCoverage = DD.tenant ? campaignCoverage(DD.goal, DEMO_DONORS) : null;
   return (
     <Card>
       <H sub={`Standard Catapult gift chart for a ${usd(DD.goal)} goal. Commitments are seated at the highest level they meet; prospects by proposed ask.`}>Gift chart + GC2P</H>
@@ -282,8 +285,13 @@ function GiftChartTab() {
         { key: "com", label: "Committed (#)", get: (s) => s.committed.length },
         { key: "comv", label: "Committed ($)", get: (s) => sum(s.committed.map((d) => d.pledge!.amount)), money: true },
         { key: "pro", label: "Open prospects", get: (s) => s.prospects.length },
-        { key: "gap", label: "Prospect gap", get: (s) => (s.row.prospects == null ? "" : Math.max(s.row.prospects - s.prospects.length - s.committed.length, 0)) },
+        ...(launchCoverage ? [
+          { key: "unfilled", label: "Unfilled gifts", get: (s: typeof seated[number]) => launchCoverage[seated.indexOf(s)].giftsRemaining ?? "Not set" },
+          { key: "remainingTarget", label: "Remaining prospect target", get: (s: typeof seated[number]) => launchCoverage[seated.indexOf(s)].remainingTarget ?? "Not set" },
+        ] : []),
+        { key: "gap", label: launchCoverage ? "Remaining prospect gap" : "Prospect gap", get: (s) => launchCoverage ? launchCoverage[seated.indexOf(s)].remainingGap ?? "Not set" : (s.row.prospects == null ? "" : Math.max(s.row.prospects - s.prospects.length - s.committed.length, 0)) },
       ]} rowClick={(s) => nav.drillIds(s.row.level ? `Gift level ${usd(s.row.level)}` : "Smaller gifts", "Committed donors, then open prospects", [...s.committed, ...s.prospects].map(byId))} />
+      {launchCoverage && <p className="mt-3 text-xs">Full targets are unchanged. Remaining target = unfilled gifts × the chart row's prospects-per-gift ratio, rounded up; remaining gap subtracts open prospects once and clamps at zero. Commitments fill only their assigned level. See Board Kit for full and remaining coverage together. Asks are not money raised.</p>}
     </Card>
   );
 }
@@ -613,7 +621,7 @@ export function DemoDataDashboard({ data = DEFAULT_DATA }: { data?: DashboardDat
   const DEMO_DONORS = data.donors; const tenant = data.tenant;
   const BY_ID = useMemo(() => new Map(DEMO_DONORS.map((d) => [d.cptid, d])), [DEMO_DONORS]);
   const DEMO_ORG_LABEL = data.org; const DEMO_AS_OF = data.asOf;
-  const TABS = useMemo(() => (tenant ? [...DEMO_TABS.filter((t) => t !== "Prospect Ratings" && (!tenant.readOnly||t!=="Add + Upload")), ...(tenant.info ? ["Campaign Info", "Case + FAQ", "Survey Call", "Website"] : [])] : DEMO_TABS) as unknown as readonly DemoTab[], [tenant]);
+  const TABS = useMemo(() => (tenant ? [...DEMO_TABS.filter((t) => t !== "Prospect Ratings" && (!tenant.readOnly||t!=="Add + Upload")), ...(tenant.info ? ["Campaign Info", "Case + FAQ", "Board Kit", "Survey Call", "Website"] : [])] : DEMO_TABS) as unknown as readonly DemoTab[], [tenant]);
   const [tab, setTab] = useUrlState<DemoTab>("tab", "Overview", TABS);
   const [rec, setRec] = useState<number | null>(null);
   const [drill, setDrill] = useState<{ title: string; sub: string; ids: number[] } | null>(null);
@@ -722,7 +730,8 @@ export function DemoDataDashboard({ data = DEFAULT_DATA }: { data?: DashboardDat
           {tab === "Add + Upload" && (tenant ? <TenantAdd /> : <AddUpload />)}
           {tab === "Prospect Ratings" && <Ratings />}
           {tab === "Campaign Prospects" && <CampaignProspects />}
-          {tenant?.info && tenant.onInfo && tenant.onGoal && (() => { const pp = { campaignId:tenant.campaignId, ownerTenant:tenant.ownerTenant, readOnly:tenant.readOnly, info: tenant.info, goal: data.goal, raised: tenant.raised ?? 0, onInfo: tenant.onInfo, onGoal: tenant.onGoal }; return <>
+          {tenant?.info && tenant.onInfo && tenant.onGoal && (() => { const pp = { donors:data.donors, campaignId:tenant.campaignId, ownerTenant:tenant.ownerTenant, readOnly:tenant.readOnly, info: tenant.info, goal: data.goal, raised: tenant.raised ?? 0, onInfo: tenant.onInfo, onGoal: tenant.onGoal }; return <>
+            {(tab as string) === "Board Kit" && <CampaignKitPanel key={`kit:${tenant.ownerTenant}/${tenant.campaignId}`} {...pp} />}
             {(tab as string) === "Campaign Info" && <CampaignInfoPanel {...pp} />}{(tab as string) === "Case + FAQ" && <CaseFaqPanel {...pp} />}{(tab as string) === "Survey Call" && <SurveyPanel {...pp} />}{(tab as string) === "Website" && <WebsitePanel {...pp} />}</>; })()}
         </SafeBoundary>
         {!tenant && <p className="mt-10 text-xs text-[rgb(var(--ink))]/50">Sample dashboard for demonstration. All names, figures, emails and phone numbers are fictional. Campaign commitments are shown separately from historical giving.</p>}

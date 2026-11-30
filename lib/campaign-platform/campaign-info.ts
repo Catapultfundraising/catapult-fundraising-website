@@ -4,7 +4,7 @@ import { launchMoney, launchMoneyText, launchDocument } from "./us-currency";
 import { publicPhotos } from "./narrative";
 import { POWERED_BY, POWERED_URL, safeColor, safeLogo, safeWebUrl } from "./onboarding";
 import type { GiftChart } from "@/lib/gift-chart";
-import { buildHouseChart as buildGiftChart } from "./house-chart";
+import { buildGiftChart } from "@/lib/gift-chart";
 
 export type Leader = { name: string; role: string; bio: string };
 export type BudgetLine = { label: string; amount: number };
@@ -12,6 +12,7 @@ export type NamingOpp = { name: string; amount: number; status?: "available" | "
 export type Faq = { q: string; a: string };
 export type SurveyResponse = { id: string; who: string; date: string; answers: Record<string, string>; comments?: string };
 export type CampaignInfo = {
+  kit?: import("./campaign-kit").CampaignKitState;
   caseDraft?: import("./narrative").NarrativeDraft;
   websiteDraft?: import("./narrative").NarrativeDraft;
   websiteSettings?: { showThermometer: boolean };

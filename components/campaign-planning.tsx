@@ -6,10 +6,12 @@ import { authorizeCampaignDownload } from "@/lib/campaign-platform/client-access
 import { POWERED_BY, clientBrand, safeLogo, parseNamingInventory } from "@/lib/campaign-platform/onboarding";
 import { logoDimensions } from "@/lib/demo-dashboard/export";
 import { useMemo, useState } from "react";
-import { buildHouseChart as buildGiftChart } from "@/lib/campaign-platform/house-chart";
+import { buildGiftChart } from "@/lib/gift-chart";
+import { campaignKit, KIT_REVIEW_NOTICE } from "@/lib/campaign-platform/campaign-kit";
+import type { Donor } from "@/lib/demo-dashboard/data";
 import { type CampaignInfo, type Faq, type SurveyQuestion, generateCase, generateFaq, missing, suggestFacts, surveyScript, tally, usd, websiteHtml } from "@/lib/campaign-platform/campaign-info";
 
-export type PlanProps = { campaignId?: string; ownerTenant?: string; readOnly?: boolean; info: CampaignInfo; goal: number; raised: number; onInfo: (i: CampaignInfo) => void; onGoal: (g: number) => void };
+export type PlanProps = { donors?: Donor[]; campaignId?: string; ownerTenant?: string; readOnly?: boolean; info: CampaignInfo; goal: number; raised: number; onInfo: (i: CampaignInfo) => void; onGoal: (g: number) => void };
 
 const card = "rounded-xl border border-[rgb(var(--line))] bg-white p-5";
 const inp = "w-full rounded-md border border-[rgb(var(--line))] px-2 py-1.5 text-sm";
@@ -77,11 +79,12 @@ export async function wordBlob(title: string, blocks: { h?: string; p: string[] 
   const kids: InstanceType<typeof d.Paragraph>[] = [new d.Paragraph({ heading: d.HeadingLevel.TITLE, keepNext: true, spacing: { before: 120, after: 200, line: 276, lineRule: d.LineRuleType.AUTO }, children: [new d.TextRun({ text: launchMoneyText(title), font: "Fraunces", color: primary })] })];
   kids.push(new d.Paragraph({ spacing: { after: 240, line: 240, lineRule: d.LineRuleType.AUTO }, border: { bottom: { color: accent, size: 12, space: 8, style: d.BorderStyle.SINGLE } }, children: [new d.TextRun({ text: brand.org + (info?.projectName ? " · " + info.projectName : ""), font: "Manrope", size: 19, color: "5A6675" })] }));
   if (safeLogo(brand.logo)) kids.unshift(new d.Paragraph({ keepNext: true, spacing: { after: 160, line: 240, lineRule: d.LineRuleType.AUTO }, children: [new d.ImageRun({ type: brand.logo!.startsWith("data:image/jpeg") ? "jpg" : "png", data: Uint8Array.from(atob(brand.logo!.split(",")[1]), c => c.charCodeAt(0)), transformation: logoDimensions(brand.logo) })] }));
+  kids.push(new d.Paragraph({ spacing: { after: 200 }, children: [new d.TextRun({ text: KIT_REVIEW_NOTICE, font: "Manrope", size: 17, italics: true })] }));
   for (const b of blocks) { if (b.h) kids.push(new d.Paragraph({ heading: d.HeadingLevel.HEADING_2, keepNext: true, spacing: { before: 280, after: 120, line: 276, lineRule: d.LineRuleType.AUTO }, children: [new d.TextRun({ text: launchMoneyText(b.h), font: "Fraunces", color: accent, bold: true })] })); for (const p of b.p) kids.push(new d.Paragraph({ spacing: { after: 180, line: 320, lineRule: d.LineRuleType.AUTO }, children: [new d.TextRun({ text: launchMoneyText(p), font: "Manrope", size: 22 })] })); }
   return d.Packer.toBlob(new d.Document({ styles: { default: { document: { run: { font: "Manrope", size: 22, color: primary }, paragraph: { spacing: { after: 180 } } } } }, sections: [{ properties: { page: { margin: { bottom: 900 } } }, footers: { default: new d.Footer({ children: [new d.Paragraph({ alignment: d.AlignmentType.CENTER, spacing: { after: 0, line: 240, lineRule: d.LineRuleType.AUTO }, children: [new d.TextRun({ text: POWERED_BY + " · Page ", size: 16 }), new d.TextRun({ children: [d.PageNumber.CURRENT], size: 16 })] })] }) }, children: kids }] }));
 }
 
-export function CaseFaqPanel({ readOnly = false, info, goal, onInfo, campaignId, ownerTenant }: PlanProps) {
+export function CaseFaqPanel({ readOnly = false, info, goal, onInfo, campaignId, ownerTenant, donors = [] }: PlanProps) {
   const cs = useMemo(() => generateCase(info, goal), [info, goal]);
   const faq = useMemo(() => generateFaq(info, goal), [info, goal]);
   const chart = useMemo(() => (goal > 0 ? buildGiftChart(goal) : null), [goal]);
@@ -91,14 +94,16 @@ export function CaseFaqPanel({ readOnly = false, info, goal, onInfo, campaignId,
     <div className="space-y-6">
       <section className={card}>
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold text-[rgb(var(--navy))]">Case for support</h2>
-          <button type="button" className={btn} onClick={async () => save(`${fname(info.orgName)}-Case-Summary.docx`, wordBlob(cs.title, cs.sections.map((s) => ({ h: s.heading || undefined, p: s.paras })), info))}>Download Word</button></div>
+          <div className="flex gap-2"><button type="button" className={btn2} onClick={() => save(`${fname(info.orgName)}-Case-Summary.pdf`, import("@/lib/campaign-platform/kit-pdf").then(m => m.kitPdfBlob(info, campaignKit(info, goal, donors), "case")))}>Download PDF</button><button type="button" className={btn} onClick={async () => save(`${fname(info.orgName)}-Case-Summary.docx`, wordBlob(cs.title, cs.sections.map((s) => ({ h: s.heading || undefined, p: s.paras })), info))}>Download Word</button></div></div>
+        <p role="note" className="my-3 text-xs leading-5">{KIT_REVIEW_NOTICE}</p>
         <p className="mb-3 text-sm text-[rgb(var(--ink))]/65">{flags ? `${flags} item${flags > 1 ? "s" : ""} still marked [ADD: ...]. Fill them on the Campaign Info tab.` : "No open items."} Review every claim before it goes to a donor. You approve all facts, and your own counsel reviews gift language.</p>
         <NarrativeEditor kind="case" {...{info, goal, onInfo, readOnly, campaignId, ownerTenant}} />
         {cs.sections.map((s, n) => <div key={n}>{s.heading && <h3 className="mt-4 font-semibold text-[rgb(var(--navy))]">{s.heading}</h3>}{s.paras.map((p, j) => <p key={j} className={`mt-3 max-w-prose text-[15px] leading-7 ${p.includes("[ADD:") ? "text-amber-800" : ""}`}>{p}</p>)}</div>)}
       </section>
       <section className={card}>
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold text-[rgb(var(--navy))]">Frequently asked questions</h2>
-          <button type="button" className={btn} onClick={async () => save(`${fname(info.orgName)}-FAQs.docx`, wordBlob(`${info.orgName || "Campaign"} FAQs`, faq.map((f) => ({ p: [`Q: ${f.q}`, `A: ${f.a}`] })), info))}>Download Word</button></div>
+          <div className="flex gap-2"><button type="button" className={btn2} onClick={() => save(`${fname(info.orgName)}-FAQs.pdf`, import("@/lib/campaign-platform/kit-pdf").then(m => m.kitPdfBlob(info, campaignKit(info, goal, donors), "faq")))}>Download PDF</button><button type="button" className={btn} onClick={async () => save(`${fname(info.orgName)}-FAQs.docx`, wordBlob(`${info.orgName || "Campaign"} FAQs`, faq.map((f) => ({ p: [`Q: ${f.q}`, `A: ${f.a}`] })), info))}>Download Word</button></div></div>
+        <p role="note" className="my-3 text-xs leading-5">{KIT_REVIEW_NOTICE}</p>
         {faq.map((f: Faq, n) => <div key={n} className="mt-3 text-sm"><p className="font-semibold">{f.q}</p><p className={f.a.includes("[ADD:") ? "text-amber-800" : ""}>{f.a}</p></div>)}
         <div className="mt-5 grid gap-2 md:grid-cols-[1fr_1fr_auto]"><input disabled={readOnly} className={inp} placeholder="Add your own question" value={q} onChange={(e) => setQ(e.target.value)} /><input disabled={readOnly} className={inp} placeholder="Answer" value={a} onChange={(e) => setA(e.target.value)} /><button type="button" className={btn2} disabled={readOnly || !q.trim() || !a.trim()} onClick={() => { onInfo({ ...info, extraFaqs: [...info.extraFaqs, { q, a }] }); setQ(""); setA(""); }}>Add</button></div>
       </section>
@@ -118,6 +123,7 @@ export function SurveyPanel({ readOnly = false, info, onInfo }: PlanProps) {
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold text-[rgb(var(--navy))]">Survey call</h2>
           <button type="button" className={btn} onClick={async () => save(`${fname(info.orgName)}-Survey-Call.docx`, wordBlob(`${info.orgName || "Campaign"} Donor Assessment Survey Call`, surveyScript(info).split("\n\n").map((p) => ({ p: [p] })), info))}>Download call script</button></div>
         <p className="mb-3 text-sm text-[rgb(var(--ink))]/65">Standard donor-assessment questions you can edit. Use it as a call script, log each person's answers below, and watch the results build. This version is for calls you make yourself. It does not send emails or texts.</p>
+        <p role="note" className="my-3 text-xs leading-5">{KIT_REVIEW_NOTICE}</p>
         <ol className="space-y-2 text-sm">{qs.map((q, n) => <li key={q.id} className="rounded border border-[rgb(var(--line))] p-2"><textarea disabled={readOnly} className={inp} rows={2} value={q.text} onChange={(e) => setQs(qs.map((x) => (x.id === q.id ? { ...x, text: e.target.value } : x)))} aria-label={`Question ${n + 1}`} />{q.options && <p className="mt-1 text-xs text-[rgb(var(--ink))]/55">{q.options.join(" · ")}</p>}</li>)}</ol>
       </section>
       <section className={card}>
@@ -139,6 +145,7 @@ export function WebsitePanel({ readOnly = false, info, goal, raised, onInfo, cam
       <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold text-[rgb(var(--navy))]">Campaign website</h2>
         <button type="button" className={btn} onClick={() => save(`${fname(info.orgName)}-campaign-page.html`, new Blob([html], { type: "text/html" }))}>Download page</button></div>
       <p className="mb-3 text-sm text-[rgb(var(--ink))]/65">A one-page public site built from your case and FAQ, with a gift or pledge button that emails your campaign contact. It shows no donor or prospect names. Unfinished sections are left out. You decide where and when to publish it. Downloading does not publish anything.</p>
+      <p role="note" className="my-3 text-xs leading-5">{KIT_REVIEW_NOTICE}</p>
       <WebsitePhotos {...{info,goal,onInfo,readOnly,campaignId,ownerTenant}} />
       <NarrativeEditor kind="website" {...{info,goal,onInfo,readOnly,campaignId,ownerTenant}} />
       <label className="mb-3 flex items-center gap-2 text-sm"><input disabled={readOnly} type="checkbox" checked={thermo} onChange={(e) => onInfo({ ...info, websiteSettings: { showThermometer: e.target.checked } })} /> Show progress bar ({usd(raised)} committed of {usd(goal)})</label>
