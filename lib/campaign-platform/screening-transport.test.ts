@@ -40,3 +40,16 @@ test("malformed/oversized/error vendor payloads fail closed; no identity confide
  assert.equal(screeningSummary({status:200,individual:{EstimatedCapacity:"malformed"}}).estimatedCapacity,null);
  assert.equal(screeningSummary({status:200,individual:{}}).identityReview,"required");
 });
+test("ordinary hyphens are valid; every C0 control is refused before transport",async()=>{
+ let calls=0;
+ const t=createScreeningTransport({enabled:true,allowPaidSubmission:true,apiKey:"fictional-key",
+   fetcher:fetcher(async()=>{calls++;return Response.json(fixture)})});
+ await t.submit(id,{...input,firstName:"Fictional-Anne",lastName:"Example-Smith",homeStreetAddress:"123 Fictional-Only Way"});
+ assert.equal(calls,1,"ordinary hyphenated identity fields must reach fictional wire");
+ for(let code=0;code<32;code++){
+   const c=String.fromCharCode(code);
+   for(const field of ["firstName","lastName","homeStreetAddress"] as const)
+     assert.throws(()=>t.submit(id,{...input,[field]:`Fictional${c}Example`}),stage("invalid-input"));
+ }
+ assert.equal(calls,1,"NUL/CR/LF and all other C0 controls must make zero extra requests");
+});
