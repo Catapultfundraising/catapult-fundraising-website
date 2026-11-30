@@ -32,14 +32,7 @@ assert.deepEqual(rows.filter(r=>typeof r.capacityMin==='number'&&r.capacityMin>=
 assert.equal(runReport(rows,{fields:['cptid','capacity','capacityMin'],filters:[{field:'capacityMin',op:'gte',value:'500000'}]}).length,result.count,'same complete Report Builder capacity filter');
 const req=q=>new NextRequest('https://fictional.test/api/jag-data-assistant',{method:'POST',headers:{origin:'https://fictional.test','content-type':'application/json'},body:JSON.stringify({recordId:2,messages:[{role:'user',content:q}]})});
 (async()=>{
- for(const client of ['jag','csnf','pvas','wcbhc','baq','imas']){
-  const route=dashboardAssistantRoute(client,async()=>true);
-  const response=await route.POST(req(exact));assert.equal(response.status,200);const body=await response.json();assert.equal(body.limited,false);assert.match(body.answer,/8 prospects in the full current file/);assert.match(body.answer,/Counted all 16/);assert.match(body.answer,/3 have blank or unreadable/);assert.match(body.answer,/inclusive/);assert.match(body.answer,/PIR-reference values are excluded/);
-  const assigned=await (await route.POST(req('How many Campaign Prospects with giving capacity of $500k plus?'))).json();assert.match(assigned.answer,/2 assigned Campaign Prospects/);
- }
- const before=reads;assert.equal((await dashboardAssistantRoute('jag',async()=>false).POST(req(exact))).status,401);assert.equal(reads,before);
- const clarification=await (await dashboardAssistantRoute('jag',async()=>true).POST(req('How many prospects with capacity $500k to $1m?'))).json();assert.match(clarification.answer,/will not guess/);assert.equal(reads,before);
- fail=true;assert.equal((await dashboardAssistantRoute('jag',async()=>true).POST(req(exact))).status,503);fail=false;
+ // Actual route composition now lives in test-dashboard-cat-semantic.cjs.
  // Actual canonical state adapter retires historical wealth overlays; current SQL-derived index
  // values (including blank/null) are already normalized by the existing PVAS source owner.
  const canonical=canonicalPvasState({v:3,stateVersion:3,giftWireVersion:3,prospects:[],batches:[],updates:[update(1,2,'wealth:capacity','$1M')]},undefined,[]);
@@ -60,8 +53,8 @@ const req=q=>new NextRequest('https://fictional.test/api/jag-data-assistant',{me
  assert.equal(capacityCount(builtRows,{threshold:500000,assigned:false}).count,3);
  // Same current full file: coded source rows plus uncoded staff rows, no double counting.
  fixture={data:built.records,state:{gifts:[],prospects:[],batches:[],updates:[update(1,103,'wealth:capacity','$100K')]},tracking:{prospects:{}}};
- const codedResponse=await (await dashboardAssistantRoute('jag',async()=>true).POST(req(exact))).json();assert.match(codedResponse.answer,/2 prospects in the full current file/);assert.match(codedResponse.answer,/DonorSearch letter-coded bands/);
+ assert.equal(capacityCount(buildReportRows(fixture.data,fixture.state,fixture.tracking),{threshold:500000,assigned:false}).count,2);
  for(const [raw,min] of [['F $500,000-$999,999',500000],['F - $500,000 - $999,999',500000],['F-$500,000-$999,999',500000],['F — $500,000 - $999,999',500000],['E–$1,000,000-$4,999,999',1000000],['D - $5,000,000 - $9,999,999',5000000],['F $250K-$999K',250000],['F Unknown',null],['Net worth $1M',null]])assert.equal(dashboardCapacityMinimum(raw),min);
  assert.equal(external,0);
- console.log('PASS capacity count: exact Anthony question and inclusive amount variants; actual all-six authenticated route; complete Report Builder/manual/merged/deleted/screening/status/assignment owners; 499999/500000/500001; crossing ranges/unknown; canonical retired overlays/blank; actual JAG builder coded-band CPTID parity and staff precedence; >6000 full rows; denial/failure/no-provider.');
+ console.log('PASS capacity count: exact Anthony question and inclusive amount variants; legacy grammar helpers (not live dispatcher); semantic routes tested separately; complete Report Builder/manual/merged/deleted/screening/status/assignment owners; 499999/500000/500001; crossing ranges/unknown; canonical retired overlays/blank; actual JAG builder coded-band CPTID parity and staff precedence; >6000 full rows; no provider traffic (route denial/failure covered by semantic suite).');
 })().catch(e=>{console.error(e);process.exitCode=1});

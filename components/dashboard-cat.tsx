@@ -11,7 +11,7 @@ type Msg = { role: "user" | "assistant"; content: string };
 const STARTERS = [
   "What is our campaign progress?",
   "Show gift-chart coverage",
-  "Summarize campaign portfolios",
+  "Which prospects have assigned solicitors?",
   "How do I build and download a report?",
   "How should we recruit a campaign chair?",
 ];
@@ -124,7 +124,7 @@ function EdgeConversation({ client, recordId }: { client: PortalClient; recordId
           </div> : <>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">
               {!msgs.length && <div className="mb-5 space-y-3">
-                <p className="text-sm text-[rgb(var(--ink))]/70">{recordId ? `Ask about the selected prospect (CPTID ${recordId}), or your campaign. Switching records clears chat.` : "Ask about campaign progress, gift-chart coverage, portfolios, report help or fundraising. Open a prospect record for questions about their substantive notes."}</p>
+                <p className="text-sm text-[rgb(var(--ink))]/70">{recordId ? `Ask about the selected prospect (CPTID ${recordId}), or your campaign. Switching records clears chat.` : "Ask for prospect counts or lists by giving capacity, status or solicitor; saved notes by name or selected record; campaign progress, gift-chart coverage, report help or fundraising."}</p>
                 <div className="flex flex-col items-start gap-2">{STARTERS.map((s) => <button key={s} type="button" disabled={busy} onClick={() => void ask(s)} className="min-h-10 border-l-2 border-[rgb(var(--brass))] bg-[rgb(var(--paper))] px-3 py-2 text-left text-xs leading-relaxed text-[rgb(var(--navy))] hover:bg-[rgb(var(--brass))]/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[rgb(var(--brass))]">{s}</button>)}</div>
               </div>}
               <div role="log" aria-label="Conversation with CAT" aria-live="polite" aria-relevant="additions text" className="space-y-4">
@@ -134,7 +134,7 @@ function EdgeConversation({ client, recordId }: { client: PortalClient; recordId
                 </div>)}
               </div>
               {busy && <p role="status" className="mt-4 text-sm text-[rgb(var(--ink))]/65">CAT is thinking…</p>}
-              {limited && !busy && <p className="mt-3 text-xs text-[rgb(var(--ink))]/60">CAT’s AI is unavailable. This is limited guidance, not a verified answer about your records.</p>}
+              {limited && !busy && <p className="mt-3 text-xs text-[rgb(var(--ink))]/60">CAT could not complete a verified response. Check the explanation above or use the dashboard directly.</p>}
               <div ref={end} />
             </div>
             <div className="border-t border-[rgb(var(--line))] p-4">
@@ -146,7 +146,7 @@ function EdgeConversation({ client, recordId }: { client: PortalClient; recordId
                 <button type="submit" disabled={busy || !q.trim()} className="min-h-11 bg-[rgb(var(--navy))] px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">Ask CAT</button>
               </form>
               <div className="mt-2 flex items-center justify-between gap-3 text-xs text-[rgb(var(--ink))]/60">
-                <span>Read-only: CAT cannot change records, gifts or assignments. Questions and bounded saved facts use the existing AI service. Chat is kept only in this page.</span>
+                <span>Read-only: CAT cannot change records, gifts or assignments. Questions use the existing AI service. Saved data is queried only within this dashboard. Chat is kept only in this page.</span>
                 {(msgs.length > 0 || busy) && <button type="button" onClick={clear} className="shrink-0 underline">Clear chat</button>}
               </div>
             </div>

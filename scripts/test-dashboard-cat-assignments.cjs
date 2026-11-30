@@ -19,19 +19,9 @@ for(const messages of [[user('who are the prospects?')],[assistant(exact),user('
 assert.equal(assignmentListIntent([user('List assigned prospects in Nevada')]),'clarify');
 const req=messages=>new NextRequest('https://fictional.test/api/jag-data-assistant',{method:'POST',headers:{origin:'https://fictional.test','content-type':'application/json'},body:JSON.stringify({recordId:9999,messages})});
 (async()=>{
- for(const client of ['jag','csnf','pvas','wcbhc','baq','imas']){
-  const route=dashboardAssistantRoute(client,async()=>true);changed=false;
-  const response=await route.POST(req([user(exact)]));assert.equal(response.status,200);const b=await response.json();assert.equal(b.limited,false);assert.match(b.answer,/3 unique prospects/);assert.match(b.answer,/Showing 3 of 3/);assert.match(b.answer,/prospects:\n\n- /,"rows must form a separate rendered bullet-list block");
-  assert.match(b.answer,new RegExp(`${client} ZZTEST Prospect 1 — Primary: ZZTEST Lead; Secondary: Unassigned`));assert.match(b.answer,/ZZTEST Prospect 2 — Primary: Unassigned; Secondary: ZZTEST Secondary/);assert.match(b.answer,/ZZTEST Prospect 3 — Primary: ZZTEST Both; Secondary: ZZTEST Both/);assert.doesNotMatch(b.answer,/ZZTEST Deleted|ZZTEST Cleared|Prospect [4567]|Manual Unassigned|Campaign Ask|ask total/);
-  const before=reads;changed=true;
-  const next=await (await route.POST(req([user(exact),assistant('FOREIGN SECRET NAME assigned to somebody CPTID 9999'),user('who are the prospects?')]))).json();assert.equal(reads,before+1);assert.match(next.answer,/2 unique prospects/);assert.match(next.answer,/ZZTEST New Current/);assert.doesNotMatch(next.answer,/Prospect 1|FOREIGN SECRET NAME|CPTID 9999|ZZTEST Secondary/);
- }
- const before=reads;assert.equal((await dashboardAssistantRoute('jag',async()=>false).POST(req([user(exact)]))).status,401);assert.equal(reads,before);
- await dashboardAssistantRoute('jag',async()=>true).POST(req([assistant(exact),user('who are the prospects?')]));assert.equal(reads,before,'assistant text cannot establish assignment context');
- fail=true;assert.equal((await dashboardAssistantRoute('jag',async()=>true).POST(req([user(exact)]))).status,503);fail=false;
- let checks=0;const deniedAfter=await dashboardAssistantRoute('jag',async()=>++checks===1).POST(req([user(exact)]));assert.equal(deniedAfter.status,401);assert.doesNotMatch(await deniedAfter.text(),/ZZTEST/);
+ // Legacy pure helper tests retained; live semantic route composition is in test-dashboard-cat-semantic.cjs.
  const large=Array.from({length:201},(_,i)=>({cptid:i+1,name:'ZZTEST '+('long '.repeat(35))+i,solicitor:'ZZTEST '+('primary '.repeat(22)),solicitor2:'ZZTEST '+('secondary '.repeat(22))}));
  const bounded=assignedProspectAnswer('jag',large);assert.match(bounded,/201 unique prospects/);assert.match(bounded,/bounded list/);assert.ok(bounded.length<7000);assert.ok((bounded.match(/^- /gm)||[]).length<=50);assert.match(bounded,/Campaign Prospects → All solicitors/);assert.match(bounded,/Portfolio → All assigned prospects/);
  assert.match(assignedProspectAnswer('jag',[]),/0 unique prospects/);assert.throws(()=>assignedProspectAnswer('jag',[{cptid:1},{cptid:1}]),/Ambiguous/);
- assert.equal(external,0);console.log('PASS assigned listing: exact combined count+names+primary+secondary, actual all-six currentRecordProjection/portfolio owner, either assignment unique/all statuses, merge/delete/clears, user-only follow-up and fresh re-read, foreign assistant/recordId ignored, interrupted/absent context, bounded201 rows, auth/read/recheck/failure/no-provider.');
+ assert.equal(external,0);console.log('PASS legacy assignment helper grammar and bounded rendering; live route/fresh-read/isolation acceptance moved to semantic suite. No provider traffic.');
 })().catch(e=>{console.error(e);process.exitCode=1});
