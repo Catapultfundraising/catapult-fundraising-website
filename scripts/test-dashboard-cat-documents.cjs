@@ -74,6 +74,11 @@ async function seed(c,g=gen){
   const b=await r.json();assert.equal(r.status,200);assert.match(b.answer,/Draft for staff factual review/);assert.ok(D.sourceReferences(b.sources));assert.equal(b.sources[0].title,`ZZTEST ${c.toUpperCase()} Case`);
   assert.equal(writes.length,before,"Ask never writes corpus");assert.equal(recordReads,readsBefore);assert.equal(provider.length,models+3,"planner+independent reviewer+grounded drafting");
   const call=provider.at(-1);assert.match(call.system,new RegExp(`ZZTEST ${c.toUpperCase()} case`));
+  assert.match(call.system,/appointment to discuss supporting this organization already supplies a sufficient meeting purpose/);
+  assert.match(call.system,/Do not return insufficient merely because optional supporter details or scheduling information are absent/);
+  assert.match(call.system,/Ground the letter's organization-specific rationale in supplied mission\/program evidence/);
+  assert.match(call.system,/Refuse only when necessary substantive evidence is missing\/conflicting/);
+  assert.match(call.system,/planned, proposed, estimated, considering and conditional claims must remain qualified/);
   for(const foreign of D.DOC_CLIENTS.filter(z=>z!==c))assert.doesNotMatch(call.system,new RegExp(`ZZTEST ${foreign.toUpperCase()} case`));
  }
  // Exact current-manifest CAS prevents concurrent imports clobbering a review.
