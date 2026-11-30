@@ -1,0 +1,83 @@
+// Real EngageStore -> real backend POST -> real backend memory storage.
+// No real provider/network, SQL engine, provisioned runtime or paid credit.
+const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict"),ts=require("typescript"),Module=require("node:module");
+const backend=process.env.CP_BACKEND_FIXTURE_ROOT;
+if(!backend)throw Error("Set exact backend fixture root");
+const web=process.cwd(),load=Module._load;let session=null,store;
+for(const ext of [".ts",".tsx"])require.extensions[ext]=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,"utf8"),{fileName:f,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2017,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true,resolveJsonModule:true}}).outputText,f);
+Module._load=function(n,p,main){
+ if(n==="server-only")return {};
+ const b=p?.filename.startsWith(backend);
+ if(b&&n==="next/server")n=require.resolve(n,{paths:[web]});
+ if(b&&n==="@/lib/db")return {getDb:()=>({kind:"memory"})};
+ if(b&&n==="@/lib/db/mssql")return {q:()=>{throw Error("Unexpected SQL")},qOnce:()=>{throw Error("Unexpected SQL")}};
+ if(n==="@/lib/campaign-platform/server")return {getStore:async()=>store,currentSession:async()=>session};
+ if(n.startsWith("@/"))n=path.join(b?backend:web,n.slice(2));
+ return load.call(this,n,p,main);
+};
+process.env.PORTAL_WRITE_SECRET="fictional-transport-secret-only";
+process.env.ENGAGE_CAMPAIGN_URL="https://backend.example.invalid/api/campaign-platform";
+const backendPost=require(path.join(backend,"app/api/campaign-platform/route.ts")).POST;
+const {EngageStore}=require(path.join(web,"lib/campaign-platform/engage-store.ts"));
+const {ScreeningCoordinator}=require(path.join(web,"lib/campaign-platform/screening-coordinator.server.ts"));
+const {screeningId}=require(path.join(web,"lib/campaign-platform/screening-model.ts"));
+const screeningRoute=require(path.join(web,"app/api/campaign-platform/screening/route.ts"));
+const campaigns=require(path.join(web,"app/api/campaign-platform/campaigns/route.ts"));
+const access=require(path.join(web,"app/api/campaign-platform/access/route.ts"));
+store=new EngageStore();const wire=[];
+global.fetch=async(url,init)=>{assert.equal(url,process.env.ENGAGE_CAMPAIGN_URL,"No external network");wire.push(JSON.parse(init.body));return backendPost(new Request(url,init))};
+const req=(b,route="screening")=>new Request(`https://website.example.invalid/api/campaign-platform/${route}`,{method:"POST",headers:{"content-type":"application/json",origin:"https://website.example.invalid"},body:JSON.stringify(b)});
+const owner={email:"screen-owner@example.invalid",tenantId:"screen-owner"},staff={email:"screen-staff@example.invalid",tenantId:"screen-staff"},viewer={email:"screen-viewer@example.invalid",tenantId:"screen-viewer"},other={email:"screen-other@example.invalid",tenantId:"screen-other"};
+const ref={tenantId:owner.tenantId,id:"fictional-screen-campaign"};
+const body={id:ref.id,name:"Fictional transport",createdAt:"",goal:2500000,prospects:[],gifts:[{donor:"Fictional Anne Example",amount:123,kind:"gift",origin:"manual",date:null}],
+ constituents:[{cptid:100001,recordKey:"person-a",name:"Fictional Anne Example",state:"NV",given:123,profile:{id:"A",first:"Fictional-Anne",last:"Example",addr1:"123 Fictional-Only Way"}}],
+ edits:{"person-a":{ask:10000,solicitor:"Fictional solicitor"}}};
+const result={source:"donorsearch",identityReview:"required",capacityHorizonYears:5,estimatedCapacity:250000,rating:"B",hasDetailedRecords:true,
+ identityEvidence:[{section:"Real estate owner",name:"Fictional-Anne Example",address:"123 Fictional-Only Way",city:"",state:"NV",quality:"1"}]};
+async function status(p,n){const r=await p;assert.equal(r.status,n,JSON.stringify(await r.json()));return r}
+(async()=>{
+ for(const s of [owner,staff,viewer,other])await store.createAccount(s.email,"fictional-password-123",s.tenantId);
+ session=owner;await status(campaigns.POST(req(body,"campaigns")),200);
+ for(const [s,role] of [[staff,"staff"],[viewer,"viewer"]]){
+  const i=await store.access(owner,{op:"invite",ref,email:s.email,role});await store.access(s,{op:"redeem",token:i.token});
+ }
+ // Runtime facade remains off and cannot expose internal claim/finish protocol.
+ const before=wire.length;
+ await status(screeningRoute.POST(req({op:"prepare",ref,cptid:100001})),503);
+ assert.equal(wire.length,before,"disabled facade does not even create a manifest");
+ for(const op of ["claim","validate","finish"])await status(screeningRoute.POST(req({op,ref})),400);
+ await status(access.POST(req({op:"screening",ref},"access")),400);
+ const service=new ScreeningCoordinator(store,{enabled:true,allowPaidSubmission:true,allowStoredRead:true,provider:{
+  submit:async()=>{calls.submit++;throw Error("Fictional ambiguous vendor timeout")},
+  readStored:async()=>{calls.read++;return result}
+ }});
+ const calls={submit:0,read:0};
+ const prepared=await service.execute(owner,ref,{op:"prepare",cptid:100001});
+ await assert.rejects(service.execute(staff,ref,{op:"submit",id:prepared.id}),e=>e.code==="unavailable");
+ assert.equal(calls.submit,1);
+ await assert.rejects(service.execute(owner,ref,{op:"submit",id:prepared.id}),e=>e.code==="conflict");
+ assert.equal(calls.submit,1,"ambiguous submission never resent");
+ await service.execute(staff,ref,{op:"recover",id:prepared.id});assert.equal(calls.read,1);
+ assert.equal((await store.getCampaign(owner,ref.id)).constituents[0].ds,undefined,"result is not automatically applied");
+ for(const s of [viewer,other])await assert.rejects(service.execute(s,ref,{op:"list"}),e=>e.code==="denied");
+ await service.execute(staff,ref,{op:"review",id:prepared.id,decision:"accept",reason:"Reviewed supplied fictional owner/address",confirmed:true});
+ const accepted=await store.getCampaign(owner,ref.id);
+ assert.equal(accepted.constituents[0].ds.capacity,250000);assert.deepEqual(accepted.gifts,body.gifts);assert.deepEqual(accepted.edits,body.edits);
+ session=staff;await status(campaigns.POST(req({...body,name:"Later stale browser save",access:accepted.access},"campaigns")),200);
+ const saved=await store.getCampaign(owner,ref.id);assert.equal(saved.name,"Later stale browser save");
+ assert.deepEqual(saved.constituents[0].ds,accepted.constituents[0].ds,"ordinary stale save preserves reviewed evidence");
+ assert.equal((await store.listCampaigns(owner)).length,1);
+ const list=await service.execute(owner,ref,{op:"list"});
+ assert.doesNotMatch(JSON.stringify(list),/"token"|"hash"|"previousDs"/);
+ assert.doesNotMatch(JSON.stringify(await store.access(owner,{op:"team",ref})),new RegExp(prepared.id));
+ assert.doesNotMatch(JSON.stringify(saved),/"inputDigest":".*","claim"|launch-screening-v1/);
+ await assert.rejects(store.getCampaign(owner,screeningId(ref.id)));
+ await assert.rejects(store.saveCampaign(owner,{...body,id:screeningId(ref.id)}));
+ await assert.rejects(store.screening(owner,{op:"list",ref:{...ref,id:screeningId(ref.id)}}));
+ await store.access(owner,{op:"member",ref,email:staff.email,role:null});
+ await assert.rejects(service.execute(staff,ref,{op:"review",id:prepared.id,decision:"reject",reason:"Revoked",confirmed:true}),e=>e.code==="denied");
+ assert.equal((await store.getCampaign(owner,ref.id)).constituents[0].ds.confidence,"high");
+ assert.ok(wire.some(x=>x.action==="campaignScreening"&&x.actor.email===staff.email&&x.command.op==="review"),"real nested request body used");
+ assert.deepEqual(calls,{submit:1,read:1});
+ console.log("PASS actual website sender + backend POST + backend memory: default-off503/no side effects, exact nested protocol, identity-bound durable claims, ambiguous no-resubmit/GET recovery, explicit staff review, viewer/outsider/revocation denial, source-money preservation, stale normal-save protection, reserved sidecars and token nonexposure. Fictional provider only; SQL engine and paid runtime not activated.");
+})().catch(e=>{console.error(e);process.exitCode=1});

@@ -21,7 +21,7 @@ test("actual v2.1 protocol wire is server-only, bounded, no-store/manual redirec
  const p=seen[1].url.searchParams;assert.equal(seen[1].url.pathname,"/v2.1/");assert.equal(p.get("clientID"),id);assert.equal(p.get("Store"),"1");assert.equal(p.get("Detail"),"1");assert.equal(p.get("Mode"),"JSON");
  for(const r of seen){assert.equal(r.init?.redirect,"manual");assert.equal(r.init?.cache,"no-store");assert.equal(r.init?.referrerPolicy,"no-referrer");}
  assert.deepEqual(read,submitted);assert.equal(read?.identityReview,"required");assert.equal(read?.capacityHorizonYears,5);assert.equal(read?.estimatedCapacity,250000);assert.equal(read?.hasDetailedRecords,true);
- assert.ok(!JSON.stringify(read).includes("Fictional Example"));assert.ok(!JSON.stringify(read).includes("fictional-key"));
+ assert.equal(read?.identityEvidence[0].name,"Fictional Example");assert.ok(!JSON.stringify(read).includes("fictional-key"));
 });
 test("redirect/timeout are ambiguous: never retry or expose URL/key/input",async()=>{
  for(const mode of ["redirect","throw"]){let calls=0;const t=createScreeningTransport({enabled:true,allowPaidSubmission:true,apiKey:"fictional-key",fetcher:fetcher(async()=>{calls++;if(mode==="throw")throw Error("https://data.donorlead.net/?key=fictional-key&firstName=Fictional");return new Response("",{status:302,headers:{location:"https://example.invalid/"}})})});

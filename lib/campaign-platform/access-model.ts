@@ -1,21 +1,23 @@
 // Versioned private access metadata. This module has no DB, mail or UI side effects.
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { preserveReviewedScreening } from "./screening-source";
 export type CampaignRole = "administrator" | "staff" | "viewer";
 export type Principal = { email: string; tenantId: string };
 export type CampaignRef = { tenantId: string; id: string };
 type Member = { email: string; role: CampaignRole | null; version: number };
 type Invite = { id: string; email: string; role: CampaignRole; hash: string; expiresAt: number; memberVersion: number; usedAt: number | null; revokedAt: number | null };
-type AccessState = { kind: "launch-access-v1"; version: 1; tenantId: string; campaignId: string; revision: number; members: Member[]; invites: Invite[] };
-export type AccessCommit = { actor: Principal; ref: CampaignRef; expected: string | null; next?: string; body?: string; name?: string; creating?: boolean };
+type AccessState = { kind: "launch-access-v1"; version: 1; tenantId: string; campaignId: string; revision: number; members: Member[]; invites: Invite[]; screening?:true };
+export type AccessCommit = { actor: Principal; ref: CampaignRef; expected: string | null; next?: string; body?: string; name?: string; creating?: boolean;
+ expectedBody?:string|null; screening?:{expected:string|null;next:string} };
 export interface AccessPort { account(email: string): Promise<Principal | null>; owner(tenantId: string): Promise<Principal | null>; read(ref: CampaignRef): Promise<string | null>; owned(tenantId: string): Promise<{ id: string; body: string }[]>; controls(): Promise<{ tenantId: string; id: string; body: string }[]>; commit(c: AccessCommit): Promise<void> }
 export class AccessError extends Error { constructor(public code: "denied" | "invalid" | "conflict" | "expired" | "unavailable" | "not-found", message: string) { super(message); } }
 export const accessStatus = (e: unknown) => e instanceof AccessError ? ({denied:403,invalid:400,conflict:409,expired:410,unavailable:503,"not-found":404}[e.code]) : 503;
 export const normEmail = (s: string) => s.trim().toLowerCase();
 const emailOK = (s: unknown): s is string => typeof s === "string" && s === normEmail(s) && s.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
-export const validCampaignId = (s: unknown): s is string => typeof s === "string" && s.length > 0 && s.length <= 64 && s.trim() === s && !/^cp-acl-/i.test(s) && !/[\u0000-\u001f\u007f/\\]/.test(s);
+export const validCampaignId = (s: unknown): s is string => typeof s === "string" && s.length > 0 && s.length <= 64 && s.trim() === s && !/^cp-(?:acl|screen)-/i.test(s) && !/[\u0000-\u001f\u007f/\\]/.test(s);
 const refOK = (r: CampaignRef) => r && typeof r.tenantId === "string" && /^[a-z0-9-]{2,64}$/.test(r.tenantId) && validCampaignId(r.id);
 export const aclId = (id: string) => "cp-acl-" + createHash("sha256").update(id).digest("hex").slice(0,48);
-export const isControlId = (id: string) => /^cp-acl-/i.test(id);
+export const isControlId = (id: string) => /^cp-(?:acl|screen)-/i.test(id);
 const roleOK = (r: unknown): r is CampaignRole => typeof r === "string" && ["administrator","staff","viewer"].includes(r);
 const integer = (n: unknown): n is number => Number.isSafeInteger(n) && Number(n)>=0;
 const keys = (v: object, expected: string[]) => Object.keys(v).sort().join("|") === expected.slice().sort().join("|");
@@ -24,7 +26,7 @@ function fail(code: ConstructorParameters<typeof AccessError>[0], message: strin
 export function parseAccess(raw: string | null, ref: CampaignRef): AccessState | null {
  if (raw === null) return null;
  try { const s=JSON.parse(raw) as AccessState;
-  if(!s || !keys(s,["kind","version","tenantId","campaignId","revision","members","invites"]) || s.kind!=="launch-access-v1"||s.version!==1||s.tenantId!==ref.tenantId||s.campaignId!==ref.id||!integer(s.revision)||!Array.isArray(s.members)||s.members.length>100||!Array.isArray(s.invites)||s.invites.length>100)throw 0;
+  if(!s || !keys(s,["kind","version","tenantId","campaignId","revision","members","invites",...(Object.prototype.hasOwnProperty.call(s,"screening")?["screening"]:[])]) || (s.screening!==undefined&&s.screening!==true) || s.kind!=="launch-access-v1"||s.version!==1||s.tenantId!==ref.tenantId||s.campaignId!==ref.id||!integer(s.revision)||!Array.isArray(s.members)||s.members.length>100||!Array.isArray(s.invites)||s.invites.length>100)throw 0;
   const emails=new Set<string>(),ids=new Set<string>();
   for(const m of s.members){if(!m||!keys(m,["email","role","version"])||!emailOK(m.email)||(m.role!==null&&!roleOK(m.role))||!integer(m.version)||emails.has(m.email))throw 0;emails.add(m.email);}
   for(const i of s.invites){if(!i||!keys(i,["id","email","role","hash","expiresAt","memberVersion","usedAt","revokedAt"])||!emailOK(i.email)||!roleOK(i.role)||typeof i.id!=="string"||!/^[0-9a-f-]{36}$/.test(i.id)||ids.has(i.id)||typeof i.hash!=="string"||!/^[0-9a-f]{64}$/.test(i.hash)||!integer(i.expiresAt)||!i.expiresAt||!integer(i.memberVersion)||(i.usedAt!==null&&!integer(i.usedAt))||(i.revokedAt!==null&&!integer(i.revokedAt)))throw 0;ids.add(i.id);}
@@ -42,7 +44,7 @@ export class CampaignAccess {
  async list(s:Principal){const actor=await this.actor(s),refs:CampaignRef[]=(await this.port.owned(actor.tenantId)).filter(r=>validCampaignId(r.id)).map(r=>({tenantId:actor.tenantId,id:r.id}));for(const row of await this.port.controls()){try{const candidate=JSON.parse(row.body) as AccessState;const ref={tenantId:row.tenantId,id:candidate.campaignId};if(!refOK(ref)||row.id!==aclId(ref.id))continue;const state=parseAccess(row.body,ref);if(state?.members.some(m=>m.email===actor.email&&m.role!==null)&&!refs.some(r=>r.tenantId===ref.tenantId&&r.id===ref.id))refs.push(ref);}catch{/* Corrupt metadata grants nobody; never treat it as a campaign. */}}
   const result:{body:string;tenantId:string;role:CampaignRole}[]=[];for(const ref of refs){try{const x=await this.read(actor,ref);result.push({body:x.body!,tenantId:ref.tenantId,role:x.role});}catch(e){if(!(e instanceof AccessError))throw e;}}return result;
  }
- async save(s:Principal,ref:CampaignRef,name:string,body:string){const x=await this.snapshot(s,ref),role=this.role(x);if(!permitted(role,"edit"))fail("denied","This campaign is read-only or access was removed.");if(x.body===null&&!(x.actor.email===x.owner.email&&x.actor.tenantId===ref.tenantId))fail("denied","Only the owner can create this campaign.");await this.port.commit({actor:x.actor,ref,expected:x.raw,name,body,creating:x.body===null});}
+ async save(s:Principal,ref:CampaignRef,name:string,body:string){const x=await this.snapshot(s,ref),role=this.role(x);if(!permitted(role,"edit"))fail("denied","This campaign is read-only or access was removed.");if(x.body===null&&!(x.actor.email===x.owner.email&&x.actor.tenantId===ref.tenantId))fail("denied","Only the owner can create this campaign.");try{body=preserveReviewedScreening(x.body,body);}catch{fail("invalid","Reviewed screening evidence can only be changed through its review workflow.");}await this.port.commit({actor:x.actor,ref,expected:x.raw,expectedBody:x.body,name,body,creating:x.body===null});}
  async team(s:Principal,ref:CampaignRef){const x=await this.read(s,ref,"admin"),state=x.state??empty(ref),now=this.now();return {owner:{email:x.owner.email,role:"administrator" as const,immutable:true},members:state.members.filter(m=>m.role!==null),invitations:state.invites.map(({hash,...i})=>({id:i.id,email:i.email,role:i.role,expiresAt:i.expiresAt,status:i.revokedAt!==null?"revoked":i.usedAt!==null?"accepted":i.expiresAt<=now?"expired":"pending"})),revision:state.revision};}
  private async update(x:Awaited<ReturnType<CampaignAccess["read"]>>,ref:CampaignRef,state:AccessState){state.revision++;parseAccess(JSON.stringify(state),ref);await this.port.commit({actor:x.actor,ref,expected:x.raw,next:JSON.stringify(state)});}
  async invite(s:Principal,ref:CampaignRef,email:string,role:CampaignRole){email=normEmail(email);if(!emailOK(email)||!roleOK(role))fail("invalid","Choose a valid email and role.");const x=await this.read(s,ref,"admin");if(email===x.owner.email)fail("invalid","The campaign owner is already a permanent administrator.");const state=structuredClone(x.state??empty(ref)),now=this.now();state.invites=state.invites.filter(i=>i.usedAt===null&&i.revokedAt===null&&i.expiresAt>now);for(const i of state.invites)if(i.email===email)i.revokedAt=now;if(state.invites.length>=100)fail("invalid","Revoke an outstanding invitation before adding another.");const secret=randomBytes(32).toString("base64url"),id=randomUUID(),expiresAt=now+7*86400_000;state.invites.push({id,email,role,hash:digest(secret),expiresAt,memberVersion:state.members.find(m=>m.email===email)?.version??0,usedAt:null,revokedAt:null});await this.update(x,ref,state);return {token:Buffer.from(JSON.stringify({v:1,tenantId:ref.tenantId,id:ref.id,invitationId:id,secret})).toString("base64url"),expiresAt};}

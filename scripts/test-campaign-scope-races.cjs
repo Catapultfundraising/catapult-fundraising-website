@@ -73,6 +73,7 @@ const mocks = {
   '@/components/campaign-assistant': {CampaignEdge: props => { edges.push(props); return h('aside', {'data-edge': props.campaignId || ''}); }},
   '@/components/campaign-onboarding': {CampaignOnboarding: () => h('div', {'data-onboarding': ''})},
   '@/components/campaign-opportunities': {CampaignOpportunities: props => h('section', {'data-opportunities': props.campaign.id})},
+  '@/components/campaign-screening': {CampaignScreeningPanel: props => h('section', {'data-screening': props.campaign.id})},
   '@/components/campaign-reconciliation': {CampaignReconciliation: () => null},
   '@/lib/campaign-platform/onboarding': {campaignSizeError: () => null},
   '@/lib/campaign-platform/campaign-info': {withInfo: x => x},
@@ -81,6 +82,7 @@ const mocks = {
   }},
   '@/lib/campaign-platform/adapter': {tenantToDonors: () => [], applyEdit: x => x, applyNotes: x => x, addPerson: x => x, addGift: x => x},
   '@/lib/campaign-platform/identity': {withIdentities: x => x},
+  '@/lib/campaign-platform/screening-source': {preserveReviewedScreening: (_,body) => body},
   '@/lib/campaign-platform/refresh': {reviewRefresh: () => null},
   '@/lib/campaign-platform/enrich': {enrichTenant: async x => {
     enrichmentInputs.push(x);

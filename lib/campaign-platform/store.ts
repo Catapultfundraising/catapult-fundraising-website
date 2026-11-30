@@ -4,6 +4,7 @@ import { randomBytes, scryptSync, timingSafeEqual, createHmac } from "node:crypt
 import { CampaignAccess, AccessError, aclId, isControlId, type AccessPort } from "./access-model";
 import { runAccess, type AccessCommand } from "./access-command";
 import type { TenantRecord } from "./tenant";
+import { CampaignScreening, runScreening, screeningId, type ScreeningCommand } from "./screening-model";
 
 export type Account = { email: string; tenantId: string; salt: string; hash: string };
 export type Session = { email: string; tenantId: string };
@@ -16,6 +17,7 @@ export interface CampaignStore {
   listCampaigns(s: Session): Promise<TenantRecord[]>;
   getCampaign(s: Session, id: string, ownerTenant?: string): Promise<TenantRecord | null>;
   access(s: Session, command: AccessCommand): Promise<unknown>;
+  screening(s: Session, command: ScreeningCommand): Promise<unknown>;
 }
 
 const norm = (e: string) => e.trim().toLowerCase();
@@ -43,11 +45,30 @@ export class MemoryStore implements CampaignStore {
     owner: async (tenantId) => {const rows=Array.from(this.accounts.values()).filter(a=>a.tenantId===tenantId);return rows.length===1?{email:rows[0].email,tenantId}:null;},
     read: async (ref) => isControlId(ref.id) ? this.aclRows.get(`${ref.tenantId}/${ref.id}`)??null : this.campaigns.get(ref.tenantId)?.has(ref.id) ? JSON.stringify(this.campaigns.get(ref.tenantId)!.get(ref.id)) : null,
     owned: async (tenantId) => Array.from(this.campaigns.get(tenantId)?.entries()??[]).filter(([id])=>!isControlId(id)).map(([id,body])=>({id,body:JSON.stringify(body)})),
-    controls: async () => Array.from(this.aclRows.entries()).map(([key,body])=>({tenantId:key.split("/")[0],id:key.split("/")[1],body})),
-    commit: async (c) => {const actor=this.accounts.get(c.actor.email);if(!actor||actor.tenantId!==c.actor.tenantId)throw new AccessError("denied","Sign in again.");const key=`${c.ref.tenantId}/${aclId(c.ref.id)}`;if((this.aclRows.get(key)??null)!==c.expected)throw new AccessError("conflict","Campaign access changed. Reload before retrying.");const rows=this.campaigns.get(c.ref.tenantId)??new Map<string,TenantRecord>();if(c.creating&&rows.has(c.ref.id))throw new AccessError("conflict","Campaign already exists.");if(c.body===undefined&&!rows.has(c.ref.id))throw new AccessError("not-found","Campaign not found.");if(c.next!==undefined)this.aclRows.set(key,c.next);if(c.body!==undefined)rows.set(c.ref.id,JSON.parse(c.body));this.campaigns.set(c.ref.tenantId,rows);}
+    controls: async () => Array.from(this.aclRows.entries()).filter(([key])=>/^cp-acl-/i.test(key.split("/")[1])).map(([key,body])=>({tenantId:key.split("/")[0],id:key.split("/")[1],body})),
+    commit: async (c) => {
+      if(c.screening&&c.expectedBody===undefined)throw new AccessError("invalid","Screening requires an atomic campaign source check.");
+      const actor=this.accounts.get(c.actor.email);
+      if(!actor||actor.tenantId!==c.actor.tenantId)throw new AccessError("denied","Sign in again.");
+      const key=`${c.ref.tenantId}/${aclId(c.ref.id)}`;
+      if((this.aclRows.get(key)??null)!==c.expected)throw new AccessError("conflict","Campaign access changed. Reload before retrying.");
+      const rows=this.campaigns.get(c.ref.tenantId)??new Map<string,TenantRecord>();
+      if(c.creating&&rows.has(c.ref.id))throw new AccessError("conflict","Campaign already exists.");
+      if(c.body===undefined&&!rows.has(c.ref.id))throw new AccessError("not-found","Campaign not found.");
+      const currentBody=rows.has(c.ref.id)?JSON.stringify(rows.get(c.ref.id)):null;
+      if(c.expectedBody!==undefined&&currentBody!==c.expectedBody)throw new AccessError("conflict","Campaign source changed. Reload before retrying.");
+      const screenKey=`${c.ref.tenantId}/${screeningId(c.ref.id)}`;
+      if(c.screening&&(this.aclRows.get(screenKey)??null)!==c.screening.expected)throw new AccessError("conflict","Screening changed. Reload before retrying.");
+      const parsedBody=c.body!==undefined?JSON.parse(c.body):undefined;
+      if(c.next!==undefined)this.aclRows.set(key,c.next);
+      if(c.screening)this.aclRows.set(screenKey,c.screening.next);
+      if(c.body!==undefined)rows.set(c.ref.id,parsedBody);
+      this.campaigns.set(c.ref.tenantId,rows);
+    }
   };
   private service = new CampaignAccess(this.port);
   async access(s:Session,command:AccessCommand){return runAccess(this.service,s,command);}
+  async screening(s:Session,command:ScreeningCommand){return runScreening(new CampaignScreening(this.service,this.port),s,command);}
   async saveCampaign(s: Session, c: TenantRecord) {const {access,...body}=c;await this.service.save(s,{tenantId:access?.tenantId??s.tenantId,id:c.id},c.name,JSON.stringify(body));}
   async listCampaigns(s: Session) {return (await this.service.list(s)).map(c=>({...JSON.parse(c.body),access:{tenantId:c.tenantId,role:c.role,owner:c.tenantId===s.tenantId}} as TenantRecord));}
   async getCampaign(s: Session, id: string, ownerTenant=s.tenantId) {const c=await this.service.read(s,{tenantId:ownerTenant,id});return {...JSON.parse(c.body!),access:{tenantId:ownerTenant,role:c.role,owner:ownerTenant===s.tenantId}} as TenantRecord;}

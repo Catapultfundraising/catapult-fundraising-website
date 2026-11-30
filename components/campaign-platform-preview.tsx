@@ -15,6 +15,7 @@ import { installCampaignGuard, authorizeCampaignDownload } from "@/lib/campaign-
 import { CampaignEdge } from "@/components/campaign-assistant";
 import { CampaignOnboarding } from "@/components/campaign-onboarding";
 import { CampaignOpportunities } from "@/components/campaign-opportunities";
+import { CampaignScreeningPanel } from "@/components/campaign-screening";
 import { CampaignReconciliation } from "@/components/campaign-reconciliation";
 import { campaignSizeError } from "@/lib/campaign-platform/onboarding";
 import { withInfo } from "@/lib/campaign-platform/campaign-info";
@@ -23,6 +24,7 @@ import { tenantToDonors, applyEdit, applyNotes, addPerson, addGift } from "@/lib
 import { withIdentities } from "@/lib/campaign-platform/identity";
 import { reviewRefresh, type ReconciliationChoice } from "@/lib/campaign-platform/refresh";
 import { enrichTenant, enrichedCsv, sampleProvider } from "@/lib/campaign-platform/enrich";
+import { preserveReviewedScreening } from "@/lib/campaign-platform/screening-source";
 
 const NAVY = "#15212e"; const GOLD = "#b28c46";
 const KEY = "catapult-campaign-platform-preview:v1";
@@ -296,7 +298,16 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
   const dash = useMemo(() => (tenant ? buildDashboard(tenant) : null), [tenant]);
   // Every manual change updates the tenant record, keeps a browser copy, and saves to the signed-in account.
   const renderEpoch = generation.current,renderTicket=captureScope();
-  const commit = (incoming: TenantRecord) => { if (readOnly)return; if (!current(renderTicket) || renderEpoch !== generation.current || who !== scope.current) return; const t = withIdentities(incoming); const error = campaignSizeError(t); if (error) { setMsg(error); return; } showTenant(t); remember(t); editRevision.current++; if (who) { setMsg("Changes saved in this browser; saving to your account…"); if (saveTimer.current) clearTimeout(saveTimer.current); saveTimer.current = setTimeout(() => { void saveRemote(t, true); }, 500); } else setMsg("Saved in this browser only. Sign in to save to your account."); };
+  const commit = (incoming: TenantRecord) => {
+    if (readOnly || !current(renderTicket) || renderEpoch !== generation.current || who !== scope.current) return;
+    let t:TenantRecord;
+    try { t=withIdentities(JSON.parse(preserveReviewedScreening(tenant?JSON.stringify(tenant):null,JSON.stringify(incoming)))); }
+    catch { setMsg("Reviewed screening evidence cannot be replaced by an ordinary edit. Reload or use its review workflow.");return; }
+    const error = campaignSizeError(t); if (error) { setMsg(error); return; }
+    showTenant(t); remember(t); editRevision.current++;
+    if (who) { setMsg("Changes saved in this browser; saving to your account…"); if (saveTimer.current) clearTimeout(saveTimer.current); saveTimer.current = setTimeout(() => { void saveRemote(t, true); }, 500); }
+    else setMsg("Saved in this browser only. Sign in to save to your account.");
+  };
   const data: DashboardData | null = useMemo(() => (tenant ? {
     org: tenant.name, campaign: tenant.info?.projectName || "Campaign", asOf: new Date().toLocaleDateString("en-US"), goal: tenant.goal, donors: tenantToDonors(tenant),
     tenant: {
@@ -382,6 +393,9 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
       </main> : (<>
           {tenant.reconciliation?.entries.some(e => e.choice === "manual") && <p role="status" className="mx-auto max-w-7xl px-6 py-3 text-sm text-amber-900">Money reconciliation HELD / UNRESOLVED for {tenant.reconciliation.entries.filter(e => e.choice === "manual").map(e => e.name).join(", ")}. Saved money is unchanged. Review the source ledger, correct the file, and refresh with an explicit decision.</p>}
           <CampaignOpportunities key={`opportunities:${JSON.stringify([who,tenant.access?.tenantId,tenant.id,tenant.access?.role])}`} campaign={tenant} readOnly={readOnly} onChange={commit} />
+          {who&&tenant.access&&<CampaignScreeningPanel key={`screening:${JSON.stringify([who,tenant.access.tenantId,tenant.id,tenant.access.role])}`} campaign={tenant}
+            onDenied={()=>{if(current(renderTicket))denyAccess();}}
+            onReviewed={()=>{if(current(renderTicket))void reloadCampaigns({id:tenant.id,tenantId:tenant.access!.tenantId},renderTicket,"Reviewed screening saved. Campaign reloaded.");}} />}
           {setupOpen && !readOnly ? <main className="mx-auto max-w-7xl px-6 py-8"><CampaignOnboarding key={tenant.id} tenant={tenant} onChange={commit} onClose={() => setSetupOpen(false)} saveStatus={msg || (who ? "Campaign loaded from your account. Changes save automatically." : "Changes are kept in this browser. Sign in to save to your account.")} onRetry={() => { remember(tenant); void saveRemote(tenant); }} donorUpload={allowRefresh ? <section className="mt-5 border-t pt-4 space-y-3"><h3 className="font-semibold">Donor file (optional)</h3><p className="text-sm">Review matching before applying. Existing IDs, manual edits and notes stay protected. Uploading never counts the setup funding figures as extra gifts.</p><UploadStep title="Upload / map donor file" fields={GIFT_FIELDS} table={rt} setTable={setRefreshTable} map={rm} setMap={setRefreshMap} sample={SAMPLE_GIFTS_CSV} sampleName="sample-constituents.csv" />{refresh?.error && <p role="alert" className="text-red-700">{refresh.error}</p>}{refresh?.review && <div className="text-sm"><p>{refresh.review.matched} matched · {refresh.review.added} new · {refresh.review.retained} absent retained.</p><CampaignReconciliation review={refresh.review} onChoice={(id, choice) => setReconciliationChoices(x => ({ ...x, [id]: choice }))} /><button disabled={!!refresh.review.unresolved} className="underline disabled:opacity-40" onClick={() => { if (!refresh.review!.unresolved) { commit(refresh.review!.campaign); clearRefresh(); } }}>Apply reviewed donor file</button></div>}</section> : undefined} /></main> : <DemoDataDashboard key={JSON.stringify([who,tenant.access?.tenantId,tenant.id,tenant.access?.role])} data={data!} />}
       </>)}
       <CampaignEdge key={accessEpoch} accountKey={who} campaignId={tenant?.id} ownerTenant={tenant?.access?.tenantId} onDenied={()=>{if(current(renderTicket))denyAccess();}} />

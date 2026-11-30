@@ -1,4 +1,5 @@
 import "server-only";
+import type { ScreeningResult, IdentityEvidence } from "./screening-model";
 // Unwired protocol adapter, deliberately disabled by default. No environment
 // activation, credential provisioning, automatic screening or billing allowance.
 // A durable campaign-bound queue/claim and explicit paid-operation approval must
@@ -7,10 +8,7 @@ export type ScreeningInput = {
   firstName: string; lastName: string; homeState: string;
   middleName?: string; homeStreetAddress?: string; homeCity?: string; homeZip?: string;
 };
-export type ScreeningSummary = {
-  source: "donorsearch"; identityReview: "required"; capacityHorizonYears: 5;
-  estimatedCapacity: number | null; rating: string; hasDetailedRecords: boolean;
-};
+export type ScreeningSummary = ScreeningResult;
 type Config = { enabled?: boolean; allowPaidSubmission?: boolean; apiKey?: string; fetcher?: typeof fetch };
 type Stage = "disabled" | "paid-not-approved" | "invalid-input" | "transport" | "http" | "too-large" | "invalid-response";
 export class ScreeningTransportError extends Error {
@@ -18,7 +16,7 @@ export class ScreeningTransportError extends Error {
 }
 const sections = ["RealEstate","Philanthropy","FEC","State","Airmen","Aircraft","DirStafVol","CoastGaurd","SEC","DBusa","OpenCorp","Foundation","NonProfit","Relationships"];
 const record = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
-const text = (x: unknown, max: number) => typeof x === "string" && x.length <= max ? x : "";
+const text = (x: unknown, max: number) => typeof x === "string" && x.length <= max && !/[\u0000-\u001f\u007f]/.test(x) ? x : "";
 /** Vendor estimates are evidence for human review, never an accepted identity,
  * campaign willingness, approved ask or per-campaign entitlement. */
 export function screeningSummary(raw: unknown): ScreeningSummary {
@@ -26,9 +24,25 @@ export function screeningSummary(raw: unknown): ScreeningSummary {
   const i = raw.individual;
   const capacity = typeof i.EstimatedCapacity === "number" ? i.EstimatedCapacity
     : typeof i.EstimatedCapacity === "string" && /^\d{1,15}(?:\.\d{1,2})?$/.test(i.EstimatedCapacity) ? Number(i.EstimatedCapacity) : null;
+  const identityEvidence:IdentityEvidence[]=[];
+  for(const [key,label,name,address,city,state] of [
+    ["RealEstate","Real estate: tax mailing owner","CurrentOwnerName","CurrentOwnerStreetAddress","CurrentOwnerCity","CurrentOwnerState"],
+    ["Philanthropy","Philanthropy: donor name only (recipient location omitted)","Donor_Name","","",""],
+    ["Foundation","Foundation board: organization business address","PersonNm","Address","City","State"],
+    ["NonProfit","Nonprofit board: organization business address","PersonNm","Address","City","State"],
+  ]){
+    const rows=Array.isArray(i[key])?i[key]:[];
+    for(const row of rows.slice(0,6)){
+      if(!record(row)||!text(row[name],300))continue;
+      const quality=typeof row.QualityScore==="number"&&Number.isFinite(row.QualityScore)?String(row.QualityScore):text(row.QualityScore,40);
+      identityEvidence.push({section:label,name:text(row[name],300),address:address?text(row[address],300):"",
+        city:city?text(row[city],300):"",state:state?text(row[state],300):"",quality});
+    }
+  }
   return { source:"donorsearch", identityReview:"required", capacityHorizonYears:5,
-    estimatedCapacity: capacity !== null && Number.isFinite(capacity) && capacity >= 0 ? capacity : null,
+    estimatedCapacity: capacity !== null && Number.isFinite(capacity) && capacity >= 0 && capacity<=Number.MAX_SAFE_INTEGER ? capacity : null,
     rating:text(i.DS_Rating,40),
+    identityEvidence,
     hasDetailedRecords:sections.some(k => record(i[k]) && Object.keys(i[k]).length > 0 || Array.isArray(i[k]) && i[k].length > 0),
   };
 }

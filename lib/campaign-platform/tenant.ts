@@ -16,7 +16,8 @@ export type TenantRecord = { opportunities?: Record<string, import("./opportunit
 export type ConstituentEdit = { solicitor?: string; solicitor2?: string; ask?: number; stage?: string };
 export type TenantNote = { id: string; cptid: number; date: string; kind: string; note: string; by: string; at: string; editedBy?: string; editedAt?: string };
 export type Constituent = { cptid?: number; recordKey?: string; name: string; state: string; given: number; profile?: Record<string, string>; lifetime?: number; largest?: number; excluded?: string; ds?: DsResult; manual?: boolean };
-export type DsResult = { rating: string; capacity: number; source: "sample" | "donorsearch"; confidence: "high" | "review" };
+export type DsResult = { rating: string; capacity: number; source: "sample" | "donorsearch"; confidence: "high" | "review";
+  provenance?:{requestId:string;identity:string;inputDigest:string;reviewedBy:string;reviewedAt:number;capacityHorizonYears:number} };
 export type Gift = { origin?: "import" | "manual"; donor: string; amount: number; kind: "gift" | "pledge"; date: string | null };
 export type Prospect = { name: string; capacity: number; ds?: DsResult; given?: number };
 
