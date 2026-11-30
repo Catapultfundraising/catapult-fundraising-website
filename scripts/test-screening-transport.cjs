@@ -88,5 +88,41 @@ async function status(p,n){const r=await p;assert.equal(r.status,n,JSON.stringif
  assert.equal((await store.getCampaign(owner,ref.id)).constituents[0].ds.confidence,"high");
  assert.ok(wire.some(x=>x.action==="campaignScreening"&&x.actor.email===staff.email&&x.command.op==="review"),"real nested request body used");
  assert.deepEqual(calls,{submit:1,read:1});
+ // Reproduce the manual-identity race through the actual remote body/receiver,
+ // not only the local form fingerprint.
+ const beforeIdentity=await store.getCampaign(owner,ref.id);
+ const {correctIdentity,IDENTITY_FIELDS}=require(path.join(web,"lib/campaign-platform/import-data.ts"));
+ const person=beforeIdentity.constituents[0];
+ const fields=Object.fromEntries(IDENTITY_FIELDS.map(([k])=>[k,k==="state"?person.state:person.profile[k]??""]));
+ const corrected=correctIdentity(beforeIdentity,person.cptid,JSON.stringify([person.recordKey,person.profile,person.state]),{...fields,first:"Manual reviewed identity"});
+ await store.saveCampaign(owner,corrected);
+ await store.saveCampaign(owner,{...beforeIdentity,name:"Ordinary stale save after identity correction"});
+ const afterStale=await store.getCampaign(owner,ref.id);
+ assert.equal(afterStale.constituents[0].profile.first,"Manual reviewed identity","stale remote ordinary save must preserve manual identity");
+ assert.equal(afterStale.constituents[0].identityOverrides.first,"Manual reviewed identity");
+ assert.equal(afterStale.constituents[0].identityHistory.length,1);
+ assert.deepEqual(afterStale.gifts,beforeIdentity.gifts);
+ const competing=correctIdentity(beforeIdentity,person.cptid,JSON.stringify([person.recordKey,person.profile,person.state]),{...fields,first:"Competing stale identity"});
+ await assert.rejects(store.saveCampaign(owner,competing),e=>e.code==="conflict");
+ assert.equal((await store.getCampaign(owner,ref.id)).constituents[0].profile.first,"Manual reviewed identity");
+ await store.saveCampaign(owner,corrected); // exact correction replay, not another history append
+ assert.equal((await store.getCampaign(owner,ref.id)).constituents[0].identityHistory.length,1);
+ const fresh=await store.getCampaign(owner,ref.id),p=fresh.constituents[0];
+ const freshFields=Object.fromEntries(IDENTITY_FIELDS.map(([k])=>[k,k==="state"?p.state:p.profile[k]??""]));
+ const second=correctIdentity(fresh,p.cptid,JSON.stringify([p.recordKey,p.profile,p.state]),{...freshFields,first:"Second reviewed identity"});
+ // Two local edits may be coalesced into one debounced remote write. The first
+ // newly added preimage must still bind the actual server state.
+ const p2=second.constituents[0];
+ const coalesced=correctIdentity(second,p2.cptid,JSON.stringify([p2.recordKey,p2.profile,p2.state]),{...freshFields,first:"Final coalesced identity"});
+ await store.saveCampaign(owner,coalesced);
+ const finalIdentity=await store.getCampaign(owner,ref.id);
+ assert.equal(finalIdentity.constituents[0].profile.first,"Final coalesced identity");
+ assert.equal(finalIdentity.constituents[0].identityHistory.length,3);
+ await store.saveCampaign(owner,coalesced);
+ assert.equal((await store.getCampaign(owner,ref.id)).constituents[0].identityHistory.length,3);
+ assert.deepEqual(finalIdentity.gifts,beforeIdentity.gifts);
+ assert.deepEqual(finalIdentity.sourceImports,beforeIdentity.sourceImports);
+ console.log("PASS actual sender/backend stale ordinary save retains manual identity overlay/history and original money");
+ console.log("PASS actual sender/backend stale competing correction conflicts; sequential/coalesced corrections and replay retain exact history without duplicate append");
  console.log("PASS actual website sender + backend POST + backend memory: default-off503/no side effects, exact nested protocol, identity-bound durable claims, ambiguous no-resubmit/GET recovery, explicit staff review, viewer/outsider/revocation denial, source-money preservation, stale normal-save protection, reserved sidecars and token nonexposure. Fictional provider only; SQL engine and paid runtime not activated.");
 })().catch(e=>{console.error(e);process.exitCode=1});

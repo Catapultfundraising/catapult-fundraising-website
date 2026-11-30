@@ -427,7 +427,7 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
       </main> : (<>
           {tenant.reconciliation?.entries.some(e => e.choice === "manual") && <p role="status" className="mx-auto max-w-7xl px-6 py-3 text-sm text-amber-900">Money reconciliation HELD / UNRESOLVED for {tenant.reconciliation.entries.filter(e => e.choice === "manual").map(e => e.name).join(", ")}. Saved money is unchanged. Review the source ledger, correct the file, and refresh with an explicit decision.</p>}
           <CampaignOpportunities key={`opportunities:${JSON.stringify([who,tenant.access?.tenantId,tenant.id,tenant.access?.role])}`} campaign={tenant} readOnly={readOnly} onChange={commit} />
-          <CampaignImportData key={`source:${JSON.stringify([who,tenant.access?.tenantId,tenant.id,tenant.access?.role])}`} campaign={tenant} readOnly={readOnly} onChange={commit} />
+          <CampaignImportData key={`source:${JSON.stringify([who,tenant.access?.tenantId,tenant.id,tenant.access?.role])}`} campaign={tenant} readOnly={readOnly} saving={!!who&&/saving/i.test(msg)} onChange={commit} />
           {who&&tenant.access&&<CampaignScreeningPanel key={`screening:${JSON.stringify([who,tenant.access.tenantId,tenant.id,tenant.access.role])}`} campaign={tenant}
             onDenied={()=>{if(current(renderTicket))denyAccess();}}
             onReviewed={()=>{if(current(renderTicket))void reloadCampaigns({id:tenant.id,tenantId:tenant.access!.tenantId},renderTicket,"Reviewed screening saved. Campaign reloaded.");}} />}

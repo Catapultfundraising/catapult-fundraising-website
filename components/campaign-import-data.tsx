@@ -19,8 +19,8 @@ export function CampaignProfileReview({ differences, confirmed, onConfirm }: {
 
 /** Keyed by the host's full account/campaign/role scope. All mutations use its
  * existing save/access guard; raw source never enters the public page/CAT. */
-export function CampaignImportData({ campaign, onChange, readOnly }: {
-  campaign: TenantRecord; onChange: (t: TenantRecord) => void; readOnly: boolean;
+export function CampaignImportData({ campaign, onChange, readOnly, saving = false }: {
+  campaign: TenantRecord; onChange: (t: TenantRecord) => void; readOnly: boolean; saving?:boolean;
 }) {
   const [person, setPerson] = useState(""), [message, setMessage] = useState("");
   const c = campaign.constituents?.find(c => c.cptid === Number(person));
@@ -35,13 +35,14 @@ export function CampaignImportData({ campaign, onChange, readOnly }: {
         {!!c.annualGiving?.length && <table className="w-full text-left"><caption className="text-left font-semibold">Annual giving history (not campaign commitments)</caption><thead><tr><th>Fiscal year</th><th>Amount</th></tr></thead><tbody>{c.annualGiving.map(h => <tr key={h.fiscalYear}><td>{h.fiscalYear}</td><td>{formatDollars(h.amount)}</td></tr>)}</tbody></table>}
         <details><summary className="cursor-pointer underline">All mapped profile facts</summary><dl className="mt-2 grid gap-2 sm:grid-cols-2">{Object.entries(c.profile ?? {}).map(([key,value]) => <div key={key} className="min-w-0 break-words"><dt className="font-semibold">{key}</dt><dd className="whitespace-pre-wrap">{value}</dd></div>)}</dl></details>
         {!readOnly && <form className="space-y-3" onSubmit={e => {
-          e.preventDefault(); const data = new FormData(e.currentTarget);
+          e.preventDefault(); if(saving)return; const data = new FormData(e.currentTarget);
           try { const values = Object.fromEntries(IDENTITY_FIELDS.map(([k])=>[k,String(data.get(k) ?? "")]));onChange(correctIdentity(campaign,c.cptid!,fingerprint,values));setMessage("Identity edit submitted. Confirm the campaign save status above before leaving; validation or access errors mean it was not saved."); }
           catch(error) {setMessage((error as Error).message);}
         }}>
           <p>Supply missing identity accurately. No name splitting or address inference. Corrections are manual overlays and later files cannot replace them. Empty fields explicitly clear that effective identity value; original files remain retained.</p>
           <div className="grid gap-3 sm:grid-cols-2">{IDENTITY_FIELDS.map(([key,label,max]) => <label key={key}>{label}<input name={key} maxLength={max} defaultValue={key==="state"?c.state:c.profile?.[key] ?? ""} className="mt-1 block w-full min-w-0 rounded border p-2" /></label>)}</div>
-          <button className="rounded bg-[rgb(var(--navy))] px-4 py-2 text-white">Save reviewed identity corrections</button>
+          <button disabled={saving} className="rounded bg-[rgb(var(--navy))] px-4 py-2 text-white disabled:opacity-40">Save reviewed identity corrections</button>
+          {saving&&<p role="status">Wait for the current account save to finish before saving identity corrections.</p>}
         </form>}
       </div>}
       {message && <p role="status">{message}</p>}
