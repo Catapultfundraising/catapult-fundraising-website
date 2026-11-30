@@ -4,6 +4,7 @@ import type { Donor, Gift, Pledge, Stage } from "@/lib/demo-dashboard/data";
 import { STAGES } from "@/lib/demo-dashboard/data";
 import { prospectsOf, type Constituent, type TenantNote, type TenantRecord } from "./tenant";
 
+import { ledgerTotals } from "./ledger";
 import { keyOf, newRecordKey, withIdentities } from "./identity";
 export { CPTID_BASE, keyOf } from "./identity";
 const capLabel = (c: number) => (c >= 1e6 ? `$${c / 1e6}M+` : c >= 1e3 ? `$${Math.round(c / 1e3)}K+` : c > 0 ? `$${c}` : "Not rated");
@@ -20,7 +21,7 @@ export function tenantToDonors(t: TenantRecord): Donor[] {
     const gifts: Gift[] = c.lifetime && c.lifetime > 0 ? [{ date: "", amount: c.lifetime, kind: "Prior giving" }] : [];
     let pledge: Pledge | null = null;
     if (mine.length) {
-      const amount = mine.reduce((s, g) => s + g.amount, 0);
+      const { committed: amount } = ledgerTotals(mine);
       const first = mine.map((g) => g.date ?? "").filter(Boolean).sort()[0] ?? "";
       const payments = mine.filter((g) => g.kind === "gift").map((g) => ({ date: g.date ?? "", amount: g.amount }));
       pledge = { amount, date: first, years: 1, payments };

@@ -2,6 +2,7 @@
 // (2) the subscriber's own campaign (loaded from their signed session) and (3) general fundraising knowledge.
 // The guidance file holds no client, donor or staff names and no client-tied dollar figures (blocked at export).
 // Sources are never shown to the subscriber; the topics used are returned only as an internal trace.
+import { ledgerTotals } from "./ledger";
 import GUIDANCE from "./guidance.json";
 import type { WebsiteChunk } from "./website-retrieval";
 import type { TenantRecord } from "./tenant";
@@ -34,11 +35,7 @@ export function retrieve(question: string, k = 3, topics: Topic[] = TOPICS): Top
 export function campaignContext(t: TenantRecord | null): string {
   if (!t) return "No campaign has been saved on this account yet.";
   const i = withInfo({ orgName: t.name, ...t.info }); const donors = tenantToDonors(t); const seats = seatGiftChart(t.goal, donors);
-  // The Studio ledger treats "pledge" rows as outstanding commitments; its
-  // donor adapter adds them to received gifts (not the legacy dashboard's max).
-  const received = t.gifts.filter((g) => g.kind === "gift").reduce((s, g) => s + g.amount, 0);
-  const outstanding = t.gifts.filter((g) => g.kind === "pledge").reduce((s, g) => s + g.amount, 0);
-  const committed = received + outstanding;
+  const { received, outstanding, committed } = ledgerTotals(t.gifts);
   const lines = [
     `Organization: ${i.orgName || t.name}`, i.location && `Location: ${i.location}`, i.mission && `Mission: ${i.mission}`,
     i.projectName && `Project: ${i.projectName}${i.project ? ` - ${i.project}` : ""}`, i.need && `Need: ${i.need}`, i.timeline && `Timeline: ${i.timeline}`,

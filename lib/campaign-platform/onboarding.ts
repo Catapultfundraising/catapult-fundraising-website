@@ -1,3 +1,4 @@
+import { ledgerTotals } from "./ledger";
 import { LAUNCH_CURRENCY } from "./us-currency";
 // Private, versioned campaign setup. Optional on old records; no migration rewrites.
 import { seatGiftChart } from "@/lib/demo-dashboard/gift-chart-seating";
@@ -27,7 +28,7 @@ export function setupChecklist(i: CampaignInfo): { label: string; done: boolean 
  { label: "Team and material approvals", done: !!(v.team && v.approvals) },
  ]; }
 /** Setup funding is planning context only. It never mutates the donor ledger. */
-export function fundingSummary(t: TenantRecord) { const v = setupOf(t.info).values; const received = t.gifts.filter(g => g.kind === "gift").reduce((a,g) => a+g.amount,0), pledges = t.gifts.filter(g => g.kind === "pledge").reduce((a,g) => a+g.amount,0); const amount = (s?: string) => Number.isFinite(Number(s)) && Number(s) >= 0 ? Number(s) : 0; const cash = v.fundingSource === "setup" ? amount(v.cash) : received, outstanding = v.fundingSource === "setup" ? amount(v.pledges) : pledges, other = amount(v.otherFunding); return { cash, outstanding, other, total: cash+outstanding+other, gap: Math.max(0,t.goal-cash-outstanding-other) }; }
+export function fundingSummary(t: TenantRecord) { const v = setupOf(t.info).values; const { received, outstanding: pledges } = ledgerTotals(t.gifts); const amount = (s?: string) => Number.isFinite(Number(s)) && Number(s) >= 0 ? Number(s) : 0; const cash = v.fundingSource === "setup" ? amount(v.cash) : received, outstanding = v.fundingSource === "setup" ? amount(v.pledges) : pledges, other = amount(v.otherFunding); return { cash, outstanding, other, total: cash+outstanding+other, gap: Math.max(0,t.goal-cash-outstanding-other) }; }
 export function campaignSizeError(c: unknown): string | null { return new TextEncoder().encode(JSON.stringify(c)).length > MAX_CAMPAIGN_BYTES ? "Campaign is too large to save. Remove an attachment or use a smaller file (3.5MB total campaign limit)." : null; }
 
 /** Use the displayed Gift Chart + GC2P owner, not the separate planning house chart. */
