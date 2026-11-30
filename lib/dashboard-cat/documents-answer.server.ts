@@ -29,8 +29,8 @@ export async function answerDocuments(client:PortalClient,plan:DocumentPlan,ques
   const verifications=new Map<string,Verification>();
   for(const s of sources){
    const v=await verificationForSource(client,current,s,store),age=now-Date.parse(v.checkedAt);
-   if(v.held)return unavailable(`${client.toUpperCase()}: ${s.title} is on source review hold after a changed, missing, moved, denied or incomplete source observation. No current-source answer or replacement was admitted.`);
-   if(age<0||age>7*86400000)return unavailable(`${client.toUpperCase()}: the ${s.kind} source verification is expired or invalid (checked ${v.checkedAt}). I cannot use it as current evidence or silently substitute a generic letter.`);
+   if(v.held)return unavailable(`${client.toUpperCase()}: ${s.title} changed or could not be verified and needs review. I can't use it for this answer or draft.`);
+   if(age<0||age>7*86400000)return unavailable(`${client.toUpperCase()}: the ${s.kind} source check has expired or has an invalid date (last checked ${v.checkedAt}). It needs a fresh check before I can use it.`);
    verifications.set(s.id,v);
   }
   const evidenceCurrent=async()=>{
@@ -59,7 +59,7 @@ export async function answerDocuments(client:PortalClient,plan:DocumentPlan,ques
   if(!selected.length)return unavailable(`${client.toUpperCase()}: the connected documents have no usable extracted text for this request. Scanned/partial or unreadable sources are not evidence of no facts.`);
   const ids=selected.map(s=>s.id);
   if(new Set(ids).size!==ids.length)return unavailable("Document evidence identifiers are ambiguous; no draft was generated.");
-  if(!await evidenceCurrent())return unavailable("The connected document version or source verification changed before drafting. Ask again to use one complete snapshot.");
+  if(!await evidenceCurrent())return unavailable("A source changed or could not be verified before drafting. Please try again after its check is complete.");
   const invitation=plan.task==="draft"&&/\bletter\b/i.test(question)&&/\b(?:appointment|meeting)\b/i.test(question);
   const system=[
    `You are CAT, a read-only employee assistant for ${client.toUpperCase()}. Task: ${plan.task}. Use ONLY the authorized own-client DOCUMENT EVIDENCE below for organization-specific claims.`,
@@ -88,14 +88,16 @@ export async function answerDocuments(client:PortalClient,plan:DocumentPlan,ques
   }
   const parsed=checked.parsed;
   if(!parsed||Date.now()>=deadline)return {answer:"CAT could not validate a complete grounded document response within its time budget. No partial draft or internal evidence IDs were displayed. Please try again.",limited:true};
-  if(!await evidenceCurrent())return unavailable("The document source version or source verification changed while drafting. The draft was discarded; ask again.");
+  if(!await evidenceCurrent())return unavailable("A source changed or could not be verified while I was drafting. The draft was discarded; please try again.");
   const used=Array.from(new Map(selected.map(ch=>[ch.source.id,ch.source])).values());
   const refs=used.map(s=>({title:s.title,version:s.version,checkedAt:verifications.get(s.id)!.checkedAt,status:s.label}));
   if(parsed.status==="insufficient")return {answer:`I could not ground that request in the connected own-client sources.\n\n${parsed.missing.map(s=>`- ${s}`).join("\n")}`,limited:false,sources:refs,sourceFence:evidenceCurrent};
-  const checks=used.map(s=>`${s.title}: checked ${verifications.get(s.id)!.checkedAt}${verifications.get(s.id)!.status==="transient"?" (latest check failed temporarily; last successful check retained)":""}`).join("; ");
   const warning=used.some(s=>now-Date.parse(verifications.get(s.id)!.checkedAt)>86400000);
-  const notice=`${plan.task==="draft"?"Draft for staff factual review; not sent or saved.":"Based on the dated own-client document snapshot."}${warning?" Snapshot is more than24 hours old; refresh/review before relying on time-sensitive facts.":""} Content reviewed/admitted ${m.verifiedAt}. ${checks}. This is not a live source read; revalidation does not approve changed content or expand excerpt scope.`;
-  const answer=`${notice}\n\n${parsed.paragraphs.map(p=>p.text).join("\n\n")}`;
+  const transient=used.some(s=>verifications.get(s.id)!.status==="transient");
+  const note=[`${plan.task==="draft"?"Draft for staff factual review; not sent or saved. ":""}Sources and their check dates are listed below; this isn't a live source check.`,
+   [warning?"Some sources were checked more than 24 hours ago; confirm time-sensitive details.":"",
+    transient?"The latest check failed temporarily; the dates below show the last successful checks.":""].filter(Boolean).join(" ")].filter(Boolean).join("\n");
+  const answer=`${parsed.paragraphs.map(p=>p.text).join("\n\n")}\n\n${note}`;
   if(answer.length>8000)return unavailable("The grounded draft exceeded its complete response bound. No partial letter was returned.");
   return {answer,limited:false,sources:refs,sourceFence:evidenceCurrent};
  }catch{return {answer:`${client.toUpperCase()}: the private document source is temporarily unavailable or failed integrity checks. I have not substituted another client's text or an unsourced template.`,limited:true};}

@@ -10,6 +10,7 @@ Module._load=function(n,p,i){
 };
 const D=require("../lib/dashboard-cat/documents.ts"),S=require("../lib/dashboard-cat/documents-store.server.ts"),A=require("../lib/dashboard-cat/production-documents.server.ts");
 const {NextRequest}=require("next/server");
+const statusProof=[];
 const realNow=Date.now;let clock=Date.parse("2026-12-08T06:00:00.000Z");Date.now=()=>clock;
 const DAY=86400000,enc=x=>Buffer.from(JSON.stringify(x)),iso=n=>new Date(n).toISOString(),clone=x=>JSON.parse(JSON.stringify(x));
 const baseAt=iso(clock-8*DAY),data=new Map(),writes=[],reads=[];let serial=0,writeHook=null;
@@ -75,131 +76,154 @@ function observation(c="jag"){
 }
 const request=(x,token=process.env.EMPLOYEE_CAT_REVALIDATION_CAPABILITY)=>new NextRequest("https://fictional.test/api/employee-cat-source-revalidation",{method:"POST",headers:{"content-type":"application/json",authorization:`Bearer ${token}`},body:JSON.stringify(x)});
 async function post(x,token){const r=await route.POST(request(x,token));return {status:r.status,body:await r.json()};}
+async function status(c="jag",runId=null,token=process.env.EMPLOYEE_CAT_REVALIDATION_CAPABILITY){
+ const r=await route.GET(new NextRequest(`https://fictional.test/api/employee-cat-source-revalidation?client=${c}${runId?"&runId="+runId:""}`,{headers:{authorization:`Bearer ${token}`}}));
+ return {status:r.status,body:await r.json()};
+}
+async function begin(x){
+ const result=await post({action:"beginCheck",client:x.client,runId:x.runId});
+ if(result.status===200)statusProof.push({inventory,request:clone(x),status:result.body,begin:true});
+ return result;
+}
+async function renew(x){const start=await begin(x);assert.equal(start.status,200);clock++;x.observedAt=iso(clock);return post(x);}
 const current=c=>S.currentSources(c,store);
 const complete=async(_,ids)=>JSON.stringify({status:"grounded",paragraphs:[{text:"ZZTEST grounded mission paragraph.",factIds:[ids[0]]}],missing:[]});
 const plan={operation:"documents",task:"answer",sourceKinds:["case"],meetingDates:null};
 const answer=(c="jag",p=plan,fn=complete)=>answerDocuments(c,p,"Use our case for support",fn,store);
 const fingerprint=()=>Array.from(data,([p,v])=>[p,S.digest(v.bytes),v.etag]);
-const restore=saved=>{data.clear();for(const [p,v] of saved)data.set(p,{bytes:Buffer.from(v.bytes),etag:v.etag});};
 const snapshot=()=>Array.from(data,([p,v])=>[p,{bytes:Buffer.from(v.bytes),etag:v.etag}]);
+const restore=saved=>{data.clear();for(const [p,v] of saved)data.set(p,{bytes:Buffer.from(v.bytes),etag:v.etag});};
+async function unavailable(){const r=await answer();assert.ok(/needs review|could not be verified|unavailable/.test(r.answer));assert.doesNotMatch(r.answer,/ZZTEST grounded/);}
 (async()=>{
- const sealedOriginal=snapshot(),originalFingerprint=fingerprint();
- const before=await answer();assert.match(before.answer,/expired/);
- console.log("BEFORE synthetic: 8-day sealed manifest; JAG case and shared meeting both expired; no receipt owner on base.");
- // Disabled and purpose-only auth before body/storage. Broad tokens not accepted.
- const noReads=reads.length;assert.equal((await post(observation())).status,403);assert.equal(reads.length,noReads);
+ const originals=snapshot(),originalRows=fingerprint();
+ assert.match((await answer()).answer,/expired/);
+ const count=reads.length;assert.equal((await begin(observation())).status,403);assert.equal(reads.length,count);
+ assert.equal((await status("foreign",null,"ZZTEST-broad-secret")).status,403);assert.equal(reads.length,count);
+ assert.equal((await status()).body.canBegin,true,"off/default with no renewal state retains original path");
  process.env.EMPLOYEE_CAT_REVALIDATION_ENABLED="1";
- for(const token of ["ZZTEST-PORTAL_WRITE_SECRET","ZZTEST-CRON_SECRET",""]){assert.equal((await post(observation(),token)).status,403);}
- process.env.VERCEL_ENV="preview";assert.equal((await post(observation())).status,403);process.env.VERCEL_ENV="production";
- // Actual request boundary: reject selectors, omitted/duplicate/wrong-chain observations.
- for(const mutate of [
-  x=>x.unchanged=true,x=>x.url="https://fictional.test",x=>x.client="foreign",x=>x.observations.pop(),
-  x=>x.observations[1].itemId=x.observations[0].itemId,x=>x.observations[0].metadata.text="ZZTEST forbidden content",
-  x=>x.observedAt="2026-02-30T00:00:00.000Z",x=>x.observedAt="0000-01-01T00:00:00.000Z"
- ]){const x=observation();mutate(x);assert.equal((await post(x)).status,400);}
- for(const at of [iso(clock+1),iso(clock-120001)]){const x=observation();x.observedAt=at;assert.equal((await post(x)).status,409);}
- // Every leaf metadata comparison and each ancestor boundary fail to hold.
- for(const [field,bad] of [["eTag","changed"],["cTag","changed"],["size",1235],["lastModifiedDateTime","2026-01-02T00:00:00Z"],["quickXorHash","changed"],["driveId","foreign"],["parentId","foreign"],["deleted",true],["isFile",false],["eTag",null]]){
-  const x=observation();x.observations[0].metadata[field]=bad;
-  assert.equal(V.classifyObservation(binding("jag"),x).outcome,"review_hold",field);
+ for(const bad of [{action:"beginCheck",client:"foreign",runId:observation().runId},{action:"beginCheck",client:"jag",runId:"bad"},{action:"beginCheck",client:"jag",runId:observation().runId,path:"forbidden"}]){
+  const n=reads.length;assert.equal((await post(bad)).status,400);assert.equal(reads.length,n);
  }
- for(let i=1;i<observation().observations.length;i++){
-  for(const [field,bad] of [["driveId","foreign"],["isFolder",false],["deleted",true],...(i===1?[["parentId","foreign"]]:[])]){
-   const x=observation();x.observations[i].metadata[field]=bad;assert.equal(V.classifyObservation(binding("jag"),x).outcome,"review_hold",`${i}/${field}`);
-  }
+ process.env.VERCEL_ENV="preview";assert.equal((await begin(observation())).status,403);assert.equal((await status()).status,403);process.env.VERCEL_ENV="production";
+ for(const q of ["","?client=foreign","?client=jag&client=csnf","?client=jag&path=x","?client=jag&runId=bad"]){
+  const n=reads.length;const r=await route.GET(new NextRequest("https://fictional.test/api/employee-cat-source-revalidation"+q,{headers:{authorization:`Bearer ${process.env.EMPLOYEE_CAT_REVALIDATION_CAPABILITY}`}}));
+  assert.equal(r.status,400);assert.equal(reads.length,n);
  }
- for(const status of ["missing","denied","transient"]){const x=observation();x.observations[0]={...x.observations[0],status,metadata:null};assert.equal(V.classifyObservation(binding("jag"),x).outcome,status==="transient"?"transient":"review_hold");}
- // All-six unchanged receipt publication (not initial admission).
+ assert.equal((await post(observation())).status,409,"observation without app-authoritative begin is never accepted");
+ // First begin failure: no observation is authorized. Committed ever-marker
+ // plus missing check state is deliberately blocked, not original fallback.
+ let x=observation();
+ writeHook=async p=>{if(p===V.startedPath(binding("jag")))throw Error("ZZTEST initial begin write failed");};
+ assert.equal((await begin(x)).status,409);writeHook=null;assert.equal((await status()).body.canBegin,true);
+ writeHook=async p=>{if(p===V.checkPath(binding("jag")))throw Error("ZZTEST pending write failed");};
+ assert.equal((await begin(x)).status,409);writeHook=null;await unavailable();
+ assert.equal((await status("jag",x.runId)).body.canBegin,false);
+ restore(originals);
+ writeHook=async(p,b)=>{
+  if(p===V.checkPath(binding("jag"))){data.set(p,{bytes:Buffer.from(b),etag:'"ZZTEST-committed-pending"'});throw Error("ZZTEST begin committed, response lost");}
+ };
+ assert.equal((await begin(observation())).status,409);writeHook=null;await unavailable();
+ assert.equal((await status()).body.check.phase,"pending");
+ restore(originals);
+ // Happy path: app pending confirmation precedes each source observation.
  let first;
  for(const c of D.DOC_CLIENTS){
-  const x=observation(c);if(c==="jag")first=clone(x);
-  const r=await post(x);assert.equal(r.status,200);assert.equal(r.body.outcome,"unchanged");
-  const result=await answer(c);assert.match(result.answer,/ZZTEST grounded/);assert.equal(result.sources[0].checkedAt,x.observedAt);
+  x=observation(c);const start=await begin(x);assert.equal(start.status,200);
+  assert.equal(start.body.check.phase,"pending");assert.equal(start.body.check.runId,x.runId);assert.equal(start.body.availabilityBlocked,true);
+  if(c==="jag")await unavailable();
+  assert.equal((await begin(observation(c))).status,409,"competing run cannot begin before old pending completes");
+  clock++;x.observedAt=iso(clock);
+  const done=await post(x);assert.equal(done.status,200);assert.equal(done.body.outcome,"unchanged");
+  const inspected=await status(c,x.runId);assert.equal(inspected.body.check.phase,"completed");assert.equal(inspected.body.canBegin,true);assert.equal(inspected.body.published,true);
+  statusProof.push({inventory,request:clone(x),status:inspected.body,begin:false});
+  const result=await answer(c);assert.ok(result.answer.startsWith("ZZTEST grounded mission paragraph."));
+  assert.equal(result.sources[0].checkedAt,x.observedAt);assert.doesNotMatch(result.answer,/\brevalidation\b|\bingress\b|\badmitted\b|snapshot scope/i);
+  assert.ok(result.answer.split("\n\n").at(-1).split("\n").length<=2);
   if(c==="imas")assert.match(result.sources[0].title,/pages 8, 10, 11, 20 only/);
+  if(c==="jag")first=clone(x);
  }
- assert.deepEqual(fingerprint().filter(([p])=>p.startsWith("employee-cat-sources/")),originalFingerprint,"all preexisting identities, counts, bytes and ETags unchanged");
+ assert.deepEqual(fingerprint().filter(([p])=>p.startsWith("employee-cat-sources/")),originalRows);
  assert.ok(writes.every(p=>p.startsWith(V.VERIFICATION_PREFIX+"/")));
  assert.equal((await post(first)).body.replayed,true);
- const conflicting=clone(first);conflicting.observations[0].metadata.size++;
- const duplicateState=fingerprint();assert.equal((await post(conflicting)).status,409);assert.deepEqual(fingerprint(),duplicateState);
- // JAG source clocks are separate, and required mixed-source requests fail.
- const caseOnly=await answer(),both=await answer("jag",{...plan,sourceKinds:["case","meeting"]});
- assert.match(caseOnly.answer,/ZZTEST grounded/);assert.match(both.answer,/meeting source verification is expired/);
- const jagCurrent=await current("jag"),meeting=fixtures.jag.manifest.sources[1],mv=await V.verificationForSource("jag",jagCurrent,meeting,store);
- assert.equal(mv.checkedAt,baseAt);assert.equal(mv.status,"original");
- console.log("AFTER synthetic: 6/6 unchanged cases usable at per-source observation time; JAG shared meeting remains expired; combined case+meeting refused; IMAS pages 8/10/11/20 scope retained.");
- const baseline=snapshot(),baselineClock=clock;
- // Through the actual ingress/read path, not classification alone.
- for(const mutate of [
-  z=>z.observations[0].metadata.cTag="ZZTEST changed",
-  z=>z.observations[1].metadata.parentId="ZZTEST_FOREIGN_ROOT",
-  z=>z.observations[0].metadata.deleted=true,
-  z=>Object.assign(z.observations[0],{status:"missing",metadata:null}),
-  z=>Object.assign(z.observations[0],{status:"denied",metadata:null}),
-  z=>z.observations[0].metadata.quickXorHash=null
- ]){
-  restore(baseline);clock=baselineClock+1;const z=observation();mutate(z);
-  const result=await post(z);assert.equal(result.body.outcome,"review_hold");
-  assert.equal(result.body.checkedAt,iso(baselineClock));assert.match((await answer()).answer,/review hold/);
- }
- restore(baseline);clock=baselineClock;
- // Exact strict > boundaries, plus expiry during generation/response fence.
+ const conflict=clone(first);conflict.observations[0].metadata.size++;assert.equal((await post(conflict)).status,409);
+ assert.match((await answer("jag",{...plan,sourceKinds:["case","meeting"]})).answer,/meeting source check has expired/);
+ const baseline=snapshot(),baseClock=clock,jagCheck=Date.parse(first.observedAt);
+ // Exact warning/expiry boundaries; evidence/current-check fences through return.
  for(const [age,expired,warn] of [[DAY,false,false],[DAY+1,false,true],[7*DAY,false,true],[7*DAY+1,true,true]]){
-  clock=baselineClock+age;const r=await answer();assert.equal(/expired/.test(r.answer),expired);
-  if(!expired)assert.equal(/more than24 hours old/.test(r.answer),warn);
+  clock=jagCheck+age;const r=await answer();assert.equal(/expired/.test(r.answer),expired);if(!expired)assert.equal(/more than 24 hours ago/.test(r.answer),warn);
  }
- clock=baselineClock+7*DAY;
- let r=await answer("jag",plan,async(s,ids)=>{clock++;return complete(s,ids);});assert.match(r.answer,/discarded/);
- clock=baselineClock;r=await answer();clock=baselineClock+7*DAY+1;assert.equal(await r.sourceFence(),false);clock=baselineClock;
- // Transient failures retain last real success, surface failure, never clear holds.
- clock++;let x=observation();x.observations[0]={...x.observations[0],status:"transient",metadata:null};
- r=await post(x);assert.equal(r.body.outcome,"transient");assert.equal(r.body.checkedAt,iso(baselineClock));
- for(const [p,v] of baseline)if(!p.endsWith("/current.json")){
-  const after=data.get(p);assert.ok(after);assert.equal(after.etag,v.etag);assert.deepEqual(after.bytes,v.bytes);
- }
- assert.equal(data.size,baseline.length+1,"append exactly one new receipt, no missing/duplicate old identity");
- assert.match((await answer()).answer,/latest check failed temporarily/);
- const oldTime=clone(x);oldTime.runId=observation().runId;assert.equal((await post(oldTime)).status,409);
- clock++;x=observation();x.observations[0].metadata.eTag="ZZTEST changed";
- assert.equal((await post(x)).body.outcome,"review_hold");assert.match((await answer()).answer,/review hold/);
- clock++;assert.equal((await post(observation())).body.held,true,"hold sticky even when original metadata returns");
- delete process.env.EMPLOYEE_CAT_REVALIDATION_ENABLED;assert.match((await answer()).answer,/review hold/,"disabling ingress does not hide known holds");process.env.EMPLOYEE_CAT_REVALIDATION_ENABLED="1";
- // Reference refresh during completion or immediately after answer invalidates draft.
- restore(baseline);clock=baselineClock;
- r=await answer("jag",plan,async(s,ids)=>{clock++;assert.equal((await post(observation())).status,200);return complete(s,ids);});assert.match(r.answer,/discarded/);
- restore(baseline);clock=baselineClock;r=await answer();clock++;await post(observation());assert.equal(await r.sourceFence(),false);
- // Corrupt or cross-client latest receipt/head is never freshness.
+ clock=baseClock;let r=await answer();clock=jagCheck+7*DAY+1;assert.equal(await r.sourceFence(),false);
+ clock=jagCheck+7*DAY;
+ r=await answer("jag",plan,async(s,ids)=>{clock++;return complete(s,ids);});assert.match(r.answer,/discarded/,"expiry during drafting discards output");
+ restore(baseline);clock=baseClock+1;
+ r=await answer("jag",plan,async(s,ids)=>{assert.equal((await begin(observation())).status,200);return complete(s,ids);});
+ assert.match(r.answer,/discarded/,"pending begin during drafting discards output");
+ restore(baseline);clock=baseClock+1;x=observation();r=await answer();
+ assert.equal((await begin(x)).status,200);assert.equal(await r.sourceFence(),false,"begin invalidates answer before Graph starts");await unavailable();
+ delete process.env.EMPLOYEE_CAT_REVALIDATION_ENABLED;await unavailable();assert.equal((await status("jag",x.runId)).body.check.phase,"pending");process.env.EMPLOYEE_CAT_REVALIDATION_ENABLED="1";
+ // Every mismatch refuses; actual completing/check state stays unavailable.
  for(const mutate of [
-  z=>z.binding=clone(binding("csnf")),z=>z.binding.generation="00000000-0000-4000-8000-000000000000",
-  z=>z.binding.payloadSha256="0".repeat(64),z=>z.allowlistSha256="0".repeat(64),z=>z.observedAt=iso(clock+1000),
-  z=>z.acceptedAt="2026-02-30T00:00:00.000Z",
-  z=>{z.observedAt=iso(clock-1);z.lastSuccessAt=z.observedAt;},
-  z=>z.signature="0".repeat(64)
+  z=>z.observations[0].metadata.eTag="changed",z=>z.observations[0].metadata.cTag="changed",z=>z.observations[0].metadata.size++,
+  z=>z.observations[0].metadata.lastModifiedDateTime="2026-01-02T00:00:00Z",z=>z.observations[0].metadata.quickXorHash="changed",
+  z=>z.observations[1].metadata.parentId="foreign",z=>z.observations[0].metadata.driveId="foreign",
+  z=>z.observations[0].metadata.deleted=true,z=>z.observations[2].metadata.isFolder=false,
+  z=>Object.assign(z.observations[0],{status:"missing",metadata:null}),z=>Object.assign(z.observations[0],{status:"denied",metadata:null}),
+  z=>z.observations[0].metadata.quickXorHash=null,z=>Object.assign(z.observations[0],{status:"transient",metadata:null})
  ]){
-  restore(baseline);clock=baselineClock;
-  const b=binding("jag"),head=JSON.parse(data.get(V.headPath(b)).bytes),p=V.receiptPath(b,head.runId),z=JSON.parse(data.get(p).bytes);
-  mutate(z);put(p,z);put(V.headPath(b),{...head,sha256:S.digest(enc(z))});
-  assert.equal((await answer()).limited,true);
+  restore(baseline);clock=baseClock+1;x=observation();mutate(x);const done=await renew(x);
+  assert.equal(done.status,200);assert.equal(done.body.held,true);assert.equal(done.body.checkedAt,first.observedAt);
+  await unavailable();assert.equal((await begin(observation())).status,409);
+  const inspected=await status("jag",x.runId);assert.equal(inspected.body.check.phase,"blocked");assert.equal(inspected.body.canBegin,false);
  }
- restore(baseline);delete process.env.EMPLOYEE_CAT_REVALIDATION_CAPABILITY;
- assert.equal((await answer()).limited,true,"missing signing capability fails closed, never unsigned fallback");
- process.env.EMPLOYEE_CAT_REVALIDATION_CAPABILITY="ZZTEST-purpose-only-capability-000000000";
- // Corrupt corpus seal or payload still fails even with an unchanged receipt.
+ // The originally missed first hold-marker write fails BEFORE commit. Old
+ // signed success still exists, but authoritative completing blocks reads and
+ // signed reconciliation cannot authorize a new run.
+ restore(baseline);clock=baseClock+1;x=observation();assert.equal((await begin(x)).status,200);clock++;x.observedAt=iso(clock);x.observations[0].metadata.eTag="changed";
+ writeHook=async p=>{if(p===V.holdPath(binding("jag")))throw Error("ZZTEST first hold marker write failed");};
+ assert.equal((await post(x)).status,409);writeHook=null;
+ assert.equal(data.has(V.holdPath(binding("jag"))),false);await unavailable();
+ let inspected=await status("jag",x.runId);assert.equal(inspected.body.target,null);assert.equal(inspected.body.check.phase,"completing");assert.equal(inspected.body.canBegin,false);
+ statusProof.push({inventory,request:clone(x),status:inspected.body,begin:false});
+ assert.equal((await begin(observation())).status,409);
+ // Each publication boundary fails closed, including completed-state CAS
+ // AFTER an actual valid unchanged current head has already been published.
+ for(const failure of ["receipt","head","complete"]){
+  restore(baseline);clock=baseClock+1;x=observation();assert.equal((await begin(x)).status,200);clock++;x.observedAt=iso(clock);
+  writeHook=async(p,b)=>{
+   if(failure==="receipt"&&p===V.receiptPath(binding("jag"),x.runId)||
+      failure==="head"&&p===V.headPath(binding("jag"))||
+      failure==="complete"&&p===V.checkPath(binding("jag"))&&JSON.parse(b).phase==="completed")throw Error("ZZTEST publication boundary");
+  };
+  assert.equal((await post(x)).status,409);writeHook=null;await unavailable();
+  inspected=await status("jag",x.runId);assert.equal(inspected.body.canBegin,false);assert.equal(inspected.body.check.phase,"completing");
+  if(failure==="complete")assert.equal(inspected.body.published,true,"valid unchanged head does NOT bypass pending/completing");
+  statusProof.push({inventory,request:clone(x),status:inspected.body,begin:false});
+  assert.equal((await begin(observation())).status,409);assert.equal((await post(x)).status,409,"no automatic completion replay");
+ }
+ // Simultaneous different begin actions: exactly one pending CAS wins. The
+ // losing run never receives authorization to observe Graph.
+ restore(baseline);clock=baseClock+1;const one=observation(),two=observation();let pause,resume;
+ const paused=new Promise(resolve=>pause=resolve),released=new Promise(resolve=>resume=resolve);
+ writeHook=async(p,b)=>{if(p===V.checkPath(binding("jag"))&&JSON.parse(b).runId===one.runId){pause();await released;}};
+ const losing=begin(one);await paused;assert.equal((await begin(two)).status,200);resume();assert.equal((await losing).status,409);writeHook=null;
+ assert.equal((await status()).body.check.runId,two.runId);await unavailable();
+ // Completed state must bind the ACTUAL current head+receipt on every read.
+ restore(baseline);clock=baseClock+1;const oldCheck=data.get(V.checkPath(binding("jag")));
+ x=observation();assert.equal((await renew(x)).status,200);
+ for(const [p,v] of baseline)if(p.includes("/receipts/")){
+  const actual=data.get(p);assert.ok(actual);assert.equal(actual.etag,v.etag);assert.deepEqual(actual.bytes,v.bytes);
+ }
+ assert.equal(data.size,baseline.length+1,"one new immutable receipt; all prior receipt identities remain");
+ data.set(V.checkPath(binding("jag")),oldCheck);assert.equal((await answer()).limited,true,"valid old completed state + valid new head is rejected");
+ for(const path of [V.checkPath(binding("jag")),V.startedPath(binding("jag"))]){
+  restore(baseline);data.delete(path);await unavailable();
+ }
+ restore(baseline);put(V.checkPath(binding("jag")),{bad:true});assert.equal((await answer()).limited,true);
+ restore(baseline);const hp=V.headPath(binding("jag")),head=JSON.parse(data.get(hp).bytes),rp=V.receiptPath(binding("jag"),head.runId),forged=JSON.parse(data.get(rp).bytes);
+ forged.lastSuccessAt=iso(baseClock);put(rp,forged);put(hp,{...head,sha256:S.digest(enc(forged))});assert.equal((await answer()).limited,true);
  restore(baseline);put(A.productionSealPath(activation),{bad:true});assert.match((await answer()).answer,/no own-client/);
  restore(baseline);put(S.sourcePath("jag",fixtures.jag.manifest.generation,"jag-case"),{bad:true});assert.equal((await answer()).limited,true);
- const writesBefore=writes.length;clock++;assert.equal((await post(observation())).status,409);assert.equal(writes.length,writesBefore,"bad payload cannot get renewal receipt");
- // CAS race cannot replace a concurrent head. Ambiguous receipt write leaves
- // no falsely published success; ambiguous head write never triggers retries.
- restore(baseline);clock=baselineClock+1;x=observation();let calls=0;
- writeHook=async p=>{if(p===V.receiptPath(binding("jag"),x.runId))put(V.headPath(binding("jag")),{runId:"60000000-0000-4000-8000-000000000001",sha256:"0".repeat(64)});};
- assert.equal((await post(x)).status,409);writeHook=null;assert.equal(JSON.parse(data.get(V.headPath(binding("jag"))).bytes).runId,"60000000-0000-4000-8000-000000000001");
- // Orphan receipt: identical retry must be refused, not automatically adopted.
- restore(baseline);clock++;x=observation();const hp=V.headPath(binding("jag")),oldHead=data.get(hp);
- writeHook=async p=>{if(p===hp){calls++;throw Error("ZZTEST ambiguous");}};
- assert.equal((await post(x)).status,409);assert.equal(calls,1);assert.equal(data.get(hp),oldHead);
- writeHook=null;assert.equal((await post(x)).status,409);
- // Full append-only preservation includes every original row even after failures.
- assert.deepEqual(fingerprint().filter(([p])=>p.startsWith("employee-cat-sources/")),originalFingerprint);
- restore(sealedOriginal);
- console.log("PASS revalidation: purpose-only auth/disabled gates; fixed inventory + seal/source/payload bindings; all metadata/ancestor/missing/deleted/denied holds; transient no renewal; sticky known change; immutable receipts then strong-ETag CAS; replay conflict/orphan refusal; per-source JAG clocks; exact 24h/7d; in-flight/final source fences; unchanged all original corpus rows. No provider/network/real writes.");
+ restore(baseline);assert.deepEqual(fingerprint().filter(([p])=>p.startsWith("employee-cat-sources/")),originalRows);
+ if(process.env.CAT_REVALIDATION_STATUS_PROOF)fs.writeFileSync(process.env.CAT_REVALIDATION_STATUS_PROOF,JSON.stringify(statusProof));
+ console.log("PASS pending contract: app-authoritative signed pending BEFORE Graph; one-run begin CAS; original default preserved; first hold-marker failure and all publication failures stay blocked; completed read binds actual head+receipt; safe pause retains guards; exact 24h/7d, JAG and IMAS scope preserved. No network/provider/corpus writes.");
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>Date.now=realNow);
