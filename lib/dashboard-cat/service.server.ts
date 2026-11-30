@@ -9,6 +9,8 @@ import { topicsFor } from "@/lib/dashboard-help";
 import { buildAssistantPrompt, retrieve, fallbackAnswer } from "./knowledge.server";
 import { retrieveWebsite } from "./website-knowledge.server";
 import type { AssistantRequest, ChatMessage } from "./protocol";
+import { executePeriodGiving, renderPeriodGiving, trustedPeriodClock } from "./period-giving";
+import { pvasCanonicalEnabled } from "@/lib/portal-v2/pvas-canonical";
 
 const usd = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
 /** A bounded text view. Totals are never inferred from these partial rows. */
@@ -42,10 +44,10 @@ async function complete(client: PortalClient, system: string, messages: ChatMess
   } catch { return null; } finally { clearTimeout(timer); }
 }
 
-async function answerWithinDeadline(client: PortalClient, body: AssistantRequest, deadline: number, planningDeadline: number) {
+async function answerWithinDeadline(client: PortalClient, body: AssistantRequest, deadline: number, planningDeadline: number, clock: ReturnType<typeof trustedPeriodClock>) {
   const question = body.messages[body.messages.length - 1].content;
   // Planning sees user intent only: no assistant prose, donor file, credentials or client selector.
-  const planned = await complete(client, `${PLANNER_SYSTEM}\nCurrent employee dashboard: ${client.toUpperCase()}. Current selectedRecordId: ${body.recordId ?? "none"}.`,
+  const planned = await complete(client, `${PLANNER_SYSTEM}\n${clock.context}\nCurrent employee dashboard: ${client.toUpperCase()}. Current selectedRecordId: ${body.recordId ?? "none"}.`,
     body.messages.filter(m=>m.role === "user"), "plan", planningDeadline);
   const plan = planned ? parsePlan(planned) : null;
   if (!plan) return { answer: "CAT could not validate a supported read-only query for that question. No data query was executed. Please rephrase with the fields and filters you need, or use Reports. This is not a dashboard access denial.", limited: true };
@@ -53,12 +55,17 @@ async function answerWithinDeadline(client: PortalClient, body: AssistantRequest
   const intentProblem = planIntentProblem(plan, body.messages.filter(m=>m.role === "user").map(m=>m.content));
   if (intentProblem) return { answer: `No dashboard data query was executed. Please clarify: ${intentProblem}`, limited: false };
   if (plan.operation !== "knowledge") {
-    const verifiedText = await complete(client, `${verificationPrompt(plan)}\nCurrent employee dashboard: ${client.toUpperCase()}. Current selectedRecordId: ${body.recordId ?? "none"}.`,
+    const verifiedText = await complete(client, `${verificationPrompt(plan)}\n${clock.context}\nCurrent employee dashboard: ${client.toUpperCase()}. Current selectedRecordId: ${body.recordId ?? "none"}.`,
       body.messages.filter(m=>m.role === "user"), "plan", planningDeadline);
     const verified = verifiedText ? parsePlan(verifiedText) : null;
     if (!verified || Date.now() >= planningDeadline) return { answer: "CAT could not independently verify that this query includes every requested condition within its time budget. No dashboard data query was executed. Please simplify or use Reports.", limited: true };
     if (verified.operation === "clarify" || verified.operation === "unsupported") return { answer: `No dashboard data query was executed. ${verified.operation === "clarify" ? "Please clarify" : "Unsupported read-only request"}: ${verified.reason}`, limited: false };
     if (!identicalPlan(plan, verified)) return { answer: "CAT’s independent completeness check did not confirm the exact same fields, filters and selection. No dashboard data query was executed. Please restate the complete query or use Reports.", limited: true };
+  }
+  if (plan.operation === "periodGiving") {
+    const view = await readCurrentDashboardExportView(client);
+    const result = executePeriodGiving(client, plan, view, buildReportRows(view.data,view.state,view.tracking), clock, body.recordId, pvasCanonicalEnabled(client));
+    return { answer: renderPeriodGiving(client,plan,result), limited: false };
   }
   if (plan.operation === "query" || plan.operation === "details") {
     const view = await readCurrentDashboardExportView(client);
@@ -90,11 +97,12 @@ async function answerWithinDeadline(client: PortalClient, body: AssistantRequest
 
 /** Route maxDuration is60s. Reserve headroom and a single fresh read after both model checks.
  * budgetMs is an internal synthetic-test seam; the browser cannot supply it. */
-export async function answerDashboardQuestion(client: PortalClient, body: AssistantRequest, budgetMs = 50_000) {
+export async function answerDashboardQuestion(client: PortalClient, body: AssistantRequest, budgetMs = 50_000, now = new Date()) {
   const budget = Math.min(50_000, Math.max(1, budgetMs)), deadline = Date.now() + budget;
   const planningDeadline = deadline - Math.min(10_000, Math.max(1, Math.floor(budget / 5)));
+  const clock = trustedPeriodClock(now);
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    return await Promise.race([answerWithinDeadline(client, body, deadline, planningDeadline), new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(new Error("CAT request deadline")),budget);})]);
+    return await Promise.race([answerWithinDeadline(client, body, deadline, planningDeadline, clock), new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(new Error("CAT request deadline")),budget);})]);
   } finally { if (timer) clearTimeout(timer); }
 }
