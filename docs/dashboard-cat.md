@@ -200,3 +200,36 @@ index source-coded D3/E26/F22=51 plus10 unprefixed qualifying amounts; separate
 High Wealth view52 has a source-row discrepancy. Those are reconciliation inputs,
 not independent final CAT acceptance. Report parser and source High Wealth helper
 remain unchanged and should be a separately scoped consistency fix if desired.
+
+
+## Assigned prospect count + named listing and follow-up
+
+The exact combined question “how many prospects have assigned solicitors, who
+are they and who is assigned?” bypasses AI and returns count plus prospect name,
+primary and secondary solicitor directly. `assignments.ts` uses the complete
+`readCurrentDashboardExportView().projection.index` with the same `portfolioModel`
+/ `isCampaignProspect` owner as Campaign Prospects/Portfolio: either effective
+assignment, each prospect once even with both columns, all statuses, manual
+clears/secondary overrides and merge/delete identity retained. No source-only
+portfolio, screened pool, Campaign Ask or assistant-generated list supplies facts.
+
+Narrow follow-ups such as “who are the prospects?” resolve only a preceding
+USER assignment-list question in validated chat history. Assistant messages,
+previous answer names/IDs and browser selected recordId are never facts or filters.
+An intervening different user question ends that context; generic “who” without
+it does not mean assignments. Every accepted follow-up re-reads the current
+authorized client view. Unsupported extra filters ask for clarification rather
+than executing arbitrary selection text.
+
+The answer gives full count and actual shown count. At most50 rows and6000 row
+characters are displayed (long individual fields shortened), with explicit
+truncation and Campaign Prospects → All solicitors / Portfolio → All assigned
+prospects controls for the complete selection/download. All three normal-length
+rows fit without truncation. There is no provider call or donor-file AI dump.
+
+`node scripts/test-dashboard-cat-assignments.cjs` composes actual
+currentRecordProjection and portfolio owners through all six CAT routes, testing
+combined question, named rows/both columns, user-only follow-up, fresh source
+change, forged assistant/foreign IDs, absent/interrupted context, unique/either
+assignments, clear/merge/delete/all statuses, bounded201 rows, source failure,
+auth-before-read and post-read recheck. Synthetic fixtures only.

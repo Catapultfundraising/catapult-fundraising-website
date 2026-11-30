@@ -1,5 +1,6 @@
 import "server-only";
 import { dashboardCoverage } from "./chart";
+import { assignmentListIntent, assignedProspectAnswer } from "./assignments";
 import { capacityCountIntent, capacityCount } from "./capacity";
 import { buildReportRows } from "@/lib/portal-v2/report-route";
 import { PORTAL_V2, campaignByLevel, type PortalClient } from "@/lib/portal-v2/clients";
@@ -52,6 +53,12 @@ export async function answerDashboardQuestion(client: PortalClient, body: Assist
     const scope = capacity.assigned ? "assigned Campaign Prospects" : "prospects in the full current file";
     return { answer: `${client.toUpperCase()}: ${result.count.toLocaleString("en-US")} ${scope} have recorded giving capacity of ${usd(capacity.threshold)} or more.\n\nCounted all ${result.total.toLocaleString("en-US")} current records${capacity.assigned ? " with an effective primary or secondary solicitor" : ", assigned or not"}, across all statuses. ${result.unknown.toLocaleString("en-US")} have blank or unreadable capacity and are not counted.\n\nThis uses current capacity text, including staff edits and DonorSearch letter-coded bands, with an inclusive range lower bound—not a midpoint. Merged/deleted records and separate PIR-reference values are excluded. This is giving capacity, not personal net worth, Campaign Ask, lifetime giving or gift-chart coverage.`, limited: false };
 
+  }
+  const assignments = assignmentListIntent(body.messages);
+  if (assignments) {
+    if (assignments === "clarify") return { answer: 'I can list all current prospects with either solicitor assigned, including their primary and secondary solicitors. Ask “Which prospects have assigned solicitors?” For a named-solicitor selection, open Portfolio or Campaign Prospects and choose that solicitor.', limited: false };
+    const view = await readCurrentDashboardExportView(client);
+    return { answer: assignedProspectAnswer(client, view.projection.index), limited: false };
   }
   const idMatch = /\bcptid\s*[:#]?\s*([1-9]\d{0,9})\b/i.exec(question);
   const selectedId = idMatch ? Number(idMatch[1]) : body.recordId;
