@@ -81,7 +81,7 @@ assert.equal(run(base({scope:"selected"})).clarify.includes("Open"),true);
 assert.match(run(base({groups:[group(f("cptid","eq",100))]})).unavailable,/not zero giving/);
 assert.match(run(base({groups:[group(f("cptid","eq",5))]})).total.toString(),/^0$/,"known zero-net history remains known, not unavailable");
 assert.match(renderPeriodGiving("jag",base(),result),/not a complete donor count/);
-assert.match(renderPeriodGiving("jag",base(),result),/not treated as zero/);
+assert.match(renderPeriodGiving("jag",base(),result),/not counted as giving zero/);
 assert.match(renderPeriodGiving("jag",base(),result),/calendar 2025/);
 assert.equal(run(base({period:{basis:"calendar",year:2024}})).rows.find(r=>r.cptid===12).cents,BigInt(1200));
 for(const client of ["baq","imas"])assert.match(run(base(),client).unavailable,/Unavailable history is not zero/);
@@ -152,14 +152,14 @@ const req=(messages)=>new NextRequest("https://fictional.test/api/jag-data-assis
  }
  activeView=makeView();reply=JSON.stringify(base({threshold:amount("gt","1000.00")}));const route=dashboardAssistantRoute("jag",async()=>true,(c,b)=>require("../lib/dashboard-cat/service.server.ts").answerDashboardQuestion(c,b,50000,new Date("2026-11-30T18:00:00Z")));
  const answer=await(await route.POST(req([user("How many donors gave last year?"),assistant("FOREIGN FACT"),user("how do you train board members?"),assistant("FOREIGN GUIDANCE"),user("how manybdonors gave more than $1k last year?")]))).json();
- assert.match(answer.answer,/3 confirmed donors/);assert.doesNotMatch(JSON.stringify(calls.at(-1)),/FOREIGN FACT|FOREIGN GUIDANCE|ZZTEST 1/);
+ assert.match(answer.answer,/3 donors/);assert.doesNotMatch(JSON.stringify(calls.at(-1)),/FOREIGN FACT|FOREIGN GUIDANCE|ZZTEST 1/);
  assert.match(calls.at(-1).system,/"latestRequest":"how manybdonors gave more than \$1k last year\?"/);
  assert.deepEqual(calls.at(-1).messages.map(m=>m.content),["how manybdonors gave more than $1k last year?"],"new data questions use latest intent; only signed server state carries filters");
  // Reproduce the genuine production plan: correct explicit resolution of "last year".
  reply=JSON.stringify(base({period:{basis:"calendar",year:2025},threshold:amount("gt","1000.00")}));reviewer=JSON.stringify(base({threshold:amount("gt","1000.00")}));
  const relativeBefore=reads,relativeCalls=calls.length;
  const relative=await(await route.POST(req([user("How many donors gave more than $1k last year?")]))).json();
- assert.match(relative.answer,/3 confirmed donors/,"clock-equivalent relative plan must not fail strict-null guard");
+ assert.match(relative.answer,/3 donors/,"clock-equivalent relative plan must not fail strict-null guard");
  assert.equal(reads,relativeBefore+1,"one fresh read after canonical review");
  assert.equal(JSON.parse(calls[relativeCalls+1].system.split("PROPOSED PLAN DATA:\n")[1].split("\nTrusted current Pacific date:")[0]).period.year,null,"independent reviewer sees canonical relative plan");
  for(const [period,question] of [
@@ -186,7 +186,7 @@ const req=(messages)=>new NextRequest("https://fictional.test/api/jag-data-assis
  assert.equal(reads,detailBefore+1);assert.match(annualDetail.answer,/\$1,000\.00/);assert.match(annualDetail.answer,/CPTID 2/);assert.match(annualDetail.answer,/calendar 2025/);
  reply=JSON.stringify(base({threshold:amount("gte","1000.00")}));
  const inclusiveBefore=reads,inclusive=await(await route.POST(req([user("How many donors gave at least $1,000 last year, and who are they?")]))).json();
- assert.equal(reads,inclusiveBefore+1,"complete inclusive restatement gets one fresh read; signed refinement has its own focused gate");assert.match(inclusive.answer,/4 confirmed donors/);assert.match(inclusive.answer,/ZZTEST 2/);
+ assert.equal(reads,inclusiveBefore+1,"complete inclusive restatement gets one fresh read; signed refinement has its own focused gate");assert.match(inclusive.answer,/4 donors/);assert.match(inclusive.answer,/ZZTEST 2/);
  activeView=pv;reply=JSON.stringify(base({period:{basis:"fiscal",year:2026}}));
  const pvRoute=dashboardAssistantRoute("pvas",async()=>true,(c,b)=>require("../lib/dashboard-cat/service.server.ts").answerDashboardQuestion(c,b,50000,new Date("2026-11-30T18:00:00Z")));
  const fiscal=await(await pvRoute.POST(req([user("How many donors gave in FY2026?")]))).json();assert.match(fiscal.answer,/fiscal|FY/i);assert.doesNotMatch(fiscal.answer,/explicit year/);activeView=makeView();reply=JSON.stringify(base({threshold:amount("gt","1000.00")}));

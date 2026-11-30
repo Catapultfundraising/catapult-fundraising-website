@@ -1,3 +1,4 @@
+import { selectionWords } from "./presentation";
 /** Historical recorded-giving aggregation only. No cash inference or write capability. */
 import type { PeriodGivingPlan, ReadPlan } from "./semantic";
 import { executePlan } from "./semantic";
@@ -117,14 +118,15 @@ export function executePeriodGiving(client: PortalClient, plan: PeriodGivingPlan
 export function renderPeriodGiving(client: string, plan: PeriodGivingPlan, result: ReturnType<typeof executePeriodGiving>) {
     if ("unavailable" in result) return result.unavailable!;
     if ("clarify" in result) return result.clarify!;
-    const threshold = plan.threshold ? ` and cumulative recorded giving ${({"eq":"equal to","gt":"more than","gte":"at least","lt":"less than","lte":"at most"} as const)[plan.threshold.op]} ${usd(thresholdCents(plan.threshold.amount))}` : "";
-    const prefix = `${client.toUpperCase()}: ${result.total} ${result.uncertain ? "confirmed " : ""}donors with positive net recorded giving${threshold} in ${result.period.label}.${plan.groups.length ? "\nAdditional current-file filters apply; all statuses unless explicitly filtered." : ""}`;
-    const suffix = `\n\nBasis: unique current surviving donor identities; signed ${result.source}, cumulative per donor—not single gifts, lifetime totals, campaign pledges or verified cash received.${result.uncertain ? ` ${result.uncertain} records have undated/invalid history that could change their period total and are excluded from confirmed classification; this is not a complete donor count.` : ""}${result.noHistory ? ` ${result.noHistory} selected records have no recorded annual history and are excluded, not treated as zero-giving donors.` : ""}\nCurrent historical file${result.asOf ? `; source as of ${result.asOf.slice(0,80)}` : ""}. File freshness does not certify complete historical-year coverage.`;
+    const threshold = plan.threshold ? `${({"eq":"exactly","gt":"more than","gte":"at least","lt":"less than","lte":"at most"} as const)[plan.threshold.op]} ${usd(thresholdCents(plan.threshold.amount))}` : "a positive amount";
+    const criteria=selectionWords(plan.groups);
+    const prefix = `${result.total} donors gave ${threshold} in ${result.period.label}, based on cumulative recorded giving per donor.${criteria ? `\nThey also have ${criteria}.` : ""}`;
+    const suffix = `\n\n${result.uncertain ? `${result.uncertain} donors have incomplete or invalid dates or amounts and are excluded; this is not a complete donor count. ` : ""}${result.noHistory ? `${result.noHistory} prospects have no recorded annual giving history and are excluded, not counted as giving zero. ` : ""}Amounts include recorded adjustments and refunds; only donors with a positive net total are counted. These historical amounts are not a confirmation of cash received.\n\n${plan.scope === "selected" ? "Checked only the prospect you have open" : "Checked all prospects, regardless of status, except where your conditions say otherwise"}.${result.asOf ? ` Source dated ${result.asOf.slice(0,80)}.` : ""} The file may not include every gift from this period.`;
     if (plan.output === "count") return prefix + suffix;
     const lines: string[] = [];
-    const render = () => `${prefix}\n\nShowing ${lines.length} of ${result.total}${plan.offset ? ` at offset ${plan.offset}` : ""}:\n${lines.join("\n") || "No recorded matches at this offset."}${plan.offset+lines.length<result.total ? `\nBounded display; request offset ${plan.offset+lines.length} explicitly to continue.` : ""}${suffix}`;
+    const render = () => `${prefix}\n\nShowing ${lines.length} of ${result.total}${plan.offset ? ` at offset ${plan.offset}` : ""}:\n${lines.join("\n") || "No recorded matches at this offset."}${plan.offset+lines.length<result.total ? `\nTo see more, ask for offset ${plan.offset+lines.length} explicitly.` : ""}${suffix}`;
     for (const r of result.rows) {
-        lines.push(`- CPTID ${r.cptid} · ${r.name.replace(/[\r\n]/g," ").slice(0,240)} · Period recorded giving: ${usd(r.cents)}`);
+        lines.push(`- CPTID ${r.cptid} · ${r.name.replace(/[\r\n]/g," ").slice(0,240)} · Recorded giving in this period: ${usd(r.cents)}`);
         if (render().length > 7800) { lines.pop(); break; }
     }
     return render();

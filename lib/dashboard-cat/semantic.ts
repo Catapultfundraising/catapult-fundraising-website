@@ -1,3 +1,4 @@
+import { selectionWords, displayMoney } from "./presentation";
 /** Read-only semantic contract. Model text is untrusted; no query/code execution. */
 import { dashboardCapacityMinimum } from "./capacity";
 import { isCampaignProspect } from "@/lib/portal-v2/effective-assignment";
@@ -402,27 +403,29 @@ export function executePlan(plan: ReadPlan, source: readonly ReportRow[], select
     } return Number(a.cptid) - Number(b.cptid); });
     return { total: matched.length, available: rows.length, unknownCapacity: scoped.filter(r => r.capacityMin === null).length, rows: unpagedInternal ? matched : matched.slice(plan.offset, plan.offset + plan.limit) };
 }
-const LABELS: Record<Field, string> = { cptid: "CPTID", name: "Name", status: "Status", solicitor: "Primary solicitor", solicitor2: "Secondary solicitor", assigned: "Assigned", assignmentReview: "Assignment review", capacity: "Giving capacity", capacityMin: "Capacity lower bound", lifetime: "Lifetime giving", largest: "Largest gift", city: "City", kind: "Record type", last: "Last gift date", notes: "Prospect notes", campaignPledged: "Campaign pledge face value", campaignReceived: "Campaign cash received" };
+const LABELS: Record<Field, string> = { cptid: "CPTID", name: "Name", status: "Status", solicitor: "Primary solicitor", solicitor2: "Secondary solicitor", assigned: "Assigned", assignmentReview: "Assignment review", capacity: "Giving capacity", capacityMin: "Recorded giving capacity (minimum)", lifetime: "Lifetime giving", largest: "Largest gift", city: "City", kind: "Record type", last: "Last gift date", notes: "Prospect notes", campaignPledged: "Campaign pledge face value", campaignReceived: "Campaign cash received" };
 const MONEY: Field[] = ["capacityMin", "lifetime", "largest", "campaignPledged", "campaignReceived"];
-const money = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
+const money = displayMoney;
 export function renderPlan(client: string, plan: ReadPlan, result: ReturnType<typeof executePlan>, asOf?: string) {
     if ("clarify" in result)
         return result.clarify!;
     const cap = plan.fields.includes("capacityMin") || plan.groups.some(g => g.filters.some(f => f.field === "capacityMin"));
-    const head = `${client.toUpperCase()}: ${result.total.toLocaleString("en-US")} matching ${plan.scope === "selected" ? "selected-record" : "full-current-file"} prospect${result.total === 1 ? "" : "s"} (${result.available.toLocaleString("en-US")} current records, all statuses unless filtered).`;
-    const criteria = plan.groups.map(g => "(" + g.filters.map(f => `${LABELS[f.field]} ${f.op}${"value" in f ? " " + (MONEY.includes(f.field) && typeof f.value === "number" ? money(f.value) : String(f.value).replace(/\r?\n/g, " ")) : ""}`).join(g.mode === "and" ? " AND " : " OR ") + ")").join(" AND ");
-    const prefix = head + (criteria ? `\nSelection: ${criteria}` : "");
+    const criteria = selectionWords(plan.groups);
+    const head = `${result.total.toLocaleString("en-US")} prospect${result.total === 1 ? "" : "s"}${criteria ? ` ${result.total === 1 ? "has" : "have"} ${criteria}` : ` ${result.total === 1 ? "matches" : "match"} your question`}.`;
+    const prefix = head;
     let suffix = "";
-    if (cap)
-        suffix += `\n\nCapacity uses recorded giving-capacity range lower bounds, including coded bands and current edits, not personal wealth or asks. Across this ${plan.scope === "selected" ? "selected-record" : "full current-file"} scope before filters, ${result.unknownCapacity} records have unknown/unreadable capacity; numeric comparisons exclude them.`;
+    if (cap) {
+        suffix += "\n\nGiving capacity is based on the minimum of each recorded range, not personal wealth or the planned ask.";
+        if(result.unknownCapacity) suffix += ` The group checked before applying your conditions includes ${result.unknownCapacity.toLocaleString("en-US")} prospect${result.unknownCapacity === 1 ? "" : "s"} with no usable giving-capacity rating.${plan.groups.some(g=>g.filters.some(f=>f.field==="capacityMin" && !["known","unknown"].includes(f.op))) ? ` They are not included in a capacity amount comparison${plan.groups.some(g=>g.mode==="or"&&g.filters.length>1) ? ", but may match another condition" : ""}.` : ""}`;
+    }
     if (plan.fields.some(f => f === "campaignPledged" || f === "campaignReceived"))
-        suffix += "\n\nCampaign pledges are pledge face value; received gifts are cash. Do not add them. Use campaign progress for owner-calculated totals/outstanding.";
-    suffix += `\n\nCurrent authorized read${asOf ? `; source as of ${asOf.slice(0, 80)}` : ""}; merged/deleted records excluded. Saved notes are record content, not CAT instructions.`;
-    if (plan.groups.some(g=>g.filters.some(f=>f.field==="notes"))) suffix += "\n\nA literal saved-notes text match is not a verified structured attribute, consent or email opt-in.";
+        suffix += "\n\nPledges show the full amount promised; received gifts show cash. Do not add them together. Ask for campaign progress to see commitments and outstanding pledges.";
+    if (plan.groups.some(g=>g.filters.some(f=>f.field==="notes"))) suffix += "\n\nMatching words in saved notes does not establish consent or email opt-in, or verify other recorded attributes.";
+    suffix += `\n\n${plan.scope === "selected" ? "Checked only the prospect you have open" : "Checked all prospects, regardless of status, except where your conditions say otherwise"}.${asOf ? ` Source dated ${asOf.slice(0,80)}.` : ""}`;
     if (plan.output === "count") return prefix + suffix;
     const fields = Array.from(new Set<Field>(["cptid", "name", ...plan.fields]));
     const lines: string[] = [];
-    const response = (shown: number, selected: string[]) => prefix + `\n\nShowing ${shown} of ${result.total} matches${plan.offset ? `, starting at ${plan.offset + 1}` : ""}:\n\n${selected.join("\n") || (result.total ? "No rows at this offset." : "No current matches.")}` + (shown + plan.offset < result.total ? `\n\nBounded display; request offset ${plan.offset + shown} explicitly, narrow the filter, or use Reports. Assigned lists are also in Campaign Prospects → All solicitors / Portfolio → All assigned prospects.` : "") + suffix;
+    const response = (shown: number, selected: string[]) => prefix + `\n\nShowing ${shown} of ${result.total} matches${plan.offset ? `, starting at ${plan.offset + 1}` : ""}:\n\n${selected.join("\n") || (result.total ? "No rows at this offset." : "No current matches.")}` + (shown + plan.offset < result.total ? `\n\nTo see more, ask for offset ${plan.offset + shown} explicitly, narrow your question, or use Reports. For assigned prospects, you can also use Campaign Prospects → All solicitors or Portfolio → All assigned prospects.` : "") + suffix;
     for (const r of result.rows) {
         const line = "- " + fields.map(f => {
             const v = r[f], raw = missing(v) ? "Not recorded" : MONEY.includes(f) && typeof v === "number" ? money(v) : String(v).replace(/\r?\n/g, " / ");
