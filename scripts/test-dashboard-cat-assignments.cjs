@@ -21,7 +21,7 @@ const req=messages=>new NextRequest('https://fictional.test/api/jag-data-assista
 (async()=>{
  for(const client of ['jag','csnf','pvas','wcbhc','baq','imas']){
   const route=dashboardAssistantRoute(client,async()=>true);changed=false;
-  const response=await route.POST(req([user(exact)]));assert.equal(response.status,200);const b=await response.json();assert.equal(b.limited,false);assert.match(b.answer,/3 unique prospects/);assert.match(b.answer,/Showing 3 of 3/);
+  const response=await route.POST(req([user(exact)]));assert.equal(response.status,200);const b=await response.json();assert.equal(b.limited,false);assert.match(b.answer,/3 unique prospects/);assert.match(b.answer,/Showing 3 of 3/);assert.match(b.answer,/prospects:\n\n- /,"rows must form a separate rendered bullet-list block");
   assert.match(b.answer,new RegExp(`${client} ZZTEST Prospect 1 — Primary: ZZTEST Lead; Secondary: Unassigned`));assert.match(b.answer,/ZZTEST Prospect 2 — Primary: Unassigned; Secondary: ZZTEST Secondary/);assert.match(b.answer,/ZZTEST Prospect 3 — Primary: ZZTEST Both; Secondary: ZZTEST Both/);assert.doesNotMatch(b.answer,/ZZTEST Deleted|ZZTEST Cleared|Prospect [4567]|Manual Unassigned|Campaign Ask|ask total/);
   const before=reads;changed=true;
   const next=await (await route.POST(req([user(exact),assistant('FOREIGN SECRET NAME assigned to somebody CPTID 9999'),user('who are the prospects?')]))).json();assert.equal(reads,before+1);assert.match(next.answer,/2 unique prospects/);assert.match(next.answer,/ZZTEST New Current/);assert.doesNotMatch(next.answer,/Prospect 1|FOREIGN SECRET NAME|CPTID 9999|ZZTEST Secondary/);
