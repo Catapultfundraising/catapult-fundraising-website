@@ -35,6 +35,7 @@ export function tenantToDonors(t: TenantRecord): Donor[] {
       opportunity && !opportunity.additional && opportunity.reviewed ? 0 : e.ask ?? defaultAsk;
     const stage = (STAGES as readonly string[]).includes(e.stage ?? "") ? (e.stage as Stage) : pledge ? "Pledged" : "Identified";
     const flags: string[] = [];
+    if (c.ds?.source === "sample") flags.push("Fictitious sample rating · not screened or approved");
     if (!p.email) flags.push("Missing email");
     if (c.excluded) flags.push(c.excluded);
     if (c.ds?.confidence === "review") flags.push("Check rating match");
@@ -45,7 +46,7 @@ export function tenantToDonors(t: TenantRecord): Donor[] {
       cptid, name: c.name, type: /foundation|trust|fund\b/i.test(c.name) ? "Foundation" : /\b(inc|llc|corp|company|bank)\b/i.test(c.name) ? "Corporation" : "Individual",
       city: [p.city, c.state].filter(Boolean).join(", "), email: p.email ?? "", phone: p.homePhone || p.cell || "",
       stage, solicitor: e.solicitor ?? "", solicitor2: e.solicitor2 ?? "", capacity, capacityLabel: capLabel(capacity),
-      rating: c.ds ? `${RATING_NAMES[c.ds.rating] ?? c.ds.rating}` : "Not rated", ask: c.excluded ? 0 : ask,
+      rating: c.ds?.source === "sample" ? "Sample · not screened" : c.ds ? `${RATING_NAMES[c.ds.rating] ?? c.ds.rating}` : "Not rated", ask: c.excluded ? 0 : ask,
       additionalAsk: opportunity?.additional && opportunity.accepted || undefined,
       gifts, pledge, notes: [...(t.notes?.[k] ?? [])].sort((a, b) => b.date.localeCompare(a.date)), flags,
     };

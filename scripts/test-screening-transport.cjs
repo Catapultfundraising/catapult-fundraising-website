@@ -32,6 +32,12 @@ const ref={tenantId:owner.tenantId,id:"fictional-screen-campaign"};
 const body={id:ref.id,name:"Fictional transport",createdAt:"",goal:2500000,prospects:[],gifts:[{donor:"Fictional Anne Example",amount:123,kind:"gift",origin:"manual",date:null}],
  constituents:[{cptid:100001,recordKey:"person-a",name:"Fictional Anne Example",state:"NV",given:123,profile:{id:"A",first:"Fictional-Anne",last:"Example",addr1:"123 Fictional-Only Way"}}],
  edits:{"person-a":{ask:10000,solicitor:"Fictional solicitor"}}};
+const importOwner=require(path.join(web,"lib/campaign-platform/tenant.ts"));
+const sourceTable=importOwner.readTable("Prospect ID,Full name,FY 2024,FY 2025,Pertinent fact\r\nA,Fictional Anne Example,1000,2000,Retained original field\r\n");
+const sourceMap=importOwner.autoMap(sourceTable.headers,importOwner.GIFT_FIELDS);
+body.sourceImports=require(path.join(web,"lib/campaign-platform/import-data.ts")).captureImport(body,sourceTable,sourceMap).sourceImports;
+body.constituents[0].annualGiving=importOwner.buildGifts(sourceTable.rows,sourceMap,sourceTable.headers).constituents[0].annualGiving;
+body.constituents[0].profile.zip="00001-1234";
 const result={source:"donorsearch",identityReview:"required",capacityHorizonYears:5,estimatedCapacity:250000,rating:"B",hasDetailedRecords:true,
  identityEvidence:[{section:"Real estate owner",name:"Fictional-Anne Example",address:"123 Fictional-Only Way",city:"",state:"NV",quality:"1"}]};
 async function status(p,n){const r=await p;assert.equal(r.status,n,JSON.stringify(await r.json()));return r}
@@ -48,7 +54,7 @@ async function status(p,n){const r=await p;assert.equal(r.status,n,JSON.stringif
  for(const op of ["claim","validate","finish"])await status(screeningRoute.POST(req({op,ref})),400);
  await status(access.POST(req({op:"screening",ref},"access")),400);
  const service=new ScreeningCoordinator(store,{enabled:true,allowPaidSubmission:true,allowStoredRead:true,provider:{
-  submit:async()=>{calls.submit++;throw Error("Fictional ambiguous vendor timeout")},
+  submit:async(id,input)=>{assert.equal(input.homeZip,"00001");calls.submit++;throw Error("Fictional ambiguous vendor timeout")},
   readStored:async()=>{calls.read++;return result}
  }});
  const calls={submit:0,read:0};
@@ -65,6 +71,9 @@ async function status(p,n){const r=await p;assert.equal(r.status,n,JSON.stringif
  assert.equal(accepted.constituents[0].ds.capacity,250000);assert.deepEqual(accepted.gifts,body.gifts);assert.deepEqual(accepted.edits,body.edits);
  session=staff;await status(campaigns.POST(req({...body,name:"Later stale browser save",access:accepted.access},"campaigns")),200);
  const saved=await store.getCampaign(owner,ref.id);assert.equal(saved.name,"Later stale browser save");
+ assert.deepEqual(saved.sourceImports,body.sourceImports,"exact original file survives real sender/backend body");
+ assert.deepEqual(saved.constituents[0].annualGiving,body.constituents[0].annualGiving);
+ assert.equal(saved.constituents[0].profile.zip,"00001-1234");
  assert.deepEqual(saved.constituents[0].ds,accepted.constituents[0].ds,"ordinary stale save preserves reviewed evidence");
  assert.equal((await store.listCampaigns(owner)).length,1);
  const list=await service.execute(owner,ref,{op:"list"});

@@ -2,6 +2,7 @@
 import { buildGifts, type Constituent, type FieldMap, type TenantRecord } from "./tenant";
 import { keyOf, newRecordKey, withIdentities } from "./identity";
 import { ledgerTotals } from "./ledger";
+import type { ProfileDifference } from "./import-data";
 export type ReconciliationChoice = { action: "keep" | "replace" | "manual"; fingerprint: string };
 export type ReconciliationEntry = {
   cptid: number; name: string; fingerprint: string; saved: ReturnType<typeof ledgerTotals>;
@@ -15,6 +16,7 @@ export type RefreshReview = {
   campaign: TenantRecord; matched: number; added: number; retained: number;
   protectedGifts: number; nameMatches: number; renamed: number; giftsProvided: boolean;
   differences: ReconciliationEntry[]; unresolved: number;
+  profileDifferences: ProfileDifference[];
 };
 
 function validate(people: Constituent[], label: string) {
@@ -34,9 +36,9 @@ function validate(people: Constituent[], label: string) {
  * guessing whether the new source file already includes it.
  */
 export function reviewRefresh(t: TenantRecord, rows: string[][], map: FieldMap, allowNameFallback = false,
-  choices?: Record<string, ReconciliationChoice>): RefreshReview {
+  choices?: Record<string, ReconciliationChoice>, headers: string[] = []): RefreshReview {
   const giftsProvided = Number.isInteger(map.amount) && map.amount >= 0;
-  const incoming = buildGifts(rows, map);
+  const incoming = buildGifts(rows, map, headers);
   if (incoming.problems.length) throw new Error(`Refresh not applied. ${incoming.problems.slice(0, 3).join("; ")}`);
   if (!incoming.constituents.length) throw new Error("The refresh file has no valid constituents.");
   const base = withIdentities(t);
@@ -48,6 +50,7 @@ export function reviewRefresh(t: TenantRecord, rows: string[][], map: FieldMap, 
   const updates = new Map<number, Constituent>();
   const sourceNames = new Map<number, string>();
   let nameMatches = 0, renamed = 0;
+  const profileDifferences: ProfileDifference[] = [];
   const added: Constituent[] = [];
   let next = base.nextCptid!;
   for (const fresh of incoming.constituents) {
@@ -71,13 +74,23 @@ export function reviewRefresh(t: TenantRecord, rows: string[][], map: FieldMap, 
     const cptid = match.cptid!;
     if (used.has(cptid)) throw new Error("Multiple file records match one saved person. Correct the source IDs.");
     used.add(cptid);
+    for (const [field,value] of Object.entries(fresh.profile ?? {})) {
+      const saved = match.profile?.[field] ?? "";
+      if (value && saved !== value && !["amount","kind","date"].includes(field)) profileDifferences.push({
+        person: match.name, field, saved, incoming: value, protected: !!match.manual || match.identityOverrides?.[field] !== undefined,
+      });
+    }
+    if (fresh.annualGiving && JSON.stringify(match.annualGiving ?? []) !== JSON.stringify(fresh.annualGiving)) profileDifferences.push({
+      person: match.name, field: "annualGiving", saved: JSON.stringify(match.annualGiving ?? []), incoming: JSON.stringify(fresh.annualGiving), protected: !!match.manual,
+    });
     if (match.name !== fresh.name && !match.manual) renamed++;
     // Imported facts update; manual people, screening and immutable identities win.
     const updated = match.manual ? match : {
-      ...match, ...fresh, profile: { ...match.profile, ...fresh.profile },
+      ...match, ...fresh, profile: { ...match.profile, ...fresh.profile, ...match.identityOverrides },
       // An omitted / blank optional field is not an instruction to erase a
       // known fact or to lift a deceased / do-not-solicit exclusion.
-      state: fresh.state || match.state, lifetime: fresh.lifetime ?? match.lifetime,
+      state: match.identityOverrides?.state ?? (fresh.state || match.state), lifetime: fresh.lifetime ?? match.lifetime,
+      ...((match.annualGiving || fresh.annualGiving) ? { annualGiving: [...(match.annualGiving ?? []).filter(h => !fresh.annualGiving?.some(f => f.fiscalYear === h.fiscalYear)), ...(fresh.annualGiving ?? [])] } : {}),
       largest: fresh.largest ?? match.largest, excluded: fresh.excluded ?? match.excluded,
       cptid, recordKey: match.recordKey,
     };
@@ -137,5 +150,5 @@ export function reviewRefresh(t: TenantRecord, rows: string[][], map: FieldMap, 
       entries: [...(t.reconciliation?.entries ?? []).filter(e => !used.has(e.cptid)), ...differences] } } : {}),
   };
   return { campaign, matched: used.size, added: added.length, retained: old.length - used.size, protectedGifts, nameMatches, renamed, giftsProvided,
-    differences, unresolved: differences.filter(d => !d.choice).length };
+    differences, profileDifferences, unresolved: differences.filter(d => !d.choice).length };
 }

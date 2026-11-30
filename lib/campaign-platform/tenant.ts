@@ -5,8 +5,9 @@ import { buildGiftChart, type GiftChart } from "@/lib/gift-chart";
 import { buildHouseChart } from "./house-chart";
 import type { CampaignLevel } from "@/lib/portal-v2/clients";
 import { launchCampaignByLevel } from "./ledger";
+import { annualFields, type AnnualGiving, type SourceImport } from "./import-data";
 
-export type TenantRecord = { opportunities?: Record<string, import("./opportunities").OpportunityDecision>; reconciliation?: { at: string; entries: import("./refresh").ReconciliationEntry[] }; access?: { tenantId: string; role: "administrator" | "staff" | "viewer"; owner: boolean }; id: string; name: string; goal: number; createdAt: string; gifts: Gift[]; prospects: Prospect[]; constituents?: Constituent[];
+export type TenantRecord = { sourceImports?: SourceImport[]; opportunities?: Record<string, import("./opportunities").OpportunityDecision>; reconciliation?: { at: string; entries: import("./refresh").ReconciliationEntry[] }; access?: { tenantId: string; role: "administrator" | "staff" | "viewer"; owner: boolean }; id: string; name: string; goal: number; createdAt: string; gifts: Gift[]; prospects: Prospect[]; constituents?: Constituent[];
   /** Manual edits made in the dashboard, keyed by constituent key. They always win over imported values. */
   edits?: Record<string, ConstituentEdit>; notes?: Record<string, TenantNote[]>;
   /** Persisted high-water mark: never reuse a removed person's caller-facing ID. */
@@ -15,7 +16,7 @@ export type TenantRecord = { opportunities?: Record<string, import("./opportunit
   info?: import("./campaign-info").CampaignInfo };
 export type ConstituentEdit = { solicitor?: string; solicitor2?: string; ask?: number; stage?: string };
 export type TenantNote = { id: string; cptid: number; date: string; kind: string; note: string; by: string; at: string; editedBy?: string; editedAt?: string };
-export type Constituent = { cptid?: number; recordKey?: string; name: string; state: string; given: number; profile?: Record<string, string>; lifetime?: number; largest?: number; excluded?: string; ds?: DsResult; manual?: boolean };
+export type Constituent = { identityHistory?: {profile:Record<string,string>;state:string}[]; annualGiving?: AnnualGiving[]; identityOverrides?: Record<string,string>; cptid?: number; recordKey?: string; name: string; state: string; given: number; profile?: Record<string, string>; lifetime?: number; largest?: number; excluded?: string; ds?: DsResult; manual?: boolean };
 export type DsResult = { rating: string; capacity: number; source: "sample" | "donorsearch"; confidence: "high" | "review";
   provenance?:{requestId:string;identity:string;inputDigest:string;reviewedBy:string;reviewedAt:number;capacityHorizonYears:number} };
 export type Gift = { origin?: "import" | "manual"; donor: string; amount: number; kind: "gift" | "pledge"; date: string | null };
@@ -83,15 +84,16 @@ export const REQUIRED_NOTE = "Each person needs a name (full name, or first and 
 export function readTable(text: string) {
   const rows = parseCsv(text);
   if (rows.length < 2) throw new Error("The file needs a header row and at least one data row");
-  return { headers: rows[0].map((h) => h.trim()), rows: rows.slice(1) };
+  return { headers: rows[0].map((h) => h.trim()), rows: rows.slice(1), raw: text };
 }
 
 /** Suggest a mapping by header name: exact hint match first, then contains. Each column used once. */
 export function autoMap(headers: string[], fields: readonly { key: string; hints: readonly string[] }[]): FieldMap {
   const used = new Set<number>(); const map: FieldMap = {};
+  const allFields = [...annualFields(headers), ...fields];
   const lower = headers.map((h) => h.toLowerCase());
   for (const pass of ["exact", "contains"] as const) {
-    for (const f of fields) {
+    for (const f of allFields) {
       if (map[f.key] !== undefined && map[f.key] >= 0) continue;
       const i = lower.findIndex((h, idx) => !used.has(idx) && f.hints.some((x) => (pass === "exact" ? h === x : h.includes(x))));
       if (i >= 0) { map[f.key] = i; used.add(i); }
@@ -111,7 +113,7 @@ export function money(s: string | undefined): number | null {
 
 const yes = (v: string) => /^(y|yes|true|1|x|deceased)/i.test(v.trim());
 /** One file holds everyone, in the Data Specifications layout. Rows with a campaign amount are gifts/pledges; the rest are prospects. Deceased and do-not-solicit rows are excluded. */
-export function buildGifts(rows: string[][], m: FieldMap) {
+export function buildGifts(rows: string[][], m: FieldMap, headers: string[] = []) {
   const gifts: Gift[] = []; const problems: string[] = [];
   const people = new Map<string, Constituent>();
   const get = (r: string[], k: string) => (m[k] >= 0 && m[k] !== undefined ? (r[m[k]] ?? "").trim() : "");
@@ -133,6 +135,25 @@ export function buildGifts(rows: string[][], m: FieldMap) {
     if (c.name.trim().toLowerCase() !== donor.trim().toLowerCase()) {
       problems.push(`Row ${i + 2}: the same Prospect ID has conflicting names`); return;
     }
+    // Repeated transaction rows may fill missing facts, never silently replace
+    // conflicting profile values or sum duplicate annual aggregates.
+    for (const fd of GIFT_FIELDS.filter(f => !["amount","kind","date"].includes(f.key))) {
+      const v = get(r, fd.key), old = c.profile?.[fd.key];
+      if (v && old && v !== old) problems.push(`Row ${i + 2}: ${donor} has conflicting ${fd.label}. Review and correct the source file; no conflicting row will be applied.`);
+      else if (v) (c.profile ??= {})[fd.key] = v;
+    }
+    c.state = c.profile?.state ?? "";
+    c.lifetime = money(c.profile?.lifetime) ?? undefined; c.largest = money(c.profile?.largestAmt) ?? undefined;
+    for (const [field, column] of Object.entries(m).filter(([k,v]) => k.startsWith("fy:") && v >= 0)) {
+      const fiscalYear = field.split(":")[1], raw = r[column] ?? "";
+      if (!raw.trim()) continue;
+      const amount = money(raw);
+      if (!/^\d{4}$/.test(fiscalYear) || amount === null || !/^[\s$,\d.()\-]+$/.test(raw)) { problems.push(`Row ${i + 2}: invalid annual giving for FY ${fiscalYear}`); continue; }
+      const old = c.annualGiving?.find(h => h.fiscalYear === fiscalYear);
+      if (old && old.amount !== amount) problems.push(`Row ${i + 2}: ${donor} has conflicting FY ${fiscalYear} totals. Review the source; totals are not summed.`);
+      else if (!old) (c.annualGiving ??= []).push({ fiscalYear, amount, raw, column: headers[column] ?? `Column ${column + 1}` });
+    }
+    c.excluded = yes(c.profile?.deceased ?? "") ? "Deceased" : /do not solicit|do not contact/i.test(c.profile?.dnc ?? "") ? "Do not solicit" : c.excluded;
     if (amount === 0) return;
     const k = get(r, "kind").toLowerCase();
     gifts.push({ origin: "import", donor: c.name, amount, kind: k.includes("pledge") ? "pledge" : "gift", date: get(r, "date") || null });

@@ -19,6 +19,8 @@ const mocks={
  "@/components/campaign-onboarding":{CampaignOnboarding:props=>{onboarding.push(props);return h("section",{"data-editable-setup":""},h("button",{onClick:()=>props.onChange({...props.tenant,info:{...props.tenant.info,setup:{...props.tenant.info.setup,logo:"fictional-logo-retained"}}})},"Set fictional logo"),h("span",{"data-logo":""},props.tenant.info.setup.logo||""))}},
  "@/components/campaign-opportunities":{CampaignOpportunities:()=>h("div",{"data-opportunities":""})},
  "@/components/campaign-screening":{CampaignScreeningPanel:empty},
+ "@/components/campaign-import-data":{CampaignImportData:empty,CampaignProfileReview:empty},
+ "@/lib/campaign-platform/import-data":{annualFields:()=>[],captureImport:x=>x},
  "@/components/campaign-services":{CampaignServicesPanel:empty},
  "@/components/campaign-reconciliation":{CampaignReconciliation:empty},
  "@/lib/campaign-platform/onboarding":{campaignSizeError:()=>null},
