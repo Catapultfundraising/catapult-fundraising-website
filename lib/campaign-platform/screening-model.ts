@@ -124,11 +124,14 @@ export class CampaignScreening {
       if(usage.reserved>=usage.included){
         const c=batch?.consent;
         const spent=x.registry.requests.filter(q=>q.allocation?.approval?.id===c?.id&&q.allocation?.kind==="excess").length;
-        if(!c||!c.requestIds.includes(r.id)||spent>=c.quantity)
+        if(!c||!c.requestIds.includes(r.id)||spent>=c.quantity){
+          if(batch){batch.state="paused";await this.commit(x,ref);}
           return fail("conflict","Campaign allowance reached. An administrator must approve the exact remaining quantity and price before another submission.");
+        }
         // Consent issuer must still be an administrator immediately before the
         // new claim; ACL CAS prevents a completed revoke racing this write.
-        await this.access.read((await this.port.account(c.by))??{email:"",tenantId:""},ref,"admin");
+        try{await this.access.read((await this.port.account(c.by))??{email:"",tenantId:""},ref,"admin");}
+        catch{batch!.state="paused";await this.commit(x,ref);return fail("conflict","The excess approval issuer is no longer authorized. A current administrator must review and approve the remaining quantity.");}
         r.allocation={at:now,kind:"excess",unitCents:40,approval:{id:c.id,batchId:batch!.id,digest:c.digest,by:c.by,at:c.at,quantity:c.quantity,totalCents:c.totalCents}};
       }else r.allocation={at:now,kind:"included",unitCents:0,approval:null};
     }
@@ -139,7 +142,7 @@ export class CampaignScreening {
       if(x.registry.batch)x.registry.batch.state="paused";
       await this.commit(x,ref);return fail("conflict","Source identity is no longer eligible. Review and refresh the paused plan; no request was sent.");
     }
-    if(hash(source.identity)!==r.inputDigest||source.previousDs!==r.previousDs){if(mode==="submit")delete r.allocation;r.status="stale";r.claim=null;r.failure="source-changed";await this.commit(x,ref);fail("conflict","Source identity or saved rating changed. Review it before preparing a new request.");}
+    if(hash(source.identity)!==r.inputDigest||source.previousDs!==r.previousDs){if(mode==="submit")delete r.allocation;r.status="stale";r.claim=null;r.failure="source-changed";if(x.registry.batch)x.registry.batch.state="paused";await this.commit(x,ref);fail("conflict","Source identity or saved rating changed. Review it before preparing a new request.");}
     const token=randomBytes(32).toString("hex");r.status="submitting";r.submittedAt??=now;
     r.claim={hash:hash(token),until:now+120_000,mode,actor:x.actor.email};await this.commit(x,ref);
     return {id:r.id,token,mode,input:r.input};
@@ -157,7 +160,8 @@ export class CampaignScreening {
       fail("conflict","The batch was paused or its runner changed. No provider request is permitted.");
     if(r.claim!.mode==="submit"&&r.allocation?.approval){
       const approver=await this.port.account(r.allocation.approval.by);
-      const checked=await this.access.read(approver??{email:"",tenantId:""},ref,"admin");
+      const checked=await this.access.read(approver??{email:"",tenantId:""},ref,"admin").catch(()=>
+        fail("conflict","The excess approval issuer is no longer authorized. No provider request is permitted."));
       if(checked.raw!==x.raw||checked.body!==x.body)fail("conflict","Campaign access or source changed during validation. No provider request is permitted.");
     }
     return {id:r.id,input:r.input,mode:r.claim!.mode};
@@ -249,6 +253,7 @@ export class CampaignScreening {
     const x=await this.snapshot(s,ref),b=x.registry.batch;
     if(!b||b.state!=="running")return {id:null,state:"paused"};
     if(b.startedBy?.email!==x.actor.email||b.startedBy.tenantId!==x.actor.tenantId)fail("denied","Only the explicitly resumed runner may advance this plan.");
+    if(x.registry.requests.some(r=>r.status==="submitting"&&r.claim!.until>this.now()))return {id:null,state:"busy"};
     if(x.registry.requests.some(r=>r.status==="recovery-required"||r.status==="submitting")){
       b.state="paused";await this.commit(x,ref);return {id:null,state:"paused",reason:"claim-or-recovery"};
     }

@@ -55,10 +55,8 @@ export class ScreeningCoordinator {
   if(!this.runtime.allowPaidSubmission)throw new AccessError("unavailable","New searches are not approved.");
   const next=await this.call(s,{op:"bulkNext",ref}) as {id:string|null;state:string};
   if(!next.id)return next;
-  try{return await this.execute(s,ref,{op:"submit",id:next.id});}
-  catch(error){
-    try{await this.call(s,{op:"bulkPause",ref});}catch{/* Revoked actors cannot mutate the plan. */}
-    throw error;
-  }
+  // A losing concurrent CAS is not authority to pause the winning runner.
+  // Core source/allowance/ambiguity transitions own any durable pause.
+  return this.execute(s,ref,{op:"submit",id:next.id});
  }
 }
