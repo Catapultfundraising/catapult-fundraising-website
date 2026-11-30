@@ -82,5 +82,11 @@ export function campaignByLevel(chart: Pick<GiftChart, "rows">, gifts: PortalGif
   const totalGifts = total(donors,"gifts");
   const totalPledges = total(donors,"pledges");
   const raised = total(donors,"credit");
-  return { levels: out, below, belowValue:total(below,"credit"), donors, totalGifts, totalPledges, raised };
+  // Same credit owner as CampaignProgress: pledge face value already includes
+  // payments. The unreceived portion is credit minus received, never additive
+  // face-value pledges. Preserve exact cents for the canonical ledger.
+  const outstandingPledges = exact
+    ? displayMoney(centsMoney(donors.reduce((sum,d) => sum + balances.get(d.key)!.credit - balances.get(d.key)!.gifts, BigInt(0))))
+    : donors.reduce((sum,d) => sum + d.credit - d.gifts, 0);
+  return { levels: out, below, belowValue:total(below,"credit"), donors, totalGifts, totalPledges, outstandingPledges, raised };
 }

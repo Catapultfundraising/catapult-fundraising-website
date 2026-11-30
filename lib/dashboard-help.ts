@@ -282,6 +282,19 @@ const ALL_TOPICS: HelpTopic[] = [
     related: ["gifts-pledges", "documents", "merge-delete"],
   },
   {
+    id: "assign-solicitors", kind: "task", title: "Assign primary and secondary solicitors",
+    summary: "How to set both solicitor assignments on a prospect in this dashboard's donor record.",
+    steps: [
+      "Open Donor Lookup, search by the prospect's name or CPTID, and click the name to open the record.",
+      "Find Campaign tracking, then Committee update. Enter Your name (required to save).",
+      "Enter the lead person's name in Primary solicitor / connection, and the supporting person's name in Secondary solicitor.",
+      "Review the other fields, then click Save update. Wait for Saved before leaving the record.",
+      "Check the Primary solicitor and Secondary solicitor labels on the record to confirm the saved assignments.",
+    ],
+    notes: ["CAT can explain these existing controls but cannot make or save assignments for you.", "If the dashboard says the change was saved but refresh is unconfirmed, do not resubmit it; reload and check the record."],
+    related: ["record"],
+  },
+  {
     id: "gifts-pledges", kind: "task", title: "Gifts versus pledges",
     summary: "How paid gifts and campaign pledges are counted.",
     steps: [

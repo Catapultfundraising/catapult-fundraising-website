@@ -77,6 +77,8 @@ function isoDate(s: string): string {
 }
 
 const validIso = (iso: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso); if (!m) return false; const d = new Date(`${iso}T00:00:00Z`); return d.getUTCFullYear() === +m[1] && d.getUTCMonth() + 1 === +m[2] && d.getUTCDate() === +m[3]; };
+/** Validated existing report-date key for read-only consumers; no report behavior change. */
+export const reportDateKey = (value: string): string | null => { const key = isoDate(value); return validIso(key) ? key : null; };
 /** User-visible problem with an entered filter value, or null. Empty values are "not filled in yet" and ignored. */
 export function filterError(f: ReportFilter): string | null {
   const field = FIELD_BY_ID.get(f.field);
