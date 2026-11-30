@@ -173,6 +173,21 @@ function explicitComparisonProblem(plan: ReadPlan, latest: string, allowElliptic
 const historicalPeriodMetadata = /\b(?:last\s+(?:(?:calendar|fiscal)\s+)?year|(?:calendar|fiscal)(?:\s+year)?\s*\d{4}|FY\s*\d{4}|annual\s+giving|(?:in|during)\s+(?:19|20|21)\d{2})\b/i;
 const unsupportedHistoricalClassification = /\b(?:cash|paid|received|pledges?|outstanding)\b|\b(?:single|individual|largest)[\s-]+gifts?\b/i;
 const withoutQuotedLiterals = (text: string) => text.replace(/["“'][^"”']*["”']/g, " ");
+/** A model may spell a relative period as the correct resolved year. Accept
+ * that representation ONLY against this request's trusted Pacific clock, then
+ * restore the relative null contract before guards and independent review.
+ * Wrong years/bases and explicit+relative requests remain untouched and fail closed. */
+export function canonicalRelativePeriod(plan: Plan, latest: string, clock: { year:number; month:number }): Plan {
+    if (plan.operation !== "periodGiving" || plan.period.year === null) return plan;
+    latest = withoutQuotedLiterals(latest);
+    const fiscal = /\blast\s+fiscal\s+year\b/i.test(latest);
+    const calendar = /\blast\s+(?:calendar\s+)?year\b/i.test(latest);
+    if (fiscal === calendar || /\b(?:calendar(?:\s+year)?\s*|fiscal(?:\s+year)?\s*|FY\s*|in\s+)(19\d{2}|20\d{2}|21\d{2})\b/i.test(latest)) return plan;
+    const basis = fiscal ? "fiscal" : "calendar";
+    const expected = fiscal ? (clock.month >= 7 ? clock.year : clock.year - 1) : clock.year - 1;
+    return plan.period.basis === basis && plan.period.year === expected
+        ? { ...plan, period: { basis, year:null } } : plan;
+}
 function periodIntentProblem(plan: PeriodGivingPlan, latest: string, userTurns: string[]): string | null {
     // Literal saved-note contents are data, not amount/year instructions.
     latest = withoutQuotedLiterals(latest);
@@ -197,7 +212,7 @@ function periodIntentProblem(plan: PeriodGivingPlan, latest: string, userTurns: 
     const relativeFiscal = /\blast\s+fiscal\s+year\b/i.test(latest);
     const relativeCalendar = /\blast\s+(?:calendar\s+)?year\b/i.test(latest);
     if (relativeFiscal || relativeCalendar) {
-        if (explicitYear) return "Please choose an explicit year or last completed year, rather than combine relative and explicit periods.";
+        if (explicitYear || relativeFiscal && relativeCalendar) return "Please choose one explicit year or one last completed calendar/fiscal year, rather than combine periods.";
         if (plan.period.year !== null || plan.period.basis !== (relativeFiscal ? "fiscal" : "calendar"))
             return "The proposed plan did not preserve the requested relative period. Last year must use the trusted current Pacific clock, not a source year or model-chosen year.";
     }
@@ -314,7 +329,7 @@ Examples:
 'Count all prospects and give their names': {"operation":"query","scope":"all","output":"both","fields":["name"],"groups":[],"sort":[{"field":"name","direction":"asc"}],"offset":0,"limit":25}
 'Show notes and capacity for Alex Smith': {"operation":"details","scope":"all","output":"rows","fields":["name","notes","capacity"],"groups":[{"mode":"and","filters":[{"field":"name","op":"eq","value":"Alex Smith"}]}],"sort":[{"field":"name","direction":"asc"}],"offset":0,"limit":25}
 
-FINAL PRECEDENCE applies to the ACTIVE LATEST request, not an unrelated prior question. New advice/help => knowledge even after a period query. A requested annual historical giving comparison is periodGiving.threshold; a requested annual amount with no comparison has threshold null. NEVER use campaignReceived/lifetime/largest/last for an annual metric, including a single named/CPTID target or compound capacity+assignment+annual requests. Current identity filters stay in periodGiving.groups, annual sort is periodTotal. Explicit FY2026 => period.year=2026 (not null), even when the current client's adapter must report fiscal unavailability; ONLY relative 'last fiscal year' => null. A request for VERIFIED CASH/paid/received historical giving or individual/single gifts is unsupported; recorded periodGiving is NOT a substitute even if every other condition matches. Examples: 'assigned donors capacity at least $500k gave more than $1k in calendar2025, list names sorted annual giving' => periodGiving/calendar2025/threshold gt1000.00/groups assigned eqtrue AND capacityMin gte500000/sort periodTotal desc/output both. 'verified cash received last year' => unsupported, NOT periodGiving.
+FINAL PRECEDENCE applies to the ACTIVE LATEST request, not an unrelated prior question. New advice/help => knowledge even after a period query. A requested annual historical giving comparison is periodGiving.threshold; a requested annual amount with no comparison has threshold null. NEVER use campaignReceived/lifetime/largest/last for an annual metric, including a single named/CPTID target or compound capacity+assignment+annual requests. Current identity filters stay in periodGiving.groups, annual sort is periodTotal. Explicit FY2026 => period.year=2026 (not null), even when the current client's adapter must report fiscal unavailability; Relative 'last year'/'last calendar year' => calendar/null; 'last fiscal year' => fiscal/null, both resolved by the server's trusted Pacific clock. A request for VERIFIED CASH/paid/received historical giving or individual/single gifts is unsupported; recorded periodGiving is NOT a substitute even if every other condition matches. Examples: 'assigned donors capacity at least $500k gave more than $1k in calendar2025, list names sorted annual giving' => periodGiving/calendar2025/threshold gt1000.00/groups assigned eqtrue AND capacityMin gte500000/sort periodTotal desc/output both. 'verified cash received last year' => unsupported, NOT periodGiving.
 Before output check ALL required keys, types and exact operators. Respect user's strict vs inclusive comparison. No donor facts are available to you; your only task is the complete query plan.`;
 /** No rows or assistant prose enter this second, independent intent completeness check. */
 export function verificationPrompt(plan: Plan): string {
@@ -331,7 +346,7 @@ CRITICAL AGGREGATE SCOPE: progress and coverage have NO filters or per-prospect 
 
 Pagination requires latest user to explicitly specify exact numeric offset; generic next page/ordinal must clarify. All query keys/defaults/bounds must stay within fixed schema. output count vs rows vs both must satisfy names+count requests.
 
-PERIOD AUDIT: ordinary query/details/campaignReceived/lifetime/progress have NO historical-year condition. A compound annual+capacity+assignment request requires periodGiving with annual threshold AND identity groups, not campaignReceived. VERIFIED CASH/paid/received historical classification or a single/individual-gift condition is unsupported, even if recorded historical giving could otherwise be read: recorded periodGiving would omit that condition. Explicit FY2026 has year2026; do not replace an explicit year with null. Only 'last fiscal year' is null. Never repair a wrong plan into the right operation/year: return clarify instead.
+PERIOD AUDIT: ordinary query/details/campaignReceived/lifetime/progress have NO historical-year condition. A compound annual+capacity+assignment request requires periodGiving with annual threshold AND identity groups, not campaignReceived. VERIFIED CASH/paid/received historical classification or a single/individual-gift condition is unsupported, even if recorded historical giving could otherwise be read: recorded periodGiving would omit that condition. Explicit FY2026 has year2026; do not replace an explicit year with null. Both 'last year'/'last calendar year' (calendar) and 'last fiscal year' (fiscal) require null, resolved by the server's trusted Pacific clock. Never repair a wrong plan into the right operation/year: return clarify instead.
 ACCEPTANCE RULE: only when ALL requested semantics are supported and represented exactly, copy the proposed plan IDENTICALLY, preserving operation/scope/output/fields/groups/filter values/sorts/offset/limit. Otherwise return ONLY unsupported or clarify with a specific reason. Do not return a corrected or broader query. Do not infer away a condition.
 
 PROPOSED PLAN DATA:

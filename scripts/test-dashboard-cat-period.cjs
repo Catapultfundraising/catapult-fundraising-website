@@ -9,7 +9,7 @@ Module._load=function(n,p,i){
 };
 process.env.ENGAGE_EMPLOYEE_ASSIST_URL="https://catapult-calling-fictional.vercel.app/api/employee-cat-assist";process.env.PORTAL_WRITE_SECRET="ZZTEST-not-a-secret";process.env.PVAS_SQL_EXISTING_RECORDS_ENABLED="1";
 global.fetch=async(url,init)=>{const b=JSON.parse(init.body);calls.push(b);const verify=b.system.includes("INDEPENDENT SEMANTIC COMPLETENESS VERIFICATION");return {ok:true,text:async()=>JSON.stringify({text:b.mode!=="plan"&&knowledgeReply!==null?knowledgeReply:verify&&reviewer!==null?reviewer:reply})}};
-const {parsePlan,planIntentProblem,identicalPlan,PLANNER_SYSTEM,verificationPrompt}=require("../lib/dashboard-cat/semantic.ts");
+const {parsePlan,planIntentProblem,identicalPlan,PLANNER_SYSTEM,verificationPrompt,canonicalRelativePeriod}=require("../lib/dashboard-cat/semantic.ts");
 const {trustedPeriodClock,resolveGivingPeriod,recordedCents,executePeriodGiving,renderPeriodGiving}=require("../lib/dashboard-cat/period-giving.ts");
 const {currentRecordProjection}=require("../lib/portal-v2/records-route.ts"),{buildReportRows}=require("../lib/portal-v2/report-route.ts");
 const {dashboardAssistantRoute}=require("../lib/dashboard-cat/route.server.ts"),{NextRequest}=require("next/server");
@@ -32,6 +32,28 @@ assert.equal(resolveGivingPeriod("jag",base({period:{basis:"calendar",year:null}
 assert.equal(resolveGivingPeriod("jag",base({period:{basis:"fiscal",year:null}}),trustedPeriodClock(new Date("2026-07-01T06:59:59Z"))).year,2025);
 assert.equal(resolveGivingPeriod("jag",base({period:{basis:"fiscal",year:null}}),trustedPeriodClock(new Date("2026-07-01T07:00:00Z"))).year,2026);
 assert.match(resolveGivingPeriod("pvas",base({period:{basis:"fiscal",year:2026}}),clock).unavailable,/fiscal/);
+// Boundary resolution uses the SAME clock as execution; never a source year.
+for(const [instant,basis,year] of [
+ ["2026-01-01T07:59:59Z","calendar",2024],["2026-01-01T08:00:00Z","calendar",2025],
+ ["2026-07-01T06:59:59Z","fiscal",2025],["2026-07-01T07:00:00Z","fiscal",2026]
+]){
+ const c=trustedPeriodClock(new Date(instant)),question=basis==="fiscal"?"How many donors gave last fiscal year?":"How many donors gave last year?";
+ const source=base({period:{basis,year},threshold:amount("gt","1000.00")});
+ const canonical=canonicalRelativePeriod(source,question,c);
+ assert.deepEqual(canonical,{...source,period:{basis,year:null}});
+ assert.equal(source.period.year,year,"normalization never mutates candidate");
+ assert.equal(resolveGivingPeriod("jag",canonical,c).year,year);
+ const wrong=base({period:{basis,year:year-1}});
+ assert.equal(canonicalRelativePeriod(wrong,question,c),wrong,"wrong year never repaired");
+ assert.match(planIntentProblem(wrong,[question]),/relative period/);
+}
+for(const question of ["How many donors gave in calendar 2025?",'Show donors with notes containing "last year"',"How many donors gave last year in 2025?","How many donors gave last calendar year and last fiscal year?"]){
+ const source=base({period:{basis:"calendar",year:2025}});
+ assert.equal(canonicalRelativePeriod(source,question,clock),source,"explicit/quoted/contradictory request unchanged");
+}
+const relativeNull=base();assert.equal(canonicalRelativePeriod(relativeNull,"How many donors gave last year?",clock),relativeNull);
+const advicePlan={operation:"knowledge"};assert.equal(canonicalRelativePeriod(advicePlan,"How many donors gave last year?",clock),advicePlan);
+assert.match(verificationPrompt(base()),/Both 'last year'/);
 assert.equal(recordedCents(0.01),BigInt(1));assert.equal(recordedCents(-1000.01),BigInt(-100001));assert.equal(recordedCents(1000.001),null);assert.equal(recordedCents(Infinity),null);assert.equal(recordedCents(Number.MAX_SAFE_INTEGER),null);
 const update=(id,cptid,field,new_value)=>({id,cptid,field,new_value,old_value:null});
 const histories={
@@ -81,7 +103,7 @@ assert.match(planIntentProblem(base({period:{basis:"calendar",year:2025},thresho
 assert.match(planIntentProblem(base({period:{basis:"calendar",year:2024}}),["How many donors gave last year?"]),/relative period/);
 assert.match(planIntentProblem(base({period:{basis:"fiscal",year:2025}}),["How many donors gave last fiscal year?"]),/relative period/);
 assert.equal(planIntentProblem(base({period:{basis:"fiscal",year:null}}),["How many donors gave last fiscal year?"]),null);
-assert.match(planIntentProblem(base(),["How many donors gave last year in 2024?"]),/choose an explicit year/);
+assert.match(planIntentProblem(base(),["How many donors gave last year in 2024?"]),/choose one explicit year/);
 assert.equal(planIntentProblem(base({period:{basis:"calendar",year:2025},groups:[group(f("notes","contains","over $1000"))]}),['Calendar 2025 donors with notes containing "over $1000"']),null);
 assert.equal(planIntentProblem(base({period:{basis:"calendar",year:2025},groups:[group(f("notes","contains","cash received over $1000"))]}),['Calendar 2025 donors with notes containing "cash received over $1000"']),null);
 assert.match(planIntentProblem(base({threshold:amount("gt","1000.00")}),["How many donors gave more than $1,000 in verified cash received last year?"]),/classification/);
@@ -133,6 +155,29 @@ const req=(messages)=>new NextRequest("https://fictional.test/api/jag-data-assis
  assert.match(answer.answer,/3 confirmed donors/);assert.doesNotMatch(JSON.stringify(calls.at(-1)),/FOREIGN FACT|FOREIGN GUIDANCE|ZZTEST 1/);
  assert.match(calls.at(-1).system,/"latestRequest":"how manybdonors gave more than \$1k last year\?"/);
  assert.deepEqual(calls.at(-1).messages.map(m=>m.content),["how manybdonors gave more than $1k last year?"],"new data questions use latest intent; only signed server state carries filters");
+ // Reproduce the genuine production plan: correct explicit resolution of "last year".
+ reply=JSON.stringify(base({period:{basis:"calendar",year:2025},threshold:amount("gt","1000.00")}));reviewer=JSON.stringify(base({threshold:amount("gt","1000.00")}));
+ const relativeBefore=reads,relativeCalls=calls.length;
+ const relative=await(await route.POST(req([user("How many donors gave more than $1k last year?")]))).json();
+ assert.match(relative.answer,/3 confirmed donors/,"clock-equivalent relative plan must not fail strict-null guard");
+ assert.equal(reads,relativeBefore+1,"one fresh read after canonical review");
+ assert.equal(JSON.parse(calls[relativeCalls+1].system.split("PROPOSED PLAN DATA:\n")[1].split("\nTrusted current Pacific date:")[0]).period.year,null,"independent reviewer sees canonical relative plan");
+ for(const [period,question] of [
+  [{basis:"calendar",year:2024},"How many donors gave more than $1k last year?"],
+  [{basis:"fiscal",year:2025},"How many donors gave more than $1k last year?"],
+  [{basis:"calendar",year:2025},"How many donors gave more than $1k last year in 2025?"],
+  [{basis:"calendar",year:2025},"How many donors gave more than $1k last calendar year and last fiscal year?"]
+ ]){
+  reply=JSON.stringify(base({period,threshold:amount("gt","1000.00")}));const beforeWrong=reads;
+  const denied=await(await route.POST(req([user(question)]))).json();assert.match(denied.answer,/No dashboard data query was executed/);assert.equal(reads,beforeWrong);
+ }
+ reply=JSON.stringify(base({period:{basis:"calendar",year:2025},threshold:amount("gt","1000.00")}));
+ reviewer=JSON.stringify(base({period:{basis:"calendar",year:2024},threshold:amount("gt","1000.00")}));
+ const disagreementBefore=reads;
+ assert.match((await(await route.POST(req([user("How many donors gave more than $1k last year?")]))).json()).answer,/did not confirm/);
+ assert.equal(reads,disagreementBefore,"canonicalization does not excuse changed reviewer year");reviewer=null;
+ reply=JSON.stringify(base({period:{basis:"calendar",year:2025},threshold:amount("gte","1000.00")}));
+ const strictBefore=reads;assert.match((await(await route.POST(req([user("How many donors gave more than $1k last year?")]))).json()).answer,/exact numeric/);assert.equal(reads,strictBefore);
  const adviceBefore=reads;reply=JSON.stringify({operation:"knowledge"});knowledgeReply="Train board members with role clarity, practice and coaching.";
  const advice=await(await route.POST(req([user("How many donors gave last year?"),assistant("PRIVATE RECORD FACT"),user("how do you train board members?")]))).json();
  assert.match(advice.answer,/role clarity/);assert.equal(reads,adviceBefore,"standalone advice never reads annual data");assert.equal(calls.at(-1).mode,undefined);assert.doesNotMatch(JSON.stringify(calls.at(-1)),/PRIVATE RECORD FACT/);assert.match(calls.at(-2).system,/"latestRequest":"how do you train board members\?"/);knowledgeReply=null;
