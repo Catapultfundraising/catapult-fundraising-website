@@ -18,24 +18,23 @@ export function CampaignKitPanel({ donors, ...props }: PlanProps & { donors: Don
   const [label, setLabel] = useState(""), [notice,setNotice] = useState(""), [busy,setBusy] = useState(false), [error,setError] = useState("");
   const updateActions = (actions: NextAction[]) => { if (!readOnly) onInfo({ ...info, kit: { actions, versions: kit.versions } }); };
   const updateAction = (id: string, patch: Partial<NextAction>) => updateActions(kit.actions.map(a => a.id === id ? { ...a, ...patch } : a));
-  const pdf = async () => {
+  const packet = async (format: "pdf" | "docx") => {
     setBusy(true); setError("");
     try {
       const recheck = await authorizeCampaignDownload();
-      const { kitPdfBlob } = await import("@/lib/campaign-platform/kit-pdf");
-      const blob = await kitPdfBlob(info, kit); await recheck();
-      const url = URL.createObjectURL(blob), a = document.createElement("a"); a.href=url; a.download=`${(info.orgName || "Campaign").replace(/[^A-Za-z0-9]+/g,"-")}-Board-Kit.pdf`; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+      const blob = format === "docx" ? await (await import("@/lib/campaign-platform/kit-word")).kitWordBlob(info, kit) : await (await import("@/lib/campaign-platform/kit-pdf")).kitPdfBlob(info, kit); await recheck();
+      const url = URL.createObjectURL(blob), a = document.createElement("a"); a.href=url; a.download=`${(info.orgName || "Campaign").replace(/[^A-Za-z0-9]+/g,"-")}-Board-Kit.${format}`; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
     } catch { setError("Could not prepare the packet or confirm current permission. Your campaign was not changed. Reload before retrying."); }
     finally { setBusy(false); }
   };
-  const exportActions = async (format:"xlsx"|"pdf") => {
+  const exportActions = async (format:"xlsx"|"pdf"|"docx") => {
     setBusy(true);setError("");
     try { await downloadTable({ title:"Next actions", subtitle:"Internal planning · Unassigned owners and unset dates are not inferred", brand:clientBrand(info,info.orgName||"Campaign"), cols:["Action","Owner","Due","Status","Notes"].map(label=>({label})), rows:nextActionRows(kit.actions) },format); }
     catch { setError("Could not confirm permission or prepare next actions. Reload before retrying."); }
     finally { setBusy(false); }
   };
   return <div className="space-y-6">
-    <section className={card}><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-display text-xl">Board campaign kit</h2><button disabled={busy} className={button} onClick={()=>void pdf()}>{busy?"Preparing…":"Download board PDF"}</button></div>
+    <section className={card}><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-display text-xl">Board campaign kit</h2><div className="flex flex-wrap gap-2"><button disabled={busy} className={button} onClick={()=>void packet("pdf")}>{busy?"Preparing…":"Download board PDF"}</button><button disabled={busy} className={button} onClick={()=>void packet("docx")}>Download board Word</button></div></div>
       <p className="mt-3 text-sm">One client-branded packet with your saved case, FAQ, authoritative gift chart, campaign progress, coverage and next actions. Internal planning copy; no donor or prospect roster is added. Review any names you enter in narrative or action notes before sharing.</p><KitReviewNotice />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{[["Cash received",kit.progress.received],["Outstanding pledges",kit.progress.outstanding],["Total committed",kit.progress.committed],["Remaining to raise",kit.progress.remaining]].map(([l,v])=><div key={l} className="border-t py-3"><p className="text-xs">{l}</p><p className="font-display text-xl">{launchMoney(Number(v))}</p></div>)}</div>
       <p className="text-xs">Committed = cash received + outstanding pledges. Setup other secured funding is separate. Open asks are not money raised.</p>
@@ -48,7 +47,7 @@ export function CampaignKitPanel({ donors, ...props }: PlanProps & { donors: Don
       <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr>{["Gift level","Unfilled gifts","Prospects per gift","Remaining target","Open prospects","Remaining gap"].map(h=><th className="border-b p-2 font-semibold" key={h}>{h}</th>)}</tr></thead><tbody>{kit.coverage.map((c,i)=><tr key={i}>{[c.row.level===null?`Under ${launchMoney(c.row.under??0)}`:launchMoney(c.row.level),c.giftsRemaining??"Not set",c.ratio===null?"Not set":`${c.ratio}:1`,c.remainingTarget??"Not set",c.open,c.remainingGap??"Not set"].map((v,j)=><td className="border-b p-2" key={j}>{v}</td>)}</tr>)}</tbody></table></div>
       <p className="mt-3 text-xs">Smaller gifts have no fixed gift/prospect target and no invented numeric deficit. Full-plan chart rows are unchanged.</p>
     </section>
-    <section className={card}><div className="flex flex-wrap items-center justify-between gap-3"><h3 className="font-display text-lg">Next actions</h3><div className="flex gap-2"><button disabled={busy} className={button} onClick={()=>void exportActions("xlsx")}>Actions Excel</button><button disabled={busy} className={button} onClick={()=>void exportActions("pdf")}>Actions PDF</button></div></div>
+    <section className={card}><div className="flex flex-wrap items-center justify-between gap-3"><h3 className="font-display text-lg">Next actions</h3><div className="flex flex-wrap gap-2"><button disabled={busy} className={button} onClick={()=>void exportActions("xlsx")}>Actions Excel</button><button disabled={busy} className={button} onClick={()=>void exportActions("pdf")}>Actions PDF</button><button disabled={busy} className={button} onClick={()=>void exportActions("docx")}>Actions Word</button></div></div>
       <p className="my-3 text-sm">Enter your team's next steps. No owner, deadline or commitment is inferred. These are planning assignments, not access permissions.</p>
       {kit.actions.length===0&&<p className="mb-3 text-sm">No next actions yet. Owners default to Unassigned; dates default to Not set.</p>}
       {kit.actions.map((a,i)=><fieldset key={a.id} disabled={readOnly} className="mb-4 grid min-w-0 gap-3 border-t pt-4 sm:grid-cols-2"><legend className="pt-3 text-sm font-semibold">Action {i+1}</legend>

@@ -82,12 +82,12 @@ type Col<T> = { key: string; label: string; get: (r: T) => Cell; money?: boolean
 function Downloads({ title, cols, rows, subtitle }: { title: string; cols: { label: string; money?: boolean }[]; rows: Cell[][]; subtitle?: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const DD = useData();
-  const go = async (f: "xlsx" | "pdf") => { setBusy(f); try { await downloadTable({ brand: brandOf(DD), title, subtitle, cols, rows }, f); } catch { window.alert("Download blocked: could not confirm campaign permission. Reload before retrying."); } finally { setBusy(null); } };
+  const go = async (f: "xlsx" | "pdf" | "docx") => { setBusy(f); try { await downloadTable({ brand: brandOf(DD), title, subtitle, cols, rows }, f); } catch { window.alert("Download blocked: could not confirm campaign permission. Reload before retrying."); } finally { setBusy(null); } };
   return (
     <span className="flex gap-1.5">
-      {(["xlsx", "pdf"] as const).map((f) => (
+      {(DD.tenant ? ["xlsx", "pdf", "docx"] as const : ["xlsx", "pdf"] as const).map((f) => (
         <button key={f} type="button" disabled={!!busy || !rows.length || !cols.length} onClick={() => go(f)} className="rounded-md border border-[rgb(var(--navy))] px-2.5 py-1 text-xs font-medium text-[rgb(var(--navy))] hover:bg-[rgb(var(--navy))] hover:text-white disabled:opacity-50">
-          {busy === f ? "Preparing..." : f === "xlsx" ? "Excel" : "PDF"}
+          {busy === f ? "Preparing..." : f === "xlsx" ? "Excel" : f === "docx" ? "Word" : "PDF"}
         </button>
       ))}
     </span>
@@ -598,9 +598,9 @@ function RecordView({ d, onRequestPir }: { d: Donor; onRequestPir?: () => void }
       <Card><H sub={`Historical giving ${usd(lifetime(d))} across ${d.gifts.length} gifts`}>Giving history</H>
         <ul className="max-h-56 overflow-auto text-sm">{[...d.gifts].reverse().map((g, i) => <li key={i} className="flex justify-between gap-3 border-b border-[rgb(var(--line))] py-1"><span>{isoToUs(g.date)} · {g.kind}</span><span className="tabular-nums">{usd(g.amount)}</span></li>)}</ul>
       </Card>
-      <Card><H sub="In client dashboards your team uploads PDF notes here. In the demo, uploads are disabled; you can download a generated sample notes PDF.">PDF notes</H>
+      <Card><H sub={T ? "Download your saved meeting notes as a report or editable Word document." : "In client dashboards your team uploads PDF notes here. In the demo, uploads are disabled; you can download a generated sample notes PDF."}>{T ? "Meeting notes reports" : "PDF notes"}</H>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => void downloadTable({ brand:brandOf(DD), title: `Meeting notes - ${d.name}`, subtitle: "Generated sample notes", cols: [{ label: "Date" }, { label: "Type" }, { label: "Note" }, { label: "By" }], rows: notes.map((n) => [isoToUs(n.date), n.kind, n.note, n.by]) }, "pdf").catch(()=>window.alert("Could not confirm campaign access."))} disabled={!notes.length} className="rounded-md border border-[rgb(var(--navy))] px-3 py-1 text-xs font-medium text-[rgb(var(--navy))] disabled:opacity-50">Download sample notes PDF</button>
+          {(T ? ["pdf","docx"] as const : ["pdf"] as const).map(format => <button key={format} type="button" onClick={() => void downloadTable({ brand:brandOf(DD), title: `Meeting notes - ${d.name}`, subtitle: T ? "Saved campaign notes · Internal planning" : "Generated sample notes", cols: [{ label: "Date" }, { label: "Type" }, { label: "Note" }, { label: "By" }], rows: notes.map((n) => [isoToUs(n.date), n.kind, n.note, n.by]) }, format).catch(()=>window.alert("Could not confirm campaign access."))} disabled={!notes.length} className="rounded-md border border-[rgb(var(--navy))] px-3 py-1 text-xs font-medium text-[rgb(var(--navy))] disabled:opacity-50">{T ? `Download notes ${format === "docx" ? "Word" : "PDF"}` : "Download sample notes PDF"}</button>)}
           <button type="button" disabled className="rounded-md bg-[rgb(var(--navy))] px-3 py-1 text-xs text-white opacity-50">Upload PDF (disabled in demo)</button>
         </div>
         {!notes.length && <p className="mt-2 text-xs text-[rgb(var(--ink))]/55">Add a history note first to generate a sample PDF.</p>}

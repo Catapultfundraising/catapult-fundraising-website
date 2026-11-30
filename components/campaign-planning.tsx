@@ -1,10 +1,8 @@
 "use client";
-import { launchMoneyText } from "@/lib/campaign-platform/us-currency";
 // Campaign planning kit panels for the client dashboard: campaign info, case + FAQ, survey call, website.
 import { NarrativeEditor, WebsitePhotos } from "@/components/campaign-narrative-editor";
 import { authorizeCampaignDownload } from "@/lib/campaign-platform/client-access";
-import { POWERED_BY, clientBrand, safeLogo, parseNamingInventory } from "@/lib/campaign-platform/onboarding";
-import { logoDimensions } from "@/lib/demo-dashboard/export";
+import { parseNamingInventory } from "@/lib/campaign-platform/onboarding";
 import { useMemo, useState } from "react";
 import { buildGiftChart } from "@/lib/gift-chart";
 import { campaignKit, KIT_REVIEW_NOTICE } from "@/lib/campaign-platform/campaign-kit";
@@ -74,14 +72,7 @@ export function CampaignInfoPanel({ readOnly = false, info, goal, onInfo, onGoal
 }
 
 export async function wordBlob(title: string, blocks: { h?: string; p: string[] }[], info?: CampaignInfo) {
-  const d = await import("docx");
-  const brand = clientBrand(info, info?.orgName || "Campaign"), primary = brand.primary.slice(1), accent = brand.accent.slice(1);
-  const kids: InstanceType<typeof d.Paragraph>[] = [new d.Paragraph({ heading: d.HeadingLevel.TITLE, keepNext: true, spacing: { before: 120, after: 200, line: 276, lineRule: d.LineRuleType.AUTO }, children: [new d.TextRun({ text: launchMoneyText(title), font: "Fraunces", color: primary })] })];
-  kids.push(new d.Paragraph({ spacing: { after: 240, line: 240, lineRule: d.LineRuleType.AUTO }, border: { bottom: { color: accent, size: 12, space: 8, style: d.BorderStyle.SINGLE } }, children: [new d.TextRun({ text: brand.org + (info?.projectName ? " · " + info.projectName : ""), font: "Manrope", size: 19, color: "5A6675" })] }));
-  if (safeLogo(brand.logo)) kids.unshift(new d.Paragraph({ keepNext: true, spacing: { after: 160, line: 240, lineRule: d.LineRuleType.AUTO }, children: [new d.ImageRun({ type: brand.logo!.startsWith("data:image/jpeg") ? "jpg" : "png", data: Uint8Array.from(atob(brand.logo!.split(",")[1]), c => c.charCodeAt(0)), transformation: logoDimensions(brand.logo) })] }));
-  kids.push(new d.Paragraph({ spacing: { after: 200 }, children: [new d.TextRun({ text: KIT_REVIEW_NOTICE, font: "Manrope", size: 17, italics: true })] }));
-  for (const b of blocks) { if (b.h) kids.push(new d.Paragraph({ heading: d.HeadingLevel.HEADING_2, keepNext: true, spacing: { before: 280, after: 120, line: 276, lineRule: d.LineRuleType.AUTO }, children: [new d.TextRun({ text: launchMoneyText(b.h), font: "Fraunces", color: accent, bold: true })] })); for (const p of b.p) kids.push(new d.Paragraph({ spacing: { after: 180, line: 320, lineRule: d.LineRuleType.AUTO }, children: [new d.TextRun({ text: launchMoneyText(p), font: "Manrope", size: 22 })] })); }
-  return d.Packer.toBlob(new d.Document({ styles: { default: { document: { run: { font: "Manrope", size: 22, color: primary }, paragraph: { spacing: { after: 180 } } } } }, sections: [{ properties: { page: { margin: { bottom: 900 } } }, footers: { default: new d.Footer({ children: [new d.Paragraph({ alignment: d.AlignmentType.CENTER, spacing: { after: 0, line: 240, lineRule: d.LineRuleType.AUTO }, children: [new d.TextRun({ text: POWERED_BY + " · Page ", size: 16 }), new d.TextRun({ children: [d.PageNumber.CURRENT], size: 16 })] })] }) }, children: kids }] }));
+  return (await import("@/lib/campaign-platform/report-word")).wordBlob(title, blocks, info);
 }
 
 export function CaseFaqPanel({ readOnly = false, info, goal, onInfo, campaignId, ownerTenant, donors = [] }: PlanProps) {
@@ -94,7 +85,7 @@ export function CaseFaqPanel({ readOnly = false, info, goal, onInfo, campaignId,
     <div className="space-y-6">
       <section className={card}>
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold text-[rgb(var(--navy))]">Case for support</h2>
-          <div className="flex gap-2"><button type="button" className={btn2} onClick={() => save(`${fname(info.orgName)}-Case-Summary.pdf`, import("@/lib/campaign-platform/kit-pdf").then(m => m.kitPdfBlob(info, campaignKit(info, goal, donors), "case")))}>Download PDF</button><button type="button" className={btn} onClick={async () => save(`${fname(info.orgName)}-Case-Summary.docx`, wordBlob(cs.title, cs.sections.map((s) => ({ h: s.heading || undefined, p: s.paras })), info))}>Download Word</button></div></div>
+          <div className="flex gap-2"><button type="button" className={btn2} onClick={() => save(`${fname(info.orgName)}-Case-Summary.pdf`, import("@/lib/campaign-platform/kit-pdf").then(m => m.kitPdfBlob(info, campaignKit(info, goal, donors), "case")))}>Download PDF</button><button type="button" className={btn} onClick={() => save(`${fname(info.orgName)}-Case-Summary.docx`, import("@/lib/campaign-platform/kit-word").then(m => m.kitWordBlob(info, campaignKit(info, goal, donors), "case")))}>Download Word</button></div></div>
         <p role="note" className="my-3 text-xs leading-5">{KIT_REVIEW_NOTICE}</p>
         <p className="mb-3 text-sm text-[rgb(var(--ink))]/65">{flags ? `${flags} item${flags > 1 ? "s" : ""} still marked [ADD: ...]. Fill them on the Campaign Info tab.` : "No open items."} Review every claim before it goes to a donor. You approve all facts, and your own counsel reviews gift language.</p>
         <NarrativeEditor kind="case" {...{info, goal, onInfo, readOnly, campaignId, ownerTenant}} />
@@ -102,7 +93,7 @@ export function CaseFaqPanel({ readOnly = false, info, goal, onInfo, campaignId,
       </section>
       <section className={card}>
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold text-[rgb(var(--navy))]">Frequently asked questions</h2>
-          <div className="flex gap-2"><button type="button" className={btn2} onClick={() => save(`${fname(info.orgName)}-FAQs.pdf`, import("@/lib/campaign-platform/kit-pdf").then(m => m.kitPdfBlob(info, campaignKit(info, goal, donors), "faq")))}>Download PDF</button><button type="button" className={btn} onClick={async () => save(`${fname(info.orgName)}-FAQs.docx`, wordBlob(`${info.orgName || "Campaign"} FAQs`, faq.map((f) => ({ p: [`Q: ${f.q}`, `A: ${f.a}`] })), info))}>Download Word</button></div></div>
+          <div className="flex gap-2"><button type="button" className={btn2} onClick={() => save(`${fname(info.orgName)}-FAQs.pdf`, import("@/lib/campaign-platform/kit-pdf").then(m => m.kitPdfBlob(info, campaignKit(info, goal, donors), "faq")))}>Download PDF</button><button type="button" className={btn} onClick={() => save(`${fname(info.orgName)}-FAQs.docx`, import("@/lib/campaign-platform/kit-word").then(m => m.kitWordBlob(info, campaignKit(info, goal, donors), "faq")))}>Download Word</button></div></div>
         <p role="note" className="my-3 text-xs leading-5">{KIT_REVIEW_NOTICE}</p>
         {faq.map((f: Faq, n) => <div key={n} className="mt-3 text-sm"><p className="font-semibold">{f.q}</p><p className={f.a.includes("[ADD:") ? "text-amber-800" : ""}>{f.a}</p></div>)}
         <div className="mt-5 grid gap-2 md:grid-cols-[1fr_1fr_auto]"><input disabled={readOnly} className={inp} placeholder="Add your own question" value={q} onChange={(e) => setQ(e.target.value)} /><input disabled={readOnly} className={inp} placeholder="Answer" value={a} onChange={(e) => setA(e.target.value)} /><button type="button" className={btn2} disabled={readOnly || !q.trim() || !a.trim()} onClick={() => { onInfo({ ...info, extraFaqs: [...info.extraFaqs, { q, a }] }); setQ(""); setA(""); }}>Add</button></div>

@@ -84,9 +84,10 @@ export async function pdfBlob(t: ExportTable): Promise<Blob> {
   return pdf(doc).toBlob();
 }
 
-export async function downloadTable(t: ExportTable, format: "xlsx" | "pdf") {
+export async function downloadTable(t: ExportTable, format: "xlsx" | "pdf" | "docx") {
+  if (format === "docx" && !t.brand?.launch) throw new Error("Editable Word reports are available in Launch.");
   const recheck=await authorizeCampaignDownload();
-  const blob = format === "xlsx" ? await xlsxBlob(t) : await pdfBlob(t);
+  const blob = format === "docx" ? await (await import("@/lib/campaign-platform/report-word")).launchWordBlob(t) : format === "xlsx" ? await xlsxBlob(t) : await pdfBlob(t);
   await recheck();
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
