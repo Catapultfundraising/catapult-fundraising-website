@@ -155,9 +155,9 @@ The aggregate calls `readCurrentDashboardExportView` then the existing complete
 `buildReportRows` owner, without runReport/top/preview/export/prompt row limits.
 That owner applies manual-added and campaign-only records, merge/delete removal,
 survivor identity, staff wealth edits, client capacity and matched dashboard
-screening precedence. `parseCapacity` supplies Capacity minimum (parsed): a band
-counts only when its conservative lower bound meets the threshold; unknown or
-crossing ranges are not guessed. No numeric `capMin` fallback or midpoint.
+screening precedence. `dashboardCapacityMinimum` supplies a conservative lower bound using
+`parseCapacity` after removing only an explicit one-letter DonorSearch band
+code with optional hyphen/en/em dash. Unknown or crossing ranges are not guessed. No numeric `capMin` fallback or midpoint.
 Plain prospects means all current available file records/all statuses. Explicit
 Campaign Prospects or assigned means the effective primary OR secondary solicitor
 owner (`isCampaignProspect`), not a screened pool, ask tier or GC2P exclusion.
@@ -175,3 +175,28 @@ all-six actual route composition, no provider call, boundary amounts
 499999/500000/500001, unknown/crossing ranges, manual precedence, canonical
 retired overlays and blank, deleted/merged/manual-added/campaign-only records,
 all-status versus assigned-only scope, and counts beyond 6000 records.
+
+### Coded screening reconciliation / separate Report Builder defect
+
+The first Report Builder-based correction was incomplete: its anchored capacity
+parser rejects source values like `F - $500,000 - $999,999`. CAT now normalizes
+that explicit code only, without changing the unrelated Report Builder parser.
+The source dashboard's `portal-refresh/common.ts:capmin` extracts the first dollar
+digit sequence and ignores M/K suffixes, so simple `$50 M+` can also be absent
+from source High Wealth lists despite being a legitimate recorded capacity.
+CAT uses the stated unit/range, never that lossy numeric capMin or a pool sum.
+
+Exact JAG provenance is `raw_donorsearch_results.Wealth_Based_Capacity` →
+`buildJag.person.capacity` (snapshot) and `DS_KEYS`/record.ds → full index.capacity.
+`dsField` does not rewrite capacity; `pirLinks` supplies names/URLs only, never
+capacity values. The full effective row applies staff overrides and merged/deleted
+identity before CAT parses its text. Thus a capped/stale/source-only High Wealth
+subtotal and an old report parser count need not equal the complete effective
+answer. Actual synthetic buildJag regressions prove identical CPTID/text in
+screened rows and complete index; a manual lower-capacity override wins.
+
+Parent primary JAG observations during review: old Report filter10; current API
+index source-coded D3/E26/F22=51 plus10 unprefixed qualifying amounts; separate
+High Wealth view52 has a source-row discrepancy. Those are reconciliation inputs,
+not independent final CAT acceptance. Report parser and source High Wealth helper
+remain unchanged and should be a separately scoped consistency fix if desired.
