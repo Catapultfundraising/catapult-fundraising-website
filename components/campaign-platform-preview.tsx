@@ -87,7 +87,10 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
   const [inviteToken,setInviteToken]=useState("");
   const [accessEpoch,setAccessEpoch]=useState(0);
   const activeTenant=useRef<TenantRecord|null>(null); 
-  const readOnly=tenant?.access?.role==="viewer";
+  // A newly created signed-in campaign is not editable until the initial save and
+  // authoritative owner/access reload finish. Otherwise that reload can replace an early edit.
+  const initialOwnershipPending=!!who&&!!tenant&&!tenant.access;
+  const readOnly=tenant?.access?.role==="viewer"||initialOwnershipPending;
   function showTenant(t:TenantRecord|null){activeTenant.current=t;setTenant(t);}
   function captureScope(){
     const t=activeTenant.current;
@@ -261,8 +264,9 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
         if(!current(ticket))return false;
         if(!response.ok&&[401,403,404].includes(response.status)){denyAccess(body.error);return false;}
         if(response.ok&&!t.access){
-          await reloadCampaigns({id:t.id,tenantId:body.tenantId},ticket,"Saved to your account");
-          return true;
+          const saved=await reloadCampaigns({id:t.id,tenantId:body.tenantId},ticket,"Saved to your account");
+          if(!saved&&current(ticket))setMsg("Initial campaign save could not confirm ownership. Retry this same campaign below; do not create another copy.");
+          return !!saved;
         }
         if(revision===editRevision.current)setMsg(response.ok?"Saved to your account":`Save failed: ${body.error??response.status}. Keep this page open and retry.`);
         return response.ok;
@@ -399,6 +403,16 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
           <button disabled={(!!gt && !giftsReady) || !goalOk || !!progress} onClick={create} className="rounded px-5 py-2 text-white disabled:opacity-40" style={{ background: NAVY }}>{progress ? `Adding ratings ${progress[0]} of ${progress[1]}` : gt ? "Create campaign with this donor file" : "Create campaign & start setup (no donor file yet)"}</button>
         </>
 
+      </main> : initialOwnershipPending ? <main className="mx-auto max-w-7xl px-6 py-8">
+        <section aria-label="Initial campaign save" className="space-y-3 rounded-xl border border-[rgb(var(--line))] bg-white p-5">
+          <h2 className="font-display text-xl">Confirming your new campaign</h2>
+          <p className="text-sm">Setup becomes editable after your campaign has saved and its administrator access is confirmed. This prevents the initial account reload from replacing a logo or other early changes.</p>
+          <p role="status" className="text-sm">{msg || "Waiting for the initial account save."}</p>
+          <button className="rounded-md border border-[rgb(var(--navy))] px-3 py-2 text-sm font-semibold disabled:opacity-40" disabled={msg==="Saving changes to your account…"} onClick={()=>void saveRemote(tenant)}>
+            {msg==="Saving changes to your account…" ? "Saving new campaign…" : "Retry same campaign save"}
+          </button>
+          <p className="text-xs text-[rgb(var(--ink))]/60">A retry keeps the same campaign ID. If saving fails, your original browser copy is retained.</p>
+        </section>
       </main> : (<>
           {tenant.reconciliation?.entries.some(e => e.choice === "manual") && <p role="status" className="mx-auto max-w-7xl px-6 py-3 text-sm text-amber-900">Money reconciliation HELD / UNRESOLVED for {tenant.reconciliation.entries.filter(e => e.choice === "manual").map(e => e.name).join(", ")}. Saved money is unchanged. Review the source ledger, correct the file, and refresh with an explicit decision.</p>}
           <CampaignOpportunities key={`opportunities:${JSON.stringify([who,tenant.access?.tenantId,tenant.id,tenant.access?.role])}`} campaign={tenant} readOnly={readOnly} onChange={commit} />
