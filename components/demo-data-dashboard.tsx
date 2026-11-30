@@ -291,7 +291,7 @@ function GiftChartTab() {
 function Prospects() {
   const DD = useData(); const DEMO_DONORS = DD.donors;
   const [stage, setStage] = useState<string>("All open");
-  const open = DEMO_DONORS.filter((d) => DD.tenant ? isOpenAsk(d) : !d.pledge && d.ask);
+  const open = DEMO_DONORS.filter((d) => (!d.pledge || (DD.tenant && d.additionalAsk)) && d.ask);
   const rows = stage === "All open" ? open.filter((d) => d.stage !== "Declined") : open.filter((d) => d.stage === stage);
   return (
     <Card>

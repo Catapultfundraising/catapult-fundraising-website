@@ -20,8 +20,9 @@ let browser,proxy,page;
  const seed=await page.evaluate(async()=>{
    const data=await(await fetch("/api/campaign-platform/campaigns")).json(),t=data.campaigns[0];
    t.constituents=[{cptid:100001,recordKey:"a",name:"Fictional Evidence Donor",state:"NV",given:153000,profile:{id:"A"},ds:{source:"donorsearch",confidence:"high",capacity:403000,rating:"B"}},
-     {cptid:100002,recordKey:"b",name:"Fictional Sample Donor",state:"NV",given:1000,profile:{id:"B"},ds:{source:"sample",confidence:"high",capacity:1000000,rating:"A"}}];
-   t.nextCptid=100003;t.gifts=[
+     {cptid:100002,recordKey:"b",name:"Fictional Sample Donor",state:"NV",given:1000,profile:{id:"B"},ds:{source:"sample",confidence:"high",capacity:1000000,rating:"A"}},
+     {cptid:100003,recordKey:"c",name:"Fictional Declined Prospect",state:"NV",given:0,profile:{id:"C"}}];
+   t.edits={c:{stage:"Declined",ask:75000}};t.nextCptid=100004;t.gifts=[
      {donor:"Fictional Evidence Donor",amount:100000,kind:"gift",date:null,origin:"import"},
      {donor:"Fictional Evidence Donor",amount:50000,kind:"pledge",date:null,origin:"import"},
      {donor:"Fictional Evidence Donor",amount:1000,kind:"gift",date:null,origin:"manual"},
@@ -70,6 +71,8 @@ let browser,proxy,page;
  const persisted=await page.evaluate(async()=> (await(await fetch("/api/campaign-platform/campaigns")).json()).campaigns[0]);
  assert.deepEqual(persisted.gifts.filter(g=>g.origin!=="import").map(g=>[g.amount,g.kind,g.origin]),[[1000,"gift","manual"],[2000,"pledge",undefined]]);
  assert.equal(persisted.reconciliation.entries[0].choice,"replace");assert.equal(persisted.opportunities.a.action,"accept");
+ await page.getByRole("button",{name:"Prospects",exact:true}).click();await page.getByRole("button",{name:"Declined",exact:true}).click();await page.getByRole("cell",{name:"Fictional Declined Prospect",exact:true}).waitFor();
+ await page.getByRole("button",{name:"Campaign Donors",exact:true}).click();
  await page.setViewportSize({width:390,height:1000});await page.getByText(/Additional-gift opportunity review/).click();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:dir+"/review-mobile-390.png",fullPage:true});
  assert.deepEqual(errors,[]);fs.writeFileSync(dir+"/result.json",JSON.stringify({passed:true,mode:"actual built local HTTPS + fictional memory accounts; fictional stored DonorSearch-like evidence seeded over authorized API, NO screening calls",checks:["pending not seated","sample unassigned","accept/change/reject","actual chart export","save/reload","manual HELD status","explicit import replacement retains manual+unknown","changed evidence invalidates acceptance","390 no horizontal overflow"],finalGifts:persisted.gifts,pageErrors:errors},null,2));console.log("PASS actual review/reconciliation controls, persistence, chart export, protected money, stale evidence, mobile");
 })().catch(async e=>{console.error(e);if(page)await page.screenshot({path:dir+"/failure.png",fullPage:true}).catch(()=>{});process.exitCode=1}).finally(async()=>{if(browser)await browser.close();if(proxy)proxy.close();app.kill()});
