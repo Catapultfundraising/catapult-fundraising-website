@@ -94,6 +94,53 @@ async function seed(c,g=gen){
   try{await fn();}finally{data.set(mp,oldManifest);data.set(S.pointerPath("jag"),old);}
  }
  const complete=async(_,ids)=>JSON.stringify({status:"grounded",paragraphs:[{text:"ZZTEST grounded paragraph.",factIds:[ids[0]]}],missing:[]});
+ // Output is independently validated, not merely schema-shaped. No real case
+ // text in fixtures: this reproduces the observed 1200-char one-field cutoff.
+ const letterQuestion="Based on our case for support, draft a letter to ask for an appointment.";
+ const letter=ids=>JSON.stringify({status:"grounded",paragraphs:[
+  {text:"Dear [Recipient],",factIds:[ids[0]]},
+  {text:"Please meet to discuss the ZZTEST community program and how you could support it.",factIds:[ids[0]]},
+  {text:"Sincerely,\n[Sender]\n[Date]",factIds:[ids[0]]}],missing:[]});
+ const cutBody="Dear [Recipient],\n\n"+("ZZTEST program information. ".repeat(60)).slice(0,1164)+" reach the";
+ const saturated=ids=>JSON.stringify({status:"grounded",paragraphs:[{text:(cutBody+"x".repeat(1200)).slice(0,1200),factIds:[ids[0]]}],missing:[]});
+ const leaking=ids=>JSON.stringify({status:"grounded",paragraphs:[{text:"ZZTEST claim (e_0123456789abcdef0123456789abcdef).",factIds:[ids[0]]}],missing:[]});
+ for(const raw of [leaking(["one"]),saturated(["one"]),JSON.stringify({status:"insufficient",paragraphs:[],missing:["Cannot use e_0123456789abcdef0123456789abcdef."]})])assert.equal(D.parseGrounded(raw,["one"]),null);
+ assert.equal(D.inspectDocumentOutput(saturated(["one"]),["one"],true).issue,"field_saturation");
+ assert.equal(D.inspectDocumentOutput(leaking(["one"]),["one"],true).issue,"internal_reference");
+ for(const wrapped of ["_e_0123456789abcdef0123456789abcdef_","**e_0123456789abcdef0123456789abcdef**","prefixe_0123456789abcdef0123456789abcdefsuffix"]){
+  const raw=JSON.stringify({status:"grounded",paragraphs:[{text:wrapped,factIds:["one"]}],missing:[]});
+  assert.equal(D.inspectDocumentOutput(raw,["one"],false).issue,"internal_reference");
+  assert.equal(D.parseGrounded(JSON.stringify({status:"insufficient",paragraphs:[],missing:[wrapped]}),["one"]),null);
+ }
+ assert.deepEqual(D.inspectDocumentOutput(" ".repeat(8001),["one"],true),{parsed:null,issue:null});
+ assert.equal(D.inspectDocumentOutput(JSON.stringify({status:"grounded",paragraphs:[{text:"Dear [Recipient],",factIds:["one"]},{text:"Please support the",factIds:["one"]},{text:"Sincerely,\n[Sender]\n[Date]",factIds:["one"]}],missing:[]}),["one"],true).issue,"incomplete_letter");
+ assert.ok(D.inspectDocumentOutput(letter(["one"]),["one"],true).parsed);
+ assert.ok(D.inspectDocumentOutput(JSON.stringify({status:"grounded",paragraphs:[{text:"A source heading",factIds:["one"]}],missing:[]}),["one"],false).parsed,"ordinary document Q&A needs no letter envelope");
+ let repairCalls=0,firstSystem="",firstIds=[],payloadReadsAtFirst=0;
+ const payloadReads=()=>reads.filter(p=>p.endsWith("/case.json")).length;
+ x=await answerDocuments("jag",plan,letterQuestion,async(system,ids)=>{
+  repairCalls++;if(repairCalls===1){firstSystem=system;firstIds=ids;payloadReadsAtFirst=payloadReads();return leaking(ids);}
+  assert.ok(system.startsWith(firstSystem));assert.match(system,/OUTPUT REPAIR.*internal_reference/);assert.doesNotMatch(system,/ZZTEST claim/);
+  assert.deepEqual(ids,firstIds);assert.equal(payloadReads(),payloadReadsAtFirst,"repair never reloads/switches evidence");return letter(ids);
+ });assert.equal(repairCalls,2);assert.match(x.answer,/Dear \[Recipient\]/);assert.doesNotMatch(x.answer,/\be_[a-f0-9]{32}\b/i);assert.equal(x.limited,false);
+ repairCalls=0;x=await answerDocuments("jag",plan,letterQuestion,async(_,ids)=>{repairCalls++;return saturated(ids);});
+ assert.equal(repairCalls,2,"at most one repair");assert.equal(x.limited,true);assert.match(x.answer,/No partial draft/);assert.doesNotMatch(x.answer,/Dear \[Recipient\]/);
+ const realNow=Date.now;let clock=realNow(),deadline=clock+100;
+ try{
+  Date.now=()=>clock;repairCalls=0;
+  x=await answerDocuments("jag",plan,letterQuestion,async(_,ids)=>{repairCalls++;clock=deadline;return saturated(ids);},undefined,clock,deadline);
+  assert.equal(repairCalls,1,"deadline precludes repair");assert.equal(x.limited,true);
+ }finally{Date.now=realNow;}
+ try{
+  clock=realNow();deadline=clock+100;Date.now=()=>clock;repairCalls=0;
+  x=await answerDocuments("jag",plan,letterQuestion,async(_,ids)=>{repairCalls++;if(repairCalls===1)return saturated(ids);clock=deadline;return letter(ids);},undefined,clock,deadline);
+  assert.equal(repairCalls,2);assert.equal(x.limited,true,"late repair discarded despite valid shape");
+ }finally{Date.now=realNow;}
+ repairCalls=0;
+ x=await answerDocuments("jag",plan,letterQuestion,async(_,ids)=>{repairCalls++;data.set(S.pointerPath("jag"),{...old,etag:'"changed-before-repair"'});return saturated(ids);});
+ assert.equal(repairCalls,1,"changed source precludes repair");assert.equal(x.limited,true);data.set(S.pointerPath("jag"),old);
+ repairCalls=0;x=await answerDocuments("jag",plan,letterQuestion,async()=>{repairCalls++;return JSON.stringify({status:"insufficient",paragraphs:[],missing:["A necessary organization fact is absent."]});});
+ assert.equal(repairCalls,1,"valid insufficiency is not retried");assert.match(x.answer,/necessary organization fact/);
  // Explicitly requested source-kind evidence must all exist and be selected.
  const combined={...plan,sourceKinds:["case","meeting"]};
  let completions=0;

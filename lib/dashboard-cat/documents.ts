@@ -99,11 +99,36 @@ export function parsePointer(x:unknown,owner:PortalClient):SourcePointer|null{
  return isObject(x)&&exact(x,["client","generation","manifestSha256"])&&x.client===owner&&generation(x.generation)&&sha(x.manifestSha256)?x as SourcePointer:null;
 }
 export type GroundedDocument = {status:"grounded";paragraphs:{text:string;factIds:string[]}[];missing:[]}|{status:"insufficient";paragraphs:[];missing:string[]};
+export type DocumentOutputIssue="internal_reference"|"field_saturation"|"incomplete_letter";
+function visibleOutputIssue(x:Record<string,unknown>,ids:string[]):DocumentOutputIssue|null{
+ const texts=[...(Array.isArray(x.paragraphs)?x.paragraphs.map(p=>isObject(p)?p.text:null):[]),...(Array.isArray(x.missing)?x.missing:[])].filter((s):s is string=>typeof s==="string");
+ if(texts.some(s=>/e_[a-f0-9]{32}/i.test(s)||ids.some(id=>s.split(/[^A-Za-z0-9_-]+/).includes(id))))return "internal_reference";
+ if(Array.isArray(x.paragraphs)&&x.paragraphs.some(p=>isObject(p)&&typeof p.text==="string"&&p.text.length===1200)||
+ Array.isArray(x.missing)&&x.missing.some(s=>typeof s==="string"&&s.length===200))return "field_saturation";
+ return null;
+}
 export function parseGrounded(text:string,ids:string[]):GroundedDocument|null{
  if(text.length>8000)return null;let x:unknown;try{x=JSON.parse(text);}catch{return null;}
  if(!isObject(x)||!exact(x,["status","paragraphs","missing"])||!Array.isArray(x.paragraphs)||!Array.isArray(x.missing))return null;
  if(JSON.stringify(x).length>8000)return null;
+ if(visibleOutputIssue(x,ids))return null;
  if(x.status==="insufficient")return !x.paragraphs.length&&x.missing.length>0&&x.missing.length<=8&&x.missing.every(s=>cleanText(s,200))?x as GroundedDocument:null;
  if(x.status!=="grounded"||x.missing.length||!x.paragraphs.length||x.paragraphs.length>8)return null;
  return x.paragraphs.every(p=>isObject(p)&&exact(p,["text","factIds"])&&cleanText(p.text,1200)&&Array.isArray(p.factIds)&&p.factIds.length>0&&p.factIds.length<=12&&new Set(p.factIds).size===p.factIds.length&&p.factIds.every(f=>typeof f==="string"&&ids.includes(f)))?x as GroundedDocument:null;
+}
+/** Denial-only output checks, not factual proof or arbitrary prose rewriting. */
+export function inspectDocumentOutput(text:string,ids:string[],invitation:boolean):{parsed:GroundedDocument|null;issue:DocumentOutputIssue|null}{
+ if(text.length>8000)return {parsed:null,issue:null};
+ let raw:unknown;try{raw=JSON.parse(text);}catch{return {parsed:null,issue:null};}
+ if(isObject(raw)){const issue=visibleOutputIssue(raw,ids);if(issue)return {parsed:null,issue};}
+ const parsed=parseGrounded(text,ids);
+ if(!parsed||!invitation||parsed.status!=="grounded")return {parsed,issue:null};
+ const all=parsed.paragraphs.map(p=>p.text).join("\n\n");
+ const envelope=/^(?:Dear\s+\[Recipient\][,:]?|\[Date\]|\[Sender\]|Sincerely[,!]?|Best regards[,!]?|Kind regards[,!]?|Regards[,!]?)$/i;
+ const body=parsed.paragraphs.map(p=>p.text).filter(s=>!s.split(/\n/).every(line=>!line.trim()||envelope.test(line.trim())));
+ const incomplete=!["[Recipient]","[Sender]","[Date]"].every(s=>all.includes(s))||
+ !/\[(?:Sender|Date)\]\s*$/.test(all)||!body.length||
+ parsed.paragraphs.some(p=>/\n\s*\n/.test(p.text))||
+ body.some(s=>!/[.!?]["'”’)]*\s*$/.test(s));
+ return incomplete?{parsed:null,issue:"incomplete_letter"}:{parsed,issue:null};
 }

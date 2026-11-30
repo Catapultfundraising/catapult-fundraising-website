@@ -84,7 +84,7 @@ async function answerWithinDeadline(client: PortalClient, body: AssistantRequest
   }
   // The enclosing question deadline already bounds this read; do not add a
   // second independent timer that outlives a cancelled planning request.
-  if(plan.operation==="documents")return answerDocuments(client,plan,question,(system,ids)=>complete(client,system,[{role:"user",content:question}],"document",deadline,ids));
+  if(plan.operation==="documents")return answerDocuments(client,plan,question,(system,ids)=>complete(client,system,[{role:"user",content:question}],"document",deadline,ids),undefined,Date.now(),deadline);
   if(isCarriedPlan(plan))return executeCurrentPlan(client,plan,body.recordId,clock);
   if(plan.operation==="progress"||plan.operation==="coverage")return executeCurrentPlan(client,{operation:plan.operation},body.recordId,clock);
   return answerKnowledge(client,body,question,deadline);
