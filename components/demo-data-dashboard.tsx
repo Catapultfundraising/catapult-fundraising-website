@@ -40,7 +40,7 @@ export interface DashboardData {
     info?: CampaignInfo; onInfo?: (i: CampaignInfo) => void; onGoal?: (g: number) => void; raised?: number;
     onAddPerson: (name: string, extra: { city?: string; email?: string; ask?: number; solicitor?: string }) => void; onAddGift: (donor: string, amount: number, kind: "gift" | "pledge", date: string | null) => void;
     /** Campaign Studio assistant: the saved campaign id and whether the user is signed in. */
-    campaignId?: string; ownerTenant?: string; signedIn?: boolean };
+    campaignId?: string; ownerTenant?: string; signedIn?: boolean; onRequestPir?: (cptid: number) => void };
 }
 const DEFAULT_DATA: DashboardData = { org: DEMO_ORG_LABEL, campaign: DEMO_CAMPAIGN, asOf: DEMO_AS_OF, goal: 5_000_000, donors: DEMO_DONORS };
 const DataC = createContext<DashboardData>(DEFAULT_DATA);
@@ -559,7 +559,7 @@ function Modal({ open, onClose, title, children, testid }: { open: boolean; onCl
 }
 
 const NOTE_KINDS = ["Visit", "Call", "Email", "Event", "Proposal", "Note"] as const;
-function RecordView({ d }: { d: Donor }) {
+function RecordView({ d, onRequestPir }: { d: Donor; onRequestPir?: () => void }) {
   const demo = useDemo();
   const notes = demo.notesOf(d);
   const [f, setF] = useState({ date: todayUs(), kind: "Note", note: "" });
@@ -572,6 +572,9 @@ function RecordView({ d }: { d: Donor }) {
   const names = solicitorList(DD);
   return (
     <div className="space-y-5">
+      {T && !T.readOnly && onRequestPir && <Card><H sub="Prepare private intake for this saved prospect. No order is sent or credits spent.">Prospect Intelligence Report</H>
+        <button type="button" onClick={onRequestPir} className="rounded-md bg-[rgb(var(--navy))] px-3 py-1.5 text-sm text-white">Request PIR</button>
+      </Card>}
       {T && !T.readOnly && <Card><H sub="Your changes save to your account and stay through re-imports.">Assignment and ask</H>
         <datalist id="sol-names">{names.map((n) => <option key={n} value={n} />)}</datalist>
         <div className="grid grid-cols-2 gap-2">
@@ -743,7 +746,7 @@ export function DemoDataDashboard({ data = DEFAULT_DATA }: { data?: DashboardDat
         <ul className="space-y-1">{pick?.map((i) => <li key={i}><NameLink name={BY_ID.get(i)!.name} cptid={i} /></li>)}</ul>
       </Modal>
       <Modal open={!!recDonor} onClose={() => setRec(null)} title={recDonor?.name ?? ""} testid="demo-record">
-        {recDonor && <SafeBoundary label="This record"><RecordView d={recDonor} /></SafeBoundary>}
+        {recDonor && <SafeBoundary label="This record"><RecordView d={recDonor} onRequestPir={tenant?.onRequestPir && !tenant.readOnly ? () => { tenant.onRequestPir?.(recDonor.cptid); setRec(null); } : undefined} /></SafeBoundary>}
       </Modal>
     </main>
     </RecordNav.Provider>

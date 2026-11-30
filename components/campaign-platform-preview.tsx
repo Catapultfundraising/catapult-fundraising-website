@@ -16,7 +16,7 @@ import { CampaignEdge } from "@/components/campaign-assistant";
 import { CampaignOnboarding } from "@/components/campaign-onboarding";
 import { CampaignOpportunities } from "@/components/campaign-opportunities";
 import { CampaignScreeningPanel } from "@/components/campaign-screening";
-import { CampaignServicesPanel } from "@/components/campaign-services";
+import { CampaignServicesPanel, type PirIntakeTarget } from "@/components/campaign-services";
 import { CampaignReconciliation } from "@/components/campaign-reconciliation";
 import { campaignSizeError } from "@/lib/campaign-platform/onboarding";
 import { withInfo } from "@/lib/campaign-platform/campaign-info";
@@ -82,6 +82,7 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
   const [progress, setProgress] = useState<[number, number] | null>(null);
   const [who, setWho] = useState<string | null>(null); const [em, setEm] = useState(""); const [pw, setPw] = useState(""); const [msg, setMsg] = useState("");
   const [tenant, setTenant] = useState<TenantRecord | null>(null);
+  const [pirTarget, setPirTarget] = useState<PirIntakeTarget | null>(null);
   const [campaigns,setCampaigns]=useState<TenantRecord[]>([]);
   const [inviteToken,setInviteToken]=useState("");
   const [accessEpoch,setAccessEpoch]=useState(0);
@@ -99,7 +100,7 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
   }
   function clearActive(){
     if(saveTimer.current){clearTimeout(saveTimer.current);saveTimer.current=null;}
-    generation.current++;showTenant(null);setRecovery(null);setSetupOpen(false);setManagementOpen(false);setGt(null);setProgress(null);clearRefresh();
+    generation.current++;showTenant(null);setPirTarget(null);setRecovery(null);setSetupOpen(false);setManagementOpen(false);setGt(null);setProgress(null);clearRefresh();
   }
   function denyAccess(text="Campaign permission could not be confirmed. Reload or select an accessible campaign.") {
     clearActive();setAccessEpoch(x=>x+1);setCampaigns([]);
@@ -316,6 +317,13 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
       info: withInfo({ orgName: tenant.name, ...tenant.info }), raised: dash?.raised ?? 0, onInfo: (i) => commit({ ...tenant, info: i }), onGoal: (g) => commit({ ...tenant, goal: g }),
       onAddPerson: (n, x) => commit(addPerson(tenant, n, x)), onAddGift: (d, a, k, dt) => commit(addGift(tenant, d, a, k, dt)),
       campaignId: tenant.id, ownerTenant: tenant.access?.tenantId, signedIn: !!who, readOnly,
+      onRequestPir: who && tenant.access && !readOnly ? cptid => {
+        if (!current(renderTicket)) return;
+        const person = tenant.constituents?.find(p => p.cptid === cptid && p.recordKey && !p.excluded);
+        if (!person) { setMsg("Save a current eligible prospect before preparing a PIR intake."); return; }
+        setPirTarget({ tenantId: tenant.access!.tenantId, campaignId: tenant.id, cptid, recordKey: person.recordKey!, nonce: Date.now() });
+        setSetupOpen(false);
+      } : undefined,
     },
   } : null), [tenant, who]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -376,7 +384,7 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
           {tenant.access&&who&&<CampaignTeam key={`${tenant.access.tenantId}/${tenant.id}/${tenant.access.role}`} campaign={{tenantId:tenant.access.tenantId,id:tenant.id}} role={tenant.access.role} onDenied={()=>{if(current(renderTicket))denyAccess();}}/>}
           <div className="flex items-center gap-4 text-xs text-gray-500">
             <button className="underline" onClick={async () => { try{const recheck=await authorizeCampaignDownload();const text=enrichedCsv(tenant);await recheck();download("enriched-constituents.csv",text);}catch{if(current(renderTicket))setMsg("Download blocked: could not confirm access.");} }}>Download enriched file</button>
-            <span>Ratings in this preview are fictitious samples. PIR ordering from this screen comes in a later step.</span>
+            <span>Ratings in this preview are fictitious samples. Prepare a saved, not-sent PIR intake from a prospect record; live ordering is not activated.</span>
           </div>
         </>}
       </section>
@@ -398,6 +406,7 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
             onDenied={()=>{if(current(renderTicket))denyAccess();}}
             onReviewed={()=>{if(current(renderTicket))void reloadCampaigns({id:tenant.id,tenantId:tenant.access!.tenantId},renderTicket,"Reviewed screening saved. Campaign reloaded.");}} />}
           {who&&tenant.access&&<CampaignServicesPanel key={`services:${JSON.stringify([who,tenant.access.tenantId,tenant.id,tenant.access.role])}`} campaign={tenant}
+            pirTarget={pirTarget}
             onDenied={()=>{if(current(renderTicket))denyAccess();}} />}
           {setupOpen && !readOnly ? <main className="mx-auto max-w-7xl px-6 py-8"><CampaignOnboarding key={tenant.id} tenant={tenant} onChange={commit} onClose={() => setSetupOpen(false)} saveStatus={msg || (who ? "Campaign loaded from your account. Changes save automatically." : "Changes are kept in this browser. Sign in to save to your account.")} onRetry={() => { remember(tenant); void saveRemote(tenant); }} donorUpload={allowRefresh ? <section className="mt-5 border-t pt-4 space-y-3"><h3 className="font-semibold">Donor file (optional)</h3><p className="text-sm">Review matching before applying. Existing IDs, manual edits and notes stay protected. Uploading never counts the setup funding figures as extra gifts.</p><UploadStep title="Upload / map donor file" fields={GIFT_FIELDS} table={rt} setTable={setRefreshTable} map={rm} setMap={setRefreshMap} sample={SAMPLE_GIFTS_CSV} sampleName="sample-constituents.csv" />{refresh?.error && <p role="alert" className="text-red-700">{refresh.error}</p>}{refresh?.review && <div className="text-sm"><p>{refresh.review.matched} matched · {refresh.review.added} new · {refresh.review.retained} absent retained.</p><CampaignReconciliation review={refresh.review} onChoice={(id, choice) => setReconciliationChoices(x => ({ ...x, [id]: choice }))} /><button disabled={!!refresh.review.unresolved} className="underline disabled:opacity-40" onClick={() => { if (!refresh.review!.unresolved) { commit(refresh.review!.campaign); clearRefresh(); } }}>Apply reviewed donor file</button></div>}</section> : undefined} /></main> : <DemoDataDashboard key={JSON.stringify([who,tenant.access?.tenantId,tenant.id,tenant.access?.role])} data={data!} />}
       </>)}

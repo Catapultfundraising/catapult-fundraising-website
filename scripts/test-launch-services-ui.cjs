@@ -20,6 +20,23 @@ const saved={id:"fictional-id",intake:{kind:"pir",person:{name:"Fictional Anne"}
 (async()=>{
  await act(async()=>root.render(h(Panel,{...props(campaign),key:"A"})));
  assert.equal(calls.length,0,"opening panel sends nothing");assert.match(document.body.textContent,/not activated/);
+ const target={tenantId:"fictional-owner",campaignId:"A",cptid:100001,recordKey:"a",nonce:1};
+ await act(async()=>root.render(h(Panel,{...props(campaign),pirTarget:{...target,recordKey:"wrong"},key:"A"})));
+ assert.equal(document.querySelector("details").open,false,"mismatched stable identity cannot open an intake");
+ assert.equal(document.querySelector("select").value,"");
+ await act(async()=>root.render(h(Panel,{...props(campaign),pirTarget:target,key:"A"})));
+ assert.equal(document.querySelector("details").open,true);assert.equal(document.querySelector("select").value,"100001");
+ assert.equal(document.activeElement,document.querySelector("select"),"record handoff focuses preselected prospect");
+ assert.equal(document.querySelector("input[name=city]").value,"Fictional City");assert.equal(calls.length,0,"record handoff never saves or dispatches");
+ await act(async()=>root.render(h(Panel,{...props({...campaign,constituents:[{...campaign.constituents[0],recordKey:"new-identity"}]}),pirTarget:target,key:"A"})));
+ assert.equal(button("Save PIR intake · not an order").disabled,true,"same CPTID cannot rebound to a different stable person");
+ await act(async()=>document.querySelector("form").dispatchEvent(new Event("submit",{bubbles:true,cancelable:true})));
+ assert.equal(calls.length,0,"stale person submit is refused");
+ await act(async()=>root.render(h(Panel,{...props({...campaign,id:"B"}),pirTarget:target,key:"B-target"})));
+ assert.equal(document.querySelector("details").open,false);assert.equal(document.querySelector("select").value,"","old campaign target cannot preselect same-ID B person");
+ await act(async()=>root.render(h(Panel,{...props({...campaign,access:{...campaign.access,role:"viewer"}}),pirTarget:target,key:"viewer-target"})));
+ assert.equal(document.querySelectorAll("form").length,0);assert.equal(document.querySelector("details").open,false,"viewer cannot open preparation via target");
+ await act(async()=>root.render(h(Panel,{...props(campaign),key:"A-final"})));
  await click(button("Load / reload saved service history"));assert.equal(calls.length,1);
  await reply(0,200,{requests:[]});
  const select=document.querySelector("select");await act(async()=>{select.value="100001";select.dispatchEvent(new Event("change",{bubbles:true}))});
@@ -40,5 +57,5 @@ const saved={id:"fictional-id",intake:{kind:"pir",person:{name:"Fictional Anne"}
  assert.equal(document.querySelectorAll("form").length,0,"viewer has no mutations");
  await click(button("Load / reload saved service history"));await reply(5,403,{error:"Current viewer removed"});assert.equal(denied,1);
  await act(async()=>root.unmount());
- console.log("PASS actual services controls: no mount side effects, exact saved-person intake, second-fetch/campaign-switch isolation, truthful not-sent/mapping status, viewer read-only, staff no commercial approval, scope/role downgrade and denial clearing.");
+ console.log("PASS actual services controls: scoped stable-person record handoff and focus; no target/mount side effects; mismatched identity/campaign/viewer refusal; exact saved-person intake; second-fetch/campaign-switch isolation; truthful not-sent/mapping status; staff no commercial approval; scope/role downgrade and denial clearing.");
 })().catch(e=>{console.error(e);process.exitCode=1});

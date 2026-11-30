@@ -1,0 +1,50 @@
+// Actual built local controls only. Fictional account; no real PIR, payment, credit or notification.
+const {chromium}=require("/workspace/qa/node_modules/playwright");
+const {spawn}=require("node:child_process"),fs=require("node:fs"),https=require("node:https"),http=require("node:http"),assert=require("node:assert/strict");
+const dir="/workspace/phase-3-pir-entry-ui-evidence";fs.mkdirSync(dir,{recursive:true});
+const app=spawn(process.execPath,["node_modules/next/dist/bin/next","start","-p","3200"],{env:{...process.env,CP_STORE:"memory",PORTAL_WRITE_SECRET:"fictional-local-services-secret-only"},stdio:["ignore","pipe","pipe"]});
+let browser,proxy,page;
+(async()=>{
+ await new Promise((resolve,reject)=>{app.stdout.on("data",d=>{if(String(d).includes("Ready"))resolve()});app.stderr.on("data",d=>fs.appendFileSync(dir+"/server.log",d));app.on("exit",c=>reject(Error("server exit "+c)))});
+ proxy=https.createServer({key:fs.readFileSync("/workspace/access-tls/key.pem"),cert:fs.readFileSync("/workspace/access-tls/cert.pem")},(req,res)=>{
+  const up=http.request({hostname:"127.0.0.1",port:3200,path:req.url,method:req.method,headers:{...req.headers,"x-forwarded-proto":"https"}},r=>{res.writeHead(r.statusCode,r.headers);r.pipe(res)});up.on("error",()=>{res.writeHead(502);res.end()});req.pipe(up);
+ });
+ await new Promise(r=>proxy.listen(3443,r));browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:1000}});page=await context.newPage();page.setDefaultTimeout(30000);
+ const errors=[],requests=[];page.on("pageerror",e=>errors.push(e.message));
+ page.on("request",r=>{if(r.url().includes("/api/campaign-platform/services"))requests.push(JSON.parse(r.postData()||"{}"));});
+ await page.goto("https://localhost:3443/campaign-platform-preview");
+ await page.getByLabel("Account email").fill("pir-record-review@example.invalid");await page.getByPlaceholder("Password",{exact:true}).fill("fictional-review-password");
+ await page.getByRole("button",{name:"Create account",exact:true}).click();await page.getByText("Signed in as",{exact:false}).waitFor();
+ await page.getByLabel("Organization",{exact:true}).fill("Fictional Prospect Record Center");
+ await page.locator('input[type="file"]').first().setInputFiles({name:"fictional-record-person.csv",mimeType:"text/csv",
+  buffer:Buffer.from("Prospect ID,Addressee / full name,Primary first name,Primary last name,Home city,Home state,Campaign gift or pledge amount,Gift or pledge\nF001,Fictional Anne Example,Fictional Anne,Example,Fictional City,NV,1200,Gift\n")});
+ await page.getByText("1 rows found.",{exact:false}).waitFor();
+ await page.getByRole("button",{name:"Create campaign with this donor file",exact:true}).click();
+ await page.getByRole("button",{name:"Hide setup",exact:true}).click();await page.getByText("Saved to your account",{exact:true}).first().waitFor();
+ await page.getByRole("textbox",{name:"Search all donors",exact:true}).fill("Fictional Anne");
+ await page.getByRole("button",{name:/Fictional Anne Example/}).first().click();
+ const drawer=page.locator('[data-testid="demo-record"]');await drawer.getByRole("button",{name:"Request PIR",exact:true}).waitFor();
+ await page.screenshot({path:dir+"/prospect-record-desktop.png",fullPage:true});
+ await drawer.getByRole("button",{name:"Request PIR",exact:true}).click();await drawer.waitFor({state:"hidden"});
+ const panel=page.locator("details").filter({has:page.locator("summary").filter({hasText:"PIR & survey services · saved intake"})});
+ const pir=panel.locator("form").first();await pir.getByLabel("City",{exact:true}).waitFor();
+ assert.equal(await panel.getAttribute("open"),"");assert.equal(await pir.locator("select option:checked").textContent(),"Fictional Anne Example");
+ assert.equal(await pir.getByLabel("City",{exact:true}).inputValue(),"Fictional City");assert.equal(await pir.getByLabel("State (two letters)",{exact:true}).inputValue(),"NV");
+ assert.equal(requests.length,0,"request button only opens preselected intake, not a network request");
+ await page.screenshot({path:dir+"/preselected-intake-desktop.png",fullPage:true});
+ await pir.getByLabel("Relationship to your organization",{exact:true}).fill("Fictional longtime volunteer.");
+ await pir.getByRole("button",{name:"Save PIR intake · not an order",exact:true}).click();
+ await panel.getByRole("heading",{name:"PIR: Fictional Anne Example · Saved intake · NOT SENT",exact:true}).waitFor();
+ assert.equal(requests[0].op,"preparePir");assert.ok(Number.isSafeInteger(requests[0].cptid));
+ await page.reload();await page.getByRole("button",{name:"Hide setup",exact:true}).click();
+ await panel.locator("summary").first().click();await panel.getByRole("button",{name:"Load / reload saved service history",exact:true}).click();
+ await panel.getByRole("heading",{name:"PIR: Fictional Anne Example · Saved intake · NOT SENT",exact:true}).waitFor();
+ await page.setViewportSize({width:390,height:1000});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await page.screenshot({path:dir+"/saved-intake-mobile-390.png",fullPage:true});
+ const stored=await page.evaluate(async()=> (await(await fetch("/api/campaign-platform/campaigns")).json()).campaigns[0]);
+ assert.equal(stored.gifts[0].amount,1200);assert.equal(stored.constituents[0].name,"Fictional Anne Example");assert.deepEqual(errors,[]);
+ assert.ok(requests.every(r=>["preparePir","list"].includes(r.op)),"no payment/dispatch/credit operation");
+ fs.writeFileSync(dir+"/result.json",JSON.stringify({passed:true,mode:"actual built local HTTPS controls; fictional memory account; not live PI acceptance",checks:["actual prospect drawer Request PIR","drawer closes and correct saved identity/city/state preselected","handoff sends no request","explicit save persists NOT SENT intake after reload","original1200money/person retained","390px no overflow","no dispatch/payment/credit"],serviceRequests:requests.map(r=>({op:r.op,cptid:r.cptid,ref:r.ref})),pageErrors:errors},null,2));
+ console.log("PASS actual built prospect-record Request PIR → preselected intake → explicit save → reload; no service, charge or credit action.");
+})().catch(async e=>{console.error(e);if(page)await page.screenshot({path:dir+"/failure.png",fullPage:true}).catch(()=>{});process.exitCode=1}).finally(async()=>{if(browser)await browser.close();if(proxy)proxy.close();app.kill()});

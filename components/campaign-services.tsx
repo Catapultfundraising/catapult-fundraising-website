@@ -8,15 +8,29 @@ type ListedRequest = Omit<ServiceRequest, "binding" | "dispatch" | "result" | "e
 };
 const button = "rounded border px-3 py-2 text-sm disabled:opacity-40";
 const input = "mt-1 block w-full min-w-0 max-w-full rounded border p-2";
+export type PirIntakeTarget = { tenantId: string; campaignId: string; cptid: number; recordKey: string; nonce: number };
 /** Saved intake, not a service dispatch or payment screen. Live bridge is deliberately absent. */
-export function CampaignServicesPanel({ campaign, onDenied }: { campaign: TenantRecord; onDenied: () => void }) {
+export function CampaignServicesPanel({ campaign, onDenied, pirTarget }: { campaign: TenantRecord; onDenied: () => void; pirTarget?: PirIntakeTarget | null }) {
   const [requests, setRequests] = useState<ListedRequest[] | null>(null), [person, setPerson] = useState("");
+  const [personKey, setPersonKey] = useState("");
+  const panel = useRef<HTMLDetailsElement>(null), prospectSelect = useRef<HTMLSelectElement>(null);
+  const handledTarget = useRef<PirIntakeTarget | null>(null);
   const [message, setMessage] = useState("No service request is sent and no credits or payment are spent here.");
   const [busy, setBusy] = useState(false), epoch = useRef(0);
   const writable = campaign.access?.role !== "viewer", administrator = campaign.access?.role === "administrator";
   useEffect(() => () => { epoch.current++; }, []);
+  useEffect(() => {
+    if (!pirTarget || handledTarget.current === pirTarget || !writable || pirTarget.tenantId !== campaign.access?.tenantId || pirTarget.campaignId !== campaign.id) return;
+    const prospect = campaign.constituents?.find(p => p.cptid === pirTarget.cptid && p.recordKey === pirTarget.recordKey && !p.excluded);
+    if (!prospect) return;
+    handledTarget.current = pirTarget;
+    setPerson(String(prospect.cptid)); setPersonKey(prospect.recordKey!);
+    setMessage(`Prepare a PIR intake for ${prospect.name}. Saving is not an order and sends nothing.`);
+    if (panel.current) { panel.current.open = true; panel.current.scrollIntoView?.({ block: "start", behavior: "smooth" }); }
+    prospectSelect.current?.focus({ preventScroll: true });
+  }, [pirTarget, writable, campaign.id, campaign.access?.tenantId, campaign.constituents]);
   const ref = { tenantId: campaign.access?.tenantId, id: campaign.id };
-  const selected = campaign.constituents?.find(p => p.cptid === Number(person));
+  const selected = campaign.constituents?.find(p => p.cptid === Number(person) && p.recordKey === personKey && !p.excluded);
   async function run(command: Record<string, unknown>) {
     const ticket = ++epoch.current, live = () => ticket === epoch.current; setBusy(true);
     async function call(c: Record<string, unknown>) {
@@ -39,7 +53,7 @@ export function CampaignServicesPanel({ campaign, onDenied }: { campaign: Tenant
     finally { if (live()) setBusy(false); }
   }
   if (!campaign.access) return null;
-  return <details className="mx-auto max-w-7xl px-6 py-3">
+  return <details ref={panel} className="mx-auto max-w-7xl px-6 py-3">
     <summary className="cursor-pointer text-sm font-semibold">PIR &amp; survey services · saved intake</summary>
     <section className="mt-3 space-y-5 rounded-lg border bg-white p-4 text-sm">
       <p>Prepare a Prospect Intelligence Report (PIR) or a survey/calling scope for review. These are private campaign records, not public campaign materials. Planning contacts do not grant access.</p>
@@ -49,15 +63,19 @@ export function CampaignServicesPanel({ campaign, onDenied }: { campaign: Tenant
       {writable && <div className="grid gap-6 lg:grid-cols-2">
         <form className="min-w-0 space-y-3" onSubmit={e => {
           e.preventDefault(); const data = new FormData(e.currentTarget), get = (key: string) => String(data.get(key) ?? "");
-          void run({ op: "preparePir", cptid: Number(person), details: { city: get("city"), state: get("state"), relationship: get("relationship"), address: get("address"), employer: get("employer"), notes: get("notes") } });
+          if (!selected) { setMessage("Select a current saved prospect before preparing this intake."); return; }
+          void run({ op: "preparePir", cptid: selected.cptid, details: { city: get("city"), state: get("state"), relationship: get("relationship"), address: get("address"), employer: get("employer"), notes: get("notes") } });
         }}>
           <h2 className="font-semibold">1. Prepare a PIR intake</h2>
           <p>Uses the last account-saved prospect identity. Required: saved name, city, state and relationship. Optional address/employer help the service team resolve identity. Nothing is screened or ordered by saving.</p>
-          <label className="block">Saved prospect<select className={input} required value={person} onChange={e => setPerson(e.target.value)}>
+          <label className="block">Saved prospect<select ref={prospectSelect} className={input} required value={selected ? person : ""} onChange={e => {
+            const prospect = campaign.constituents?.find(p => p.cptid === Number(e.target.value) && !p.excluded);
+            setPerson(e.target.value); setPersonKey(prospect?.recordKey ?? "");
+          }}>
             <option value="">Choose a prospect</option>{campaign.constituents?.filter(p => !p.excluded && p.cptid && p.recordKey).map(p =>
               <option key={p.cptid} value={p.cptid}>{p.name}</option>)}
           </select></label>
-          <div key={person} className="space-y-3">
+          <div key={`${person}/${personKey}`} className="space-y-3">
             <label className="block">City<input className={input} name="city" maxLength={150} required defaultValue={selected?.profile?.city ?? ""} /></label>
             <label className="block">State (two letters)<input className={input} name="state" maxLength={2} minLength={2} pattern="[A-Za-z]{2}" required defaultValue={selected?.state ?? ""} /></label>
             <label className="block">Relationship to your organization<textarea className={input} name="relationship" maxLength={1500} required /></label>
@@ -65,7 +83,7 @@ export function CampaignServicesPanel({ campaign, onDenied }: { campaign: Tenant
             <label className="block">Employer / organization (optional)<input className={input} name="employer" maxLength={300} defaultValue={selected?.profile?.bizName ?? ""} /></label>
             <label className="block">Identity / research notes (optional)<textarea className={input} name="notes" maxLength={3000} /></label>
           </div>
-          <button className={button} disabled={busy || !person}>Save PIR intake · not an order</button>
+          <button className={button} disabled={busy || !selected}>Save PIR intake · not an order</button>
         </form>
         <form className="min-w-0 space-y-3" onSubmit={e => {
           e.preventDefault(); const data = new FormData(e.currentTarget), get = (key: string) => String(data.get(key) ?? "");
