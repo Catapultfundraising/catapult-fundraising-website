@@ -141,7 +141,7 @@ export function WebsitePanel({ readOnly = false, info, goal, raised, onInfo, cam
       <p className="mb-3 text-sm text-[rgb(var(--ink))]/65">A one-page public site built from your case and FAQ, with a gift or pledge button that emails your campaign contact. It shows no donor or prospect names. Unfinished sections are left out. You decide where and when to publish it. Downloading does not publish anything.</p>
       <WebsitePhotos {...{info,goal,onInfo,readOnly,campaignId,ownerTenant}} />
       <NarrativeEditor kind="website" {...{info,goal,onInfo,readOnly,campaignId,ownerTenant}} />
-      <label className="mb-3 flex items-center gap-2 text-sm"><input disabled={readOnly} type="checkbox" checked={thermo} onChange={(e) => onInfo({ ...info, websiteSettings: { showThermometer: e.target.checked } })} /> Show progress bar ({usd(raised)} of {usd(goal)})</label>
+      <label className="mb-3 flex items-center gap-2 text-sm"><input disabled={readOnly} type="checkbox" checked={thermo} onChange={(e) => onInfo({ ...info, websiteSettings: { showThermometer: e.target.checked } })} /> Show progress bar ({usd(raised)} committed of {usd(goal)})</label>
       <iframe title="Website preview" sandbox="" srcDoc={html} className="h-[520px] w-full rounded-lg border border-[rgb(var(--line))]" />
     </section>
   );

@@ -35,7 +35,7 @@ async function main(){
  assert.deepEqual([one.gifts,one.pledges,one.credit],[165000,300000,465000]);
  assert.deepEqual(one.items.map(x=>[x.kind,x.amount]),[["gift",165000],["pledge",300000]]);
  assert.match(campaignContext(t),/Total committed \(cash received plus outstanding pledges\): \$515,000/);
- const html=websiteHtml(t.info!,t.goal,dash.raised,true);assert.match(html,/\$515,000/);assert.match(html,/aria-label="52% of goal"/);
+ const html=websiteHtml(t.info!,t.goal,dash.raised,true);assert.match(html,/\$515,000/);assert.match(html,/committed toward/);assert.doesNotMatch(html,/raised toward/);assert.match(html,/aria-label="52% of goal"/);
  const summary=fundingSummary(t);assert.deepEqual([summary.cash,summary.outstanding,summary.other,summary.total],[215000,300000,7000,522000]);
  // Planning "other" stays separate, never silently added to ledger commitments.
  assert.equal(campaignTotals(tenantToDonors(t),t.goal).committed,515000);
