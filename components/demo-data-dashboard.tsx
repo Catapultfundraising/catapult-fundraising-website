@@ -11,7 +11,7 @@ import { DashboardHelp } from "@/components/dashboard-help";
 import { useUrlState } from "@/lib/use-url-state";
 import {
   DEMO_DONORS, DEMO_ORG_LABEL, DEMO_AS_OF, DEMO_CAMPAIGN, STAGES, SOLICITORS, PYRAMID_BANDS,
-  campaignTotals, givingByYear, lifetime, paid, outstanding, lastGift, lifetimeWithCampaign, bandOf, sum,
+  campaignTotals, givingByYear, lifetime, paid, outstanding, lastGift, lifetimeWithCampaign, bandOf, sum, isOpenAsk,
   type Donor, type Note,
 } from "@/lib/demo-dashboard/data";
 import { DEMO_TABS, DEMO_HELP_TOPICS, demoSearch, demoTopicForTab, type DemoTab } from "@/lib/demo-dashboard/help";
@@ -193,7 +193,7 @@ function Overview() {
         <Stat label="Committed to campaign" value={short(t.committed)} note={`${t.commitments} commitments`} onClick={() => nav.drillIds("Campaign commitments", "Every pledge or gift to the campaign", pledged.map(byId))} />
         <Stat label="Received (paid)" value={short(t.received)} note="Pledge payments and outright gifts received" />
         <Stat label="Outstanding pledges" value={short(t.outstanding)} note="Pledged, not yet paid" onClick={() => nav.drillIds("Outstanding pledge balances", "Commitments with a balance still due", pledged.filter((d) => outstanding(d) > 0).map(byId))} />
-        <Stat label="Remaining to raise" value={short(t.remaining)} note={`Open asks in progress: ${short(t.openAsks)}`} onClick={() => nav.drillIds("Open campaign asks", "Prospects with a proposed ask and no commitment yet", DEMO_DONORS.filter((d) => !d.pledge && d.ask && d.stage !== "Declined").map(byId))} />
+        <Stat label="Remaining to raise" value={short(t.remaining)} note={`Open asks in progress: ${short(t.openAsks)}`} onClick={() => nav.drillIds("Open campaign asks", DD.tenant ? "Uncommitted prospects and reviewed additional asks" : "Prospects with a proposed ask and no commitment yet", DEMO_DONORS.filter(isOpenAsk).map(byId))} />
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Historical giving" value={short(sum(DEMO_DONORS.map(lifetime)))} note="Annual fund, galas and events. Not counted in the campaign." />
@@ -291,11 +291,11 @@ function GiftChartTab() {
 function Prospects() {
   const DD = useData(); const DEMO_DONORS = DD.donors;
   const [stage, setStage] = useState<string>("All open");
-  const open = DEMO_DONORS.filter((d) => !d.pledge && d.ask);
+  const open = DEMO_DONORS.filter((d) => DD.tenant ? isOpenAsk(d) : !d.pledge && d.ask);
   const rows = stage === "All open" ? open.filter((d) => d.stage !== "Declined") : open.filter((d) => d.stage === stage);
   return (
     <Card>
-      <H sub="Campaign prospects without a commitment yet. Asks are proposals, not money raised.">Prospects</H>
+      <H sub={DD.tenant ? "Open proposals, including explicitly reviewed additional asks. Existing commitments stay separate; asks are not money raised." : "Campaign prospects without a commitment yet. Asks are proposals, not money raised."}>Prospects</H>
       <div className="mb-3 flex flex-wrap gap-1.5">
         {["All open", "Identified", "Qualified", "Cultivation", "Solicitation", "Declined"].map((s) => (
           <button key={s} type="button" onClick={() => setStage(s)} aria-pressed={stage === s} className={`rounded-full border px-3 py-1 text-xs ${stage === s ? "border-[rgb(var(--navy))] bg-[rgb(var(--navy))] text-white" : "border-[rgb(var(--line))] bg-white"}`}>{s}</button>
@@ -398,7 +398,7 @@ function Committee() {
       <Table title="Committee Portfolios" rows={rows} rowClick={(x) => nav.drillIds(x.s, "Assigned records", x.r.map(byId))} cols={[
         { key: "s", label: "Solicitor", get: (x) => x.s }, { key: "n", label: "Assigned", get: (x) => x.r.length },
         { key: "c", label: "Committed", get: (x) => sum(x.r.map((d) => d.pledge?.amount ?? 0)), money: true },
-        { key: "o", label: "Open asks", get: (x) => sum(x.r.filter((d) => !d.pledge && d.stage !== "Declined").map((d) => d.ask)), money: true }]} />
+        { key: "o", label: "Open asks", get: (x) => sum(x.r.filter(isOpenAsk).map((d) => d.ask)), money: true }]} />
     </Card>
   );
 }
@@ -490,8 +490,8 @@ function CampaignProspects() {
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Assigned prospects" value={num(assigned.length)} note="Primary or secondary solicitor set" />
-        <Stat label="Unassigned open prospects" value={num(DEMO_DONORS.filter((d) => !d.solicitor && !d.solicitor2 && !d.pledge && d.ask && d.stage !== "Declined").length)} />
-        <Stat label="Open asks assigned" value={short(sum(assigned.filter((d) => !d.pledge).map((d) => d.ask)))} />
+        <Stat label="Unassigned open prospects" value={num(DEMO_DONORS.filter((d) => !d.solicitor && !d.solicitor2 && isOpenAsk(d)).length)} />
+        <Stat label="Open asks assigned" value={short(sum(assigned.filter(isOpenAsk).map((d) => d.ask)))} />
         <Stat label="Solicitors" value={num(names.length)} />
       </div>
       <Card>
@@ -569,9 +569,9 @@ function RecordView({ d }: { d: Donor }) {
         <div className="grid grid-cols-2 gap-2">
           <label className="text-xs">Primary solicitor<input list="sol-names" value={as.p} onChange={(e) => setAs({ ...as, p: e.target.value })} className={inp} /></label>
           <label className="text-xs">Secondary solicitor<input list="sol-names" value={as.s} onChange={(e) => setAs({ ...as, s: e.target.value })} className={inp} /></label>
-          <label className="text-xs">Proposed ask<input inputMode="numeric" value={as.ask} onChange={(e) => setAs({ ...as, ask: e.target.value })} className={inp} /></label>
+          <label className="text-xs">Proposed ask{d.pledge && <span className="block">Use additional-gift opportunity review for current donors.</span>}<input disabled={!!d.pledge} inputMode="numeric" value={as.ask} onChange={(e) => setAs({ ...as, ask: e.target.value })} className={inp} /></label>
           <label className="text-xs">Stage<select value={as.stage} onChange={(e) => setAs({ ...as, stage: e.target.value as Donor["stage"] })} className={inp}>{STAGES.map((x) => <option key={x}>{x}</option>)}</select></label>
-          <button type="button" onClick={() => T.onAssign(d.cptid, { solicitor: as.p.trim(), solicitor2: as.s.trim(), ask: Number(as.ask.replace(/[^0-9.]/g, "")) || 0, stage: as.stage })} className="col-span-2 justify-self-start rounded-md bg-[rgb(var(--navy))] px-3 py-1.5 text-xs text-white">Save assignment</button>
+          <button type="button" onClick={() => T.onAssign(d.cptid, { solicitor: as.p.trim(), solicitor2: as.s.trim(), ...(!d.pledge ? { ask: Number(as.ask.replace(/[^0-9.]/g, "")) || 0 } : {}), stage: as.stage })} className="col-span-2 justify-self-start rounded-md bg-[rgb(var(--navy))] px-3 py-1.5 text-xs text-white">Save assignment</button>
         </div></Card>}
       <Card><H>Contact</H>
         {row("ID", d.cptid)}{row("Type", d.type)}{row("City", d.city)}{row("Email (fictional)", d.email || "Missing")}{row("Phone (fictional)", d.phone)}

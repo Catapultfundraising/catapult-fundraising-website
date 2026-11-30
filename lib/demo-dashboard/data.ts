@@ -33,6 +33,8 @@ export interface Donor {
   rating: string;
   committee?: string;
   ask: number;
+  /** Launch-only: current explicitly reviewed additional ask. No effect on gift money. */
+  additionalAsk?: boolean;
   gifts: Gift[];
   pledge: Pledge | null;
   notes: Note[];
@@ -228,10 +230,13 @@ export function campaignTotals(donors: Donor[] = DEMO_DONORS, goal: number = DEM
     remaining: Math.max(0, goal - committed),
     pct: committed / goal,
     commitments: pledged.length,
-    openAsks: sum(donors.filter((d) => !d.pledge && d.ask && d.stage !== "Declined").map((d) => d.ask)),
+    openAsks: sum(donors.filter(isOpenAsk).map((d) => d.ask)),
   };
 }
 
+export function isOpenAsk(d: Donor): boolean {
+  return (!d.pledge || d.additionalAsk === true) && d.ask > 0 && d.stage !== "Declined";
+}
 export function givingByYear(donors: Donor[] = DEMO_DONORS) {
   const m = new Map<number, { total: number; donors: Set<number> }>();
   for (const d of donors) for (const g of d.gifts) {

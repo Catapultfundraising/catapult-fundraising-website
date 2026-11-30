@@ -1,5 +1,5 @@
 import { buildGiftChart } from "@/lib/gift-chart";
-import { DEMO_DONORS, type Donor } from "./data";
+import { DEMO_DONORS, isOpenAsk, type Donor } from "./data";
 
 export function seatGiftChart(goal: number, donors: Donor[] = DEMO_DONORS) {
   const chart = buildGiftChart(goal);
@@ -11,8 +11,7 @@ export function seatGiftChart(goal: number, donors: Donor[] = DEMO_DONORS) {
     return {
       row,
       committed: donors.filter((d) => d.pledge && inRow(d.pledge.amount)),
-      prospects: donors.filter((d) => !d.pledge && d.ask && d.stage !== "Declined" && inRow(d.ask)),
+      prospects: donors.filter((d) => isOpenAsk(d) && inRow(d.ask)),
     };
   });
 }
-

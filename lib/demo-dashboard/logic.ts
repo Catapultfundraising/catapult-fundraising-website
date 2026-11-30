@@ -1,6 +1,6 @@
 // Pure report and gift-chart logic for the fictional sample dashboard (testable without React).
 import { cmpValues, isoToUs } from "@/components/dashboard-shared";
-import { DEMO_DONORS, lifetime, paid, outstanding, lastGift, type Donor } from "./data";
+import { DEMO_DONORS, isOpenAsk, lifetime, paid, outstanding, lastGift, type Donor } from "./data";
 import type { Cell } from "./export";
 
 export type FieldKey = "name" | "type" | "city" | "stage" | "solicitor" | "capacity" | "rating" | "lifetime" | "last" | "pledge" | "received" | "outstanding" | "ask" | "email" | "solicitor2" | "notes";
@@ -17,7 +17,7 @@ export interface ReportSetup { fields: FieldKey[]; stage: string; type: string; 
 export const DEFAULT_SETUP: ReportSetup = { fields: ["name", "stage", "solicitor", "pledge", "received", "outstanding"], stage: "", type: "", solicitor: "", minCapacity: 0, status: "committed", sortBy: "pledge", dir: -1, top: 0 };
 export function runReport(s: ReportSetup, donors: Donor[] = DEMO_DONORS): Donor[] {
   let r = donors.filter((d) => (!s.stage || d.stage === s.stage) && (!s.type || d.type === s.type) && (!s.solicitor || d.solicitor === s.solicitor || d.solicitor2 === s.solicitor) && d.capacity >= s.minCapacity
-    && (s.status === "all" || (s.status === "committed" && !!d.pledge) || (s.status === "outstanding" && outstanding(d) > 0) || (s.status === "open" && !d.pledge && d.ask > 0 && d.stage !== "Declined")));
+    && (s.status === "all" || (s.status === "committed" && !!d.pledge) || (s.status === "outstanding" && outstanding(d) > 0) || (s.status === "open" && isOpenAsk(d))));
   const f = FIELDS[s.sortBy];
   r = [...r].sort((a, b) => cmpValues(f.num ? f.num(a) : f.get(a), f.num ? f.num(b) : f.get(b)) * s.dir);
   return s.top > 0 ? r.slice(0, s.top) : r;

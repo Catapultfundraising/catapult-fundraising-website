@@ -14,12 +14,14 @@ import { CampaignTeam, accessRequest } from "@/components/campaign-team";
 import { installCampaignGuard, authorizeCampaignDownload } from "@/lib/campaign-platform/client-access";
 import { CampaignEdge } from "@/components/campaign-assistant";
 import { CampaignOnboarding } from "@/components/campaign-onboarding";
+import { CampaignOpportunities } from "@/components/campaign-opportunities";
+import { CampaignReconciliation } from "@/components/campaign-reconciliation";
 import { campaignSizeError } from "@/lib/campaign-platform/onboarding";
 import { withInfo } from "@/lib/campaign-platform/campaign-info";
 import { DemoDataDashboard, type DashboardData } from "@/components/demo-data-dashboard";
 import { tenantToDonors, applyEdit, applyNotes, addPerson, addGift } from "@/lib/campaign-platform/adapter";
 import { withIdentities } from "@/lib/campaign-platform/identity";
-import { reviewRefresh } from "@/lib/campaign-platform/refresh";
+import { reviewRefresh, type ReconciliationChoice } from "@/lib/campaign-platform/refresh";
 import { enrichTenant, enrichedCsv, sampleProvider } from "@/lib/campaign-platform/enrich";
 
 const NAVY = "#15212e"; const GOLD = "#b28c46";
@@ -34,6 +36,8 @@ function UploadStep<F extends { key: string; label: string; required: boolean; h
   title: string; fields: readonly F[]; table: Table; setTable: (t: Table) => void; map: FieldMap; setMap: (m: FieldMap) => void; sample: string; sampleName: string;
 }) {
   const [err, setErr] = useState("");
+  const fileEpoch = useRef(0);
+  useEffect(() => () => { fileEpoch.current++; }, []);
   async function load(text: string) {
     try { const t = readTable(text); setTable(t); setMap(autoMap(t.headers, fields)); setErr(""); } catch (e) { setErr((e as Error).message); }
   }
@@ -41,8 +45,8 @@ function UploadStep<F extends { key: string; label: string; required: boolean; h
     <section className="rounded-lg border bg-white p-5 space-y-3">
       <h2 className="text-lg font-semibold" style={{ color: NAVY }}>{title}</h2>
       <div className="flex flex-wrap items-center gap-3 text-sm">
-        <input type="file" accept=".csv,text/csv" onChange={async (e) => { const f = e.target.files?.[0]; if (f) await load(await f.text()); }} />
-        <button className="underline" style={{ color: GOLD }} onClick={() => load(sample)}>Use sample data</button>
+        <input className="min-w-0 max-w-full" type="file" accept=".csv,text/csv" onChange={async (e) => { const f = e.target.files?.[0], ticket = ++fileEpoch.current; if (f) { try { const text = await f.text(); if (ticket === fileEpoch.current) await load(text); } catch { if (ticket === fileEpoch.current) setErr("Could not read this file."); } } }} />
+        <button className="underline" style={{ color: GOLD }} onClick={() => { fileEpoch.current++; void load(sample); }}>Use sample data</button>
         <button className="underline text-gray-500" onClick={() => download(sampleName, sample)}>Download sample file</button>
         <button className="underline text-gray-500" onClick={() => download("campaign-data-template.csv", TEMPLATE_CSV)}>Download blank template (all recommended fields)</button>
       </div>
@@ -184,6 +188,7 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
   const [rt, setRt] = useState<Table>(null);
   const [rm, setRm] = useState<FieldMap>({});
   const [nameFallback, setNameFallback] = useState(false);
+  const [reconciliationChoices, setReconciliationChoices] = useState<Record<string, ReconciliationChoice>>({});
   const [problems, setProblems] = useState<string[]>([]);
 
   useEffect(()=>{
@@ -282,10 +287,12 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
 
   const refresh = useMemo(() => {
     if (!tenant || !rt) return null;
-    try { return { review: reviewRefresh(tenant, rt.rows, rm, nameFallback), error: "" }; }
+    try { return { review: reviewRefresh(tenant, rt.rows, rm, nameFallback, reconciliationChoices), error: "" }; }
     catch (e) { return { review: null, error: (e as Error).message }; }
-  }, [tenant, rt, rm, nameFallback]);
-  const clearRefresh = () => { setRefreshOpen(false); setRt(null); setRm({}); setNameFallback(false); };
+  }, [tenant, rt, rm, nameFallback, reconciliationChoices]);
+  const clearRefresh = () => { setRefreshOpen(false); setRt(null); setRm({}); setNameFallback(false); setReconciliationChoices({}); };
+  const setRefreshTable = (table: Table) => { if (!current(renderTicket)) return; setRt(table); setReconciliationChoices({}); };
+  const setRefreshMap = (map: FieldMap) => { if (!current(renderTicket)) return; setRm(map); setReconciliationChoices({}); };
   const dash = useMemo(() => (tenant ? buildDashboard(tenant) : null), [tenant]);
   // Every manual change updates the tenant record, keeps a browser copy, and saves to the signed-in account.
   const renderEpoch = generation.current,renderTicket=captureScope();
@@ -343,13 +350,14 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
             <button className="underline text-sm" onClick={() => { if (refreshOpen) clearRefresh(); else setRefreshOpen(true); }}>{refreshOpen ? "Cancel file refresh" : "Refresh this campaign from a constituent file"}</button>
             {refreshOpen && <>
               <p className="text-sm text-gray-600">Review before applying. Matching Prospect IDs update imported facts. Missing people stay; manual assignments, asks, stages, notes and people are protected. Missing optional facts and existing solicitation exclusions stay. No screening runs during refresh. New people remain unrated.</p>
-              <UploadStep title="Refresh constituent file" fields={GIFT_FIELDS} table={rt} setTable={setRt} map={rm} setMap={setRm} sample={SAMPLE_GIFTS_CSV} sampleName="sample-constituents.csv" />
+              <UploadStep key={`refresh:${who}/${tenant.access?.tenantId}/${tenant.id}/${tenant.access?.role}`} title="Refresh constituent file" fields={GIFT_FIELDS} table={rt} setTable={setRefreshTable} map={rm} setMap={setRefreshMap} sample={SAMPLE_GIFTS_CSV} sampleName="sample-constituents.csv" />
               <label className="flex gap-2 text-sm"><input type="checkbox" checked={nameFallback} onChange={(e) => setNameFallback(e.target.checked)} />Allow exact name fallback when a Prospect ID is missing (after checking names)</label>
               {refresh?.error && <p role="alert" className="text-sm text-red-700">{refresh.error}</p>}
               {refresh?.review && <div className="text-sm space-y-2" aria-live="polite">
                 <p>{refresh.review.matched} matched · {refresh.review.added} new · {refresh.review.retained} absent from file, retained · {refresh.review.renamed} renamed · {refresh.review.nameMatches} matched by name</p>
-                <p>{!refresh.review.giftsProvided && <strong>No campaign-amount column mapped: all existing gifts stay unchanged. </strong>}When a campaign-amount column is mapped, imported gifts are replaced only for matched people with fully tracked imported gifts. Existing gifts for {refresh.review.protectedGifts} matched people are protected because they include manual or legacy untracked gifts, or the person was added manually; their file gift amounts will not be applied. New file gifts are treated as a complete campaign ledger per matched person, not incremental payments.</p>
-                <button className="rounded px-4 py-2 text-white" style={{ background: NAVY }} onClick={() => { commit(refresh.review!.campaign); clearRefresh(); }}>Apply reviewed refresh</button>
+                {!refresh.review.giftsProvided && <strong>No campaign-amount column mapped: all existing gifts stay unchanged.</strong>}
+                <CampaignReconciliation review={refresh.review} onChoice={(id, choice) => setReconciliationChoices(x => ({ ...x, [id]: choice }))} />
+                <button disabled={!!refresh.review.unresolved} className="rounded px-4 py-2 text-white disabled:opacity-40" style={{ background: NAVY }} onClick={() => { if (!refresh.review!.unresolved) { commit(refresh.review!.campaign); clearRefresh(); } }}>Apply reviewed refresh</button>
               </div>}
             </>}
           </section>}
@@ -372,7 +380,9 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
         </>
 
       </main> : (<>
-          {setupOpen && !readOnly ? <main className="mx-auto max-w-7xl px-6 py-8"><CampaignOnboarding key={tenant.id} tenant={tenant} onChange={commit} onClose={() => setSetupOpen(false)} saveStatus={msg || (who ? "Campaign loaded from your account. Changes save automatically." : "Changes are kept in this browser. Sign in to save to your account.")} onRetry={() => { remember(tenant); void saveRemote(tenant); }} donorUpload={allowRefresh ? <section className="mt-5 border-t pt-4 space-y-3"><h3 className="font-semibold">Donor file (optional)</h3><p className="text-sm">Review matching before applying. Existing IDs, manual edits and notes stay protected. Uploading never counts the setup funding figures as extra gifts.</p><UploadStep title="Upload / map donor file" fields={GIFT_FIELDS} table={rt} setTable={setRt} map={rm} setMap={setRm} sample={SAMPLE_GIFTS_CSV} sampleName="sample-constituents.csv" />{refresh?.error && <p role="alert" className="text-red-700">{refresh.error}</p>}{refresh?.review && <div className="text-sm"><p>{refresh.review.matched} matched · {refresh.review.added} new · {refresh.review.retained} absent retained. Manual / legacy gifts protected for {refresh.review.protectedGifts} people.</p><button className="underline" onClick={() => { commit(refresh.review!.campaign); clearRefresh(); }}>Apply reviewed donor file</button></div>}</section> : undefined} /></main> : <DemoDataDashboard key={JSON.stringify([who,tenant.access?.tenantId,tenant.id,tenant.access?.role])} data={data!} />}
+          {tenant.reconciliation?.entries.some(e => e.choice === "manual") && <p role="status" className="mx-auto max-w-7xl px-6 py-3 text-sm text-amber-900">Money reconciliation HELD / UNRESOLVED for {tenant.reconciliation.entries.filter(e => e.choice === "manual").map(e => e.name).join(", ")}. Saved money is unchanged. Review the source ledger, correct the file, and refresh with an explicit decision.</p>}
+          <CampaignOpportunities key={`opportunities:${JSON.stringify([who,tenant.access?.tenantId,tenant.id,tenant.access?.role])}`} campaign={tenant} readOnly={readOnly} onChange={commit} />
+          {setupOpen && !readOnly ? <main className="mx-auto max-w-7xl px-6 py-8"><CampaignOnboarding key={tenant.id} tenant={tenant} onChange={commit} onClose={() => setSetupOpen(false)} saveStatus={msg || (who ? "Campaign loaded from your account. Changes save automatically." : "Changes are kept in this browser. Sign in to save to your account.")} onRetry={() => { remember(tenant); void saveRemote(tenant); }} donorUpload={allowRefresh ? <section className="mt-5 border-t pt-4 space-y-3"><h3 className="font-semibold">Donor file (optional)</h3><p className="text-sm">Review matching before applying. Existing IDs, manual edits and notes stay protected. Uploading never counts the setup funding figures as extra gifts.</p><UploadStep title="Upload / map donor file" fields={GIFT_FIELDS} table={rt} setTable={setRefreshTable} map={rm} setMap={setRefreshMap} sample={SAMPLE_GIFTS_CSV} sampleName="sample-constituents.csv" />{refresh?.error && <p role="alert" className="text-red-700">{refresh.error}</p>}{refresh?.review && <div className="text-sm"><p>{refresh.review.matched} matched · {refresh.review.added} new · {refresh.review.retained} absent retained.</p><CampaignReconciliation review={refresh.review} onChoice={(id, choice) => setReconciliationChoices(x => ({ ...x, [id]: choice }))} /><button disabled={!!refresh.review.unresolved} className="underline disabled:opacity-40" onClick={() => { if (!refresh.review!.unresolved) { commit(refresh.review!.campaign); clearRefresh(); } }}>Apply reviewed donor file</button></div>}</section> : undefined} /></main> : <DemoDataDashboard key={JSON.stringify([who,tenant.access?.tenantId,tenant.id,tenant.access?.role])} data={data!} />}
       </>)}
       <CampaignEdge key={accessEpoch} accountKey={who} campaignId={tenant?.id} ownerTenant={tenant?.access?.tenantId} onDenied={()=>{if(current(renderTicket))denyAccess();}} />
       <footer className="mx-auto max-w-7xl border-t px-6 py-6 text-center text-xs text-[rgb(var(--ink))]/60">Powered by <a className="underline" href="https://catapultfr.com" target="_blank" rel="noreferrer">Catapult Launch · catapultfr.com</a></footer>

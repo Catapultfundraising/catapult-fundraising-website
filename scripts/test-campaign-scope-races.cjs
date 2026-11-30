@@ -40,6 +40,7 @@ const act = React.act || dependency('react-dom/test-utils').act;
 const h = React.createElement;
 let requests = [], edges = [], dashboards = [], guard = null, root, container;
 let enrichmentGate = null, enrichmentInputs = [];
+let fileTables = [];
 function deferred() {
   let resolve, reject;
   const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
@@ -63,6 +64,7 @@ const mocks = {
   '@/lib/campaign-platform/tenant': {
     GIFT_FIELDS: [], SAMPLE_GIFTS_CSV: '', TEMPLATE_CSV: '',
     buildDashboard: () => ({raised: 0}), autoMap: () => ({}),
+    readTable: text => { fileTables.push(text); return {headers: ['Name'], rows: [[text]]}; },
   },
   '@/lib/campaign-platform/client-access': {
     installCampaignGuard: fn => { guard = fn; return () => { if (guard === fn) guard = null; }; },
@@ -70,6 +72,8 @@ const mocks = {
   },
   '@/components/campaign-assistant': {CampaignEdge: props => { edges.push(props); return h('aside', {'data-edge': props.campaignId || ''}); }},
   '@/components/campaign-onboarding': {CampaignOnboarding: () => h('div', {'data-onboarding': ''})},
+  '@/components/campaign-opportunities': {CampaignOpportunities: props => h('section', {'data-opportunities': props.campaign.id})},
+  '@/components/campaign-reconciliation': {CampaignReconciliation: () => null},
   '@/lib/campaign-platform/onboarding': {campaignSizeError: () => null},
   '@/lib/campaign-platform/campaign-info': {withInfo: x => x},
   '@/components/demo-data-dashboard': {DemoDataDashboard: props => {
@@ -159,6 +163,8 @@ function visible(t) {
   assert.equal(ds.length, 1, 'Exactly one dashboard, not just absence of stale rows');
   assert.equal(ds[0].getAttribute('data-dashboard'), t.id);
   assert.equal(container.querySelectorAll('[data-edge]').length, 1, 'Exactly one assistant boundary');
+  assert.equal(container.querySelectorAll('[data-opportunities]').length, 1, 'Exactly one campaign opportunity boundary');
+  assert.equal(container.querySelector('[data-opportunities]').getAttribute('data-opportunities'), t.id);
   assert.equal([...container.querySelectorAll('strong')].filter(x => x.textContent.startsWith('Campaign access:')).length, 1, 'Exactly one actual Team panel');
 }
 function signedOut() {
@@ -169,6 +175,7 @@ function signedOut() {
 async function mount(component = h(CampaignPlatformPreview)) {
   localStorage.clear(); history.replaceState(null, '', '/campaign-platform-preview');
   requests = []; edges = []; dashboards = []; guard = null; enrichmentGate = null; enrichmentInputs = [];
+  fileTables = [];
   delete window.__catapultLaunchInvite;
   container = document.createElement('div'); document.body.appendChild(container);
   root = createRoot(container); await flush(() => root.render(component));
@@ -177,8 +184,8 @@ async function cleanup() {
   if (root) await flush(() => root.unmount());
   root = null; container?.remove(); localStorage.clear(); delete window.__catapultLaunchInvite;
 }
-async function boot(list = [A, B]) {
-  await mount();
+async function boot(list = [A, B], allowRefresh = false) {
+  await mount(h(CampaignPlatformPreview, {allowRefresh}));
   await answer(take('/login'), {email: EMAIL_A});
   await answer(take('/campaigns'), {campaigns: list});
   visible(list[0]);
@@ -202,6 +209,34 @@ async function switchB() {
 }
 const tests = [];
 function test(name, fn) { tests.push([name, fn]); }
+async function selectFile(promise) {
+  const node=container.querySelector('input[type="file"]');
+  assert(node, 'Refresh file control must exist');
+  Object.defineProperty(node,'files',{configurable:true,value:[{text:()=>promise}]});
+  await flush(()=>node.dispatchEvent(new Event('change',{bubbles:true})));
+}
+for(const mode of ['campaign-B','signout','viewer']){
+  test(`refresh file read pending after ${mode} cannot apply old source or reconciliation`,async()=>{
+    await boot([A,B],true);await click('Settings & account');await click('Refresh this campaign from a constituent file');
+    const old=deferred();await selectFile(old.promise);
+    if(mode==='campaign-B')await switchB();
+    else if(mode==='signout')await logout();
+    else{
+      await flush(()=>window.dispatchEvent(new Event('focus')));
+      await answer(take('/access','POST','check'),{role:'viewer'});
+      await answer(take('/campaigns'),{campaigns:[{...A,access:{...A.access,role:'viewer'}}]});
+    }
+    await flush(()=>old.resolve('stale fictional source'));
+    assert.deepEqual(fileTables,[],'Stale source must not even be parsed');
+    if(mode==='signout')signedOut();else visible(mode==='campaign-B'?B:A);
+  });
+}
+test('newer selected refresh file wins while earlier read is deferred',async()=>{
+  await boot([A],true);await click('Settings & account');await click('Refresh this campaign from a constituent file');
+  const old=deferred();await selectFile(old.promise);await selectFile(Promise.resolve('new fictional source'));
+  await flush(()=>old.resolve('old fictional source'));
+  assert.deepEqual(fileTables,['new fictional source']);
+});
 for (const stage of ['fetch', 'json']) {
   test(`initial session ${stage} after signing into B is ignored`, async () => {
     await mount(); const old = take('/login'); await hold(old, stage);

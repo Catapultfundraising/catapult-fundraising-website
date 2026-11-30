@@ -6,6 +6,7 @@ import type { TenantRecord } from "./tenant";
 import type { ChatMsg } from "./assistant";
 import type { Donor } from "@/lib/demo-dashboard/data";
 import { usd } from "./campaign-info";
+import { additionalOpportunity } from "./opportunities";
 
 function amounts(question: string): number[] {
   const found: number[] = [];
@@ -80,11 +81,18 @@ export function prospectContext(t: TenantRecord | null, question: string): strin
   const rows: string[] = [];
   let size = 0;
   for (const d of chosen) {
+    const opportunity = additionalOpportunity(t, d.cptid);
     const row = JSON.stringify({
-      id: d.cptid, name: d.name.slice(0, 240), proposedAsk: d.ask, stage: d.stage,
+      id: d.cptid, name: d.name.slice(0, 240), proposedAsk: d.pledge && !d.additionalAsk ? 0 : d.ask, stage: d.stage,
       primarySolicitor: d.solicitor, secondarySolicitor: d.solicitor2 || "",
       committed: d.pledge?.amount ?? 0,
-      giftChartLevel: seating.find((s) => [...s.prospects, ...s.committed].some((x) => x.cptid === d.cptid))?.row.level ?? null,
+      additionalOpportunity: opportunity ? { proposed: opportunity.proposed,
+        received: opportunity.totals.received, outstanding: opportunity.totals.outstanding,
+        suppliedCapacity: opportunity.c.ds?.capacity ?? null, source: opportunity.c.ds?.source ?? "unrated",
+        review: opportunity.decision?.action ?? (opportunity.stale ? "stale" : "pending"),
+        caution: "Capacity minus commitments is a proposal, not willingness. Screening horizon may differ from campaign. Staff must accept/change/reject; CAT cannot save or auto-seat it." } : undefined,
+      additionalGiftChartLevel: d.additionalAsk ? seating.find(s => s.prospects.some(x => x.cptid === d.cptid))?.row.level ?? null : undefined,
+      giftChartLevel: seating.find((s) => (d.pledge ? s.committed : s.prospects).some((x) => x.cptid === d.cptid))?.row.level ?? null,
     });
     if (size + row.length > 6500) break;
     rows.push(row); size += row.length;
