@@ -57,9 +57,15 @@ const noEdits=()=>{assert.equal(!!document.querySelector("[data-editable-setup]"
  await click("Retry same campaign save");const retry=take("/campaigns","POST");assert.equal(retry.body.id,failed.body.id,"retry never creates another campaign ID");assert.deepEqual(retry.body,failed.body);
  await reply(retry,{tenantId:"fictional-owner"});await reply(take("/campaigns"),{campaigns:[{...retry.body,access:{tenantId:"fictional-owner",role:"administrator",owner:true}}]});assert.ok(document.querySelector("[data-editable-setup]"));await cleanup();
  await mount();await click("Create campaign & start setup (no donor file yet)");
+ assert.match(document.body.textContent,/Session expiry or access denial clears the active campaign/);
+ const denied=take("/campaigns","POST");assert.ok(localStorage.getItem("catapult-campaign-platform-preview:v1:initial-save@example.invalid"));
+ await reply(denied,{error:"Fictional expired session"},401);
+ assert.equal(!!document.querySelector("[data-editable-setup]"),false,"401 must not grant editing");assert.equal(!!document.querySelector('[aria-label="Initial campaign save"]'),false,"denied active campaign is cleared");
+ assert.equal(localStorage.getItem("catapult-campaign-platform-preview:v1:initial-save@example.invalid"),null,"preserve secure browser recovery cleanup on denial");await cleanup();
+ await mount();await click("Create campaign & start setup (no donor file yet)");
  const missing=take("/campaigns","POST");await reply(missing,{tenantId:"fictional-owner"});await reply(take("/campaigns"),{campaigns:[]});noEdits();assert.match(document.body.textContent,/could not confirm ownership/);assert.equal(button("Retry same campaign save").disabled,false);await cleanup();
  await mount();await click("Create campaign & start setup (no donor file yet)");const stale=take("/campaigns","POST");
  await click("Settings & account");await click("Sign out");await reply(take("/login","DELETE"),{});await reply(stale,{tenantId:"fictional-owner"});assert.equal(document.querySelector("[data-editable-setup]"),null,"late old-account save cannot open setup");assert.equal(requests.filter(q=>!q.used&&q.url.endsWith("/campaigns")).length,0);await cleanup();
  await mount(false);await click("Create campaign & start setup (no donor file yet)");assert.ok(document.querySelector("[data-editable-setup]"),"anonymous browser-only setup remains available");assert.equal(requests.some(q=>q.method==="POST"),false);await cleanup();
- console.log("PASS deferred initial save: no early setup/alternate editor, disabled in-flight retry, save+owner reload then editable logo, retained post-hydration edit, failure retry same ID, missing ownership refusal, stale logout ignored, anonymous behavior preserved.");
+ console.log("PASS deferred initial save: no early setup/alternate editor, disabled in-flight retry, save+owner reload then editable logo, retained post-hydration edit, transient failure retry same ID, secure401 cleanup, missing ownership refusal, stale logout ignored, anonymous behavior preserved.");
 })().catch(async e=>{console.error(e);if(root)await cleanup();process.exitCode=1}).finally(()=>dom.window.close());

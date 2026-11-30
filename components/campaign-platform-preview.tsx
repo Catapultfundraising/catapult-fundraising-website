@@ -411,7 +411,7 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
           <button className="rounded-md border border-[rgb(var(--navy))] px-3 py-2 text-sm font-semibold disabled:opacity-40" disabled={msg==="Saving changes to your account…"} onClick={()=>void saveRemote(tenant)}>
             {msg==="Saving changes to your account…" ? "Saving new campaign…" : "Retry same campaign save"}
           </button>
-          <p className="text-xs text-[rgb(var(--ink))]/60">A retry keeps the same campaign ID. If saving fails, your original browser copy is retained.</p>
+          <p className="text-xs text-[rgb(var(--ink))]/60">A retry keeps the same campaign ID. Your browser copy is retained for retryable network or server errors. Session expiry or access denial clears the active campaign for security; sign in again and, if needed, upload your original file again.</p>
         </section>
       </main> : (<>
           {tenant.reconciliation?.entries.some(e => e.choice === "manual") && <p role="status" className="mx-auto max-w-7xl px-6 py-3 text-sm text-amber-900">Money reconciliation HELD / UNRESOLVED for {tenant.reconciliation.entries.filter(e => e.choice === "manual").map(e => e.name).join(", ")}. Saved money is unchanged. Review the source ledger, correct the file, and refresh with an explicit decision.</p>}
