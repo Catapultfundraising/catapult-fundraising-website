@@ -12,7 +12,10 @@ const file=path.join(process.cwd(),"components/campaign-services.tsx"),m=new Mod
 m.require=function(name){return name==="lucide-react"?{X:props=>h("svg",props)}:Module.prototype.require.call(this,name)};
 m._compile(ts.transpileModule(fs.readFileSync(file,"utf8"),{fileName:file,compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2017,esModuleInterop:true}}).outputText,file);
 const Panel=m.exports.CampaignServicesPanel;
-const campaign={id:"A",access:{tenantId:"fictional-owner",role:"staff",owner:false},constituents:[{cptid:100001,name:"Fictional Anne",recordKey:"a",state:"NV",profile:{city:"Fictional City"}}]};
+const campaign={id:"A",gifts:[],access:{tenantId:"fictional-owner",role:"staff",owner:false},notes:{a:[{date:"2026-11-29",kind:"Call",by:"Fictional staff",note:"Identity supplied by client."}]},constituents:[
+ {cptid:100001,name:"Fictional Anne",recordKey:"a",state:"NV",profile:{city:"Fictional City",addr1:"10 Fictional Way",addr2:"Unit 2",zip:"00000",bizName:"Fictional Employer",bizPos:"Director",interest:"Client-supplied arts interest",board:"No",email:"anne@example.invalid"}},
+ {cptid:100002,name:"Fictional Bea",recordKey:"b",state:"CA",profile:{city:"Second City"}}
+]};
 const calls=[];let denied=0;
 global.fetch=(url,init)=>new Promise(resolve=>calls.push({url,body:JSON.parse(init.body),resolve}));
 const props=c=>({campaign:c,onDenied:()=>denied++});
@@ -35,6 +38,18 @@ const saved={id:"fictional-id",intake:{kind:"pir",person:{name:"Fictional Anne"}
  assert.equal(document.querySelectorAll("form").length,1,"PIR only, not both inline forms");
  assert.equal(document.querySelector("input[name=city]").value,"Fictional City");assert.equal(calls.length,0,"record handoff never saves or dispatches");
  assert.match(dialog().textContent,/not activated/);
+ assert.doesNotMatch(dialog().textContent,/survey|calling scope/i,"PIR language is independent of survey");
+ assert.equal(document.querySelector("input[name=address]").value,"10 Fictional Way, Unit 2, 00000");
+ assert.equal(document.querySelector("input[name=employer]").value,"Fictional Employer · Director");
+ assert.match(document.querySelector("textarea[name=relationship]").value,/Board membership: No/,"retain explicit negative engagement, do not invent a role");
+ assert.match(document.querySelector("textarea[name=notes]").value,/anne@example.invalid/);
+ assert.match(document.querySelector("textarea[name=notes]").value,/Identity supplied by client/);
+ document.querySelector("input[name=city]").value="Manually edited city";
+ await act(async()=>root.render(h(Panel,{...props({...campaign,name:"rerender only"}),pirTarget:target,key:"A"})));
+ assert.equal(document.querySelector("input[name=city]").value,"Manually edited city","rerender does not overwrite staff edits");
+ const choose=async value=>act(async()=>{const s=document.querySelector("select");s.value=value;s.dispatchEvent(new Event("change",{bubbles:true}))});
+ await choose("100002");assert.equal(document.querySelector("input[name=city]").value,"Second City");assert.equal(document.querySelector("textarea[name=relationship]").value,"","no invented relationship");
+ await choose("100001");assert.equal(document.querySelector("input[name=city]").value,"Manually edited city","switching prospect retains that identity's unsaved draft");
  await act(async()=>root.render(h(Panel,{...props({...campaign,constituents:[{...campaign.constituents[0],recordKey:"new-identity"}]}),pirTarget:target,key:"A"})));
  assert.equal(button("Save PIR intake · not an order").disabled,true,"same CPTID cannot rebound to another person");
  await act(async()=>document.querySelector("form").dispatchEvent(new Event("submit",{bubbles:true,cancelable:true})));
@@ -52,7 +67,7 @@ const saved={id:"fictional-id",intake:{kind:"pir",person:{name:"Fictional Anne"}
  const select=document.querySelector("select");await act(async()=>{select.value="100001";select.dispatchEvent(new Event("change",{bubbles:true}))});
  document.querySelector("textarea[name='relationship']").value="Fictional relationship";
  await act(async()=>document.querySelector("form").dispatchEvent(new Event("submit",{bubbles:true,cancelable:true})));
- assert.deepEqual(calls[1].body,{op:"preparePir",cptid:100001,details:{city:"Fictional City",state:"NV",relationship:"Fictional relationship",address:"",employer:"",notes:""},ref:{tenantId:"fictional-owner",id:"A"}});
+ assert.deepEqual(calls[1].body,{op:"preparePir",cptid:100001,details:{...m.exports.prospectPirDefaults(campaign,campaign.constituents[0]),relationship:"Fictional relationship"},ref:{tenantId:"fictional-owner",id:"A"}});
  await reply(1,200,{id:"fictional-id"});assert.equal(calls[2].body.op,"list");
  await act(async()=>root.render(h(Panel,{...props({...campaign,id:"B"}),key:"B"})));
  await reply(2,200,{requests:[{...saved,intake:{...saved.intake,person:{name:"PRIVATE OLD A"}}}]});
@@ -68,6 +83,7 @@ const saved={id:"fictional-id",intake:{kind:"pir",person:{name:"Fictional Anne"}
  assert.equal(dialog().dataset.side,"left");assert.equal(document.querySelectorAll("form").length,1);
  assert.ok(document.querySelector('textarea[name="purpose"]'));assert.equal(document.querySelector("select"),null);
  assert.doesNotMatch(dialog().textContent,/PIR: Fictional Anne/,"PIR history excluded from survey drawer");
+ assert.doesNotMatch(dialog().textContent,/Prospect Intelligence|PIR pricing|PIR ordering/,"survey language is independent of PIR");
  // Radix dispatches close autofocus after unmount; await the actual focus event, not a timer.
  const returned=new Promise(resolve=>button("Request survey / calling").addEventListener("focus",resolve,{once:true}));
  await act(async()=>document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true})));

@@ -11,6 +11,34 @@ type ListedRequest = Omit<ServiceRequest, "binding" | "dispatch" | "result" | "e
 const button = "rounded border px-3 py-2 text-sm disabled:opacity-40";
 const input = "mt-1 block w-full min-w-0 max-w-full rounded border p-2";
 export type PirIntakeTarget = { tenantId: string; campaignId: string; cptid: number; recordKey: string; nonce: number };
+type PirFields = Record<"city" | "state" | "relationship" | "address" | "employer" | "notes", string>;
+/** Copy supplied facts only. Engagement labels preserve the original value, including "No". */
+export function prospectPirDefaults(campaign: TenantRecord, person: NonNullable<TenantRecord["constituents"]>[number]): PirFields {
+  const p = person.profile ?? {};
+  const identityKey = person.recordKey ?? (p.id || person.name).trim().toLowerCase();
+  const edit = campaign.edits?.[identityKey];
+  const money = (value: number) => value.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
+  const labeled = (fields: [string, string][]) => fields.filter(([, value]) => value?.trim()).map(([label, value]) => `${label}: ${value}`).join("\n");
+  return {
+    city: p.city ?? "", state: person.state || p.state || "",
+    address: [p.addr1, p.addr2, p.zip].filter(Boolean).join(", "),
+    employer: [p.bizName, p.bizPos].filter(Boolean).join(" · "),
+    relationship: labeled([["Special interest / involvement", p.interest], ["Board membership", p.board], ["Volunteer", p.volunteer], ["Membership", p.member], ["Event attendance", p.attendee]]),
+    notes: [
+      labeled([["Salutation", p.salutation], ["Primary name (as supplied)", [p.title,p.first,p.middle,p.last,p.suffix].filter(Boolean).join(" ")], ["Birthdate / age", p.birth], ["Spouse", [p.sTitle,p.sFirst,p.sMiddle,p.sLast,p.sSuffix].filter(Boolean).join(" ")],
+        ["Personal email", p.email], ["Home phone", p.homePhone], ["Cell phone", p.cell], ["Business address", [p.bizAddr1,p.bizAddr2,p.bizCity,p.bizState,p.bizZip].filter(Boolean).join(", ")],
+        ["Business email", p.bizEmail], ["Business phone", p.bizPhone], ["Contact preferences", p.dnc],
+        ["Annual giving (as supplied)", p.annual], ["Lifetime gift count", p.count], ["First gift amount (as supplied)", p.firstAmt], ["First gift date", p.firstDate],
+        ["Last gift amount (as supplied)", p.lastAmt], ["Last gift date", p.lastDate], ["Lifetime giving (as supplied)", p.lifetime], ["Largest gift amount (as supplied)", p.largestAmt], ["Largest gift date", p.largestDate]]),
+      labeled([["Saved campaign stage", edit?.stage ?? ""], ["Primary solicitor", edit?.solicitor ?? ""], ["Secondary solicitor", edit?.solicitor2 ?? ""],
+        ["Saved manual ask (not a commitment)", edit?.ask !== undefined ? money(edit.ask) : ""],
+        ["Lifetime giving", person.lifetime !== undefined ? money(person.lifetime) : ""], ["Largest gift", person.largest !== undefined ? money(person.largest) : ""],
+        ["Screening evidence", person.ds ? `${person.ds.source}; rating ${person.ds.rating}; capacity ${money(person.ds.capacity)}; match ${person.ds.confidence}. Capacity is not willingness; screening horizon may differ from this campaign.` : ""]]),
+      ...campaign.gifts.filter(g => g.donor === person.name).map(g => `${g.kind === "gift" ? "Campaign cash received" : "Campaign outstanding pledge"}: ${money(g.amount)}${g.date ? ` (${g.date})` : ""}`),
+      ...(campaign.notes?.[identityKey] ?? []).map(n => `${n.date} · ${n.kind}${n.by ? ` · ${n.by}` : ""}: ${n.note}`),
+    ].filter(Boolean).join("\n\n"),
+  };
+}
 /** Saved intake, not a service dispatch or payment screen. Live bridge is deliberately absent. */
 export function CampaignServicesPanel({ campaign, onDenied, pirTarget }: { campaign: TenantRecord; onDenied: () => void; pirTarget?: PirIntakeTarget | null }) {
   const [requests, setRequests] = useState<ListedRequest[] | null>(null), [person, setPerson] = useState("");
@@ -20,6 +48,7 @@ export function CampaignServicesPanel({ campaign, onDenied, pirTarget }: { campa
   const pirEntry = useRef<HTMLButtonElement>(null), surveyEntry = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef<HTMLButtonElement | null>(null);
   const handledTarget = useRef<PirIntakeTarget | null>(null);
+  const pirDrafts = useRef<Record<string, PirFields>>({});
   const [message, setMessage] = useState("No service request is sent and no credits or payment are spent here.");
   const [busy, setBusy] = useState(false), epoch = useRef(0);
   const writable = campaign.access?.role !== "viewer", administrator = campaign.access?.role === "administrator";
@@ -36,6 +65,12 @@ export function CampaignServicesPanel({ campaign, onDenied, pirTarget }: { campa
   }, [pirTarget, writable, campaign.id, campaign.access?.tenantId, campaign.constituents]);
   const ref = { tenantId: campaign.access?.tenantId, id: campaign.id };
   const selected = campaign.constituents?.find(p => p.cptid === Number(person) && p.recordKey === personKey && !p.excluded);
+  const draftKey = `${campaign.access?.tenantId}/${campaign.id}/${person}/${personKey}`;
+  const defaults = selected ? (pirDrafts.current[draftKey] ?? prospectPirDefaults(campaign, selected)) : null;
+  const rememberDraft = (form: HTMLFormElement) => {
+    const data = new FormData(form);
+    pirDrafts.current[draftKey] = Object.fromEntries(["city","state","relationship","address","employer","notes"].map(key => [key, String(data.get(key) ?? "")])) as PirFields;
+  };
   async function run(command: Record<string, unknown>) {
     const ticket = ++epoch.current, live = () => ticket === epoch.current; setBusy(true);
     async function call(c: Record<string, unknown>) {
@@ -53,7 +88,7 @@ export function CampaignServicesPanel({ campaign, onDenied, pirTarget }: { campa
       setRequests(list.requests); setMessage(command.op === "list" ? "Saved service history loaded." :
         command.op === "authorize" ? "Exact scope and quote approved. No order, payment or credit spend was dispatched." :
         command.op === "cancel" ? "Prepared intake cancelled. No refund or external cancellation was assumed." :
-        "Intake saved to your campaign account, not sent. No order, credits, payment or calling work was dispatched.");
+        "Intake saved to your campaign account, not sent. No order, credits, payment or service work was dispatched.");
     } catch (error) { if (live()) { setRequests(null); setMessage((error as Error).message); } }
     finally { if (live()) setBusy(false); }
   }
@@ -61,8 +96,8 @@ export function CampaignServicesPanel({ campaign, onDenied, pirTarget }: { campa
   return <div className="mx-auto max-w-7xl px-6 py-3">
     <nav aria-label="Research and calling services" className="flex flex-wrap items-center gap-2 text-sm">
       <span className="mr-1 font-semibold">Research &amp; calling</span>
-      <button type="button" ref={pirEntry} className={button} onClick={() => { returnFocus.current = pirEntry.current; setDrawer("pir"); }}>{writable ? "Request PIR" : "PIR history"}</button>
-      <button type="button" ref={surveyEntry} className={button} onClick={() => { returnFocus.current = surveyEntry.current; setDrawer("survey"); }}>{writable ? "Request survey / calling" : "Survey / calling history"}</button>
+      <button type="button" ref={pirEntry} className={button} onClick={() => { returnFocus.current = pirEntry.current; setMessage("No service request is sent and no credits or payment are spent here."); setDrawer("pir"); }}>{writable ? "Request PIR" : "PIR history"}</button>
+      <button type="button" ref={surveyEntry} className={button} onClick={() => { returnFocus.current = surveyEntry.current; setMessage("No service request is sent and no credits or payment are spent here."); setDrawer("survey"); }}>{writable ? "Request survey / calling" : "Survey / calling history"}</button>
       <span className="text-[rgb(var(--ink))]/60">Saved intake · not sent</span>
     </nav>
     <DialogPrimitive.Root open={drawer !== null} onOpenChange={open => { if (!open) setDrawer(null); }}>
@@ -77,18 +112,21 @@ export function CampaignServicesPanel({ campaign, onDenied, pirTarget }: { campa
             <DialogPrimitive.Close aria-label="Close service drawer" className="shrink-0 rounded-md p-1.5 hover:bg-white/10"><X className="h-5 w-5" /></DialogPrimitive.Close>
           </header>
     <section className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain break-words p-5 text-sm">
-      <p>Prepare a Prospect Intelligence Report (PIR) or a survey/calling scope for review. These are private campaign records, not public campaign materials. Planning contacts do not grant access.</p>
-      <p className="rounded border border-amber-200 bg-amber-50 p-3">Commerce and service dispatch are not activated in this preview. PIR pricing follows Prospect Intelligence; a current verified quote is required before any approval. Credit eligibility is not assumed. Only campaign administrators may approve a priced scope; staff may prepare it. No automatic emails or service notifications are sent.</p>
+      <p>{drawer === "pir" ? "Prepare a Prospect Intelligence Report (PIR) for this saved prospect." : "Prepare a survey / calling scope using your saved campaign questions."} These are private campaign records, not public campaign materials. Planning contacts do not grant access.</p>
+      <p className="rounded border border-amber-200 bg-amber-50 p-3">{drawer === "pir" ? "PIR ordering is not activated in this preview. PIR pricing follows Prospect Intelligence; a current verified quote is required before any approval. Credit eligibility is not assumed." : "Survey / calling dispatch is not activated in this preview. A verified quote and approved question scope are required before work can start."} Only campaign administrators may approve a priced scope; staff may prepare it. No automatic emails or service notifications are sent.</p>
       <p role="status">{message}</p>
       <button className={button} disabled={busy} onClick={() => void run({ op: "list" })}>Load / reload saved service history</button>
       {writable && <>
-        {drawer === "pir" && <form className="min-w-0 space-y-3" onSubmit={e => {
+        {drawer === "pir" && <form className="min-w-0 space-y-3" onChange={e => rememberDraft(e.currentTarget)} onSubmit={e => {
           e.preventDefault(); const data = new FormData(e.currentTarget), get = (key: string) => String(data.get(key) ?? "");
           if (!selected) { setMessage("Select a current saved prospect before preparing this intake."); return; }
+          rememberDraft(e.currentTarget);
+          if (get("relationship").length > 1500 || get("notes").length > 3000 || get("address").length > 300 || get("employer").length > 300) { setMessage("Copied record details exceed this intake's field limits. Review and edit the text before saving; nothing has been truncated or sent."); return; }
           void run({ op: "preparePir", cptid: selected.cptid, details: { city: get("city"), state: get("state"), relationship: get("relationship"), address: get("address"), employer: get("employer"), notes: get("notes") } });
         }}>
           <h2 className="font-semibold">Prepare a PIR intake</h2>
           <p>Uses the last account-saved prospect identity. Required: saved name, city, state and relationship. Optional address/employer help the service team resolve identity. Nothing is screened or ordered by saving.</p>
+          <p>Available saved identity, contact and involvement facts are filled in below. Relationship is not inferred. Review the copied notes and edit as needed; changes here do not change the prospect record. Your unsaved edits stay with each selected prospect while this campaign is open.</p>
           <label className="block">Saved prospect<select ref={prospectSelect} className={input} required value={selected ? person : ""} onChange={e => {
             const prospect = campaign.constituents?.find(p => p.cptid === Number(e.target.value) && !p.excluded);
             setPerson(e.target.value); setPersonKey(prospect?.recordKey ?? "");
@@ -96,13 +134,13 @@ export function CampaignServicesPanel({ campaign, onDenied, pirTarget }: { campa
             <option value="">Choose a prospect</option>{campaign.constituents?.filter(p => !p.excluded && p.cptid && p.recordKey).map(p =>
               <option key={p.cptid} value={p.cptid}>{p.name}</option>)}
           </select></label>
-          <div key={`${person}/${personKey}`} className="space-y-3">
-            <label className="block">City<input className={input} name="city" maxLength={150} required defaultValue={selected?.profile?.city ?? ""} /></label>
-            <label className="block">State (two letters)<input className={input} name="state" maxLength={2} minLength={2} pattern="[A-Za-z]{2}" required defaultValue={selected?.state ?? ""} /></label>
-            <label className="block">Relationship to your organization<textarea className={input} name="relationship" maxLength={1500} required /></label>
-            <label className="block">Address (optional)<input className={input} name="address" maxLength={300} defaultValue={selected?.profile?.addr1 ?? ""} /></label>
-            <label className="block">Employer / organization (optional)<input className={input} name="employer" maxLength={300} defaultValue={selected?.profile?.bizName ?? ""} /></label>
-            <label className="block">Identity / research notes (optional)<textarea className={input} name="notes" maxLength={3000} /></label>
+          <div key={draftKey} className="space-y-3">
+            <label className="block">City<input className={input} name="city" maxLength={150} required defaultValue={defaults?.city ?? ""} /></label>
+            <label className="block">State (two letters)<input className={input} name="state" maxLength={2} minLength={2} pattern="[A-Za-z]{2}" required defaultValue={defaults?.state ?? ""} /></label>
+            <label className="block">Relationship to your organization<textarea className={input} name="relationship" maxLength={1500} required defaultValue={defaults?.relationship ?? ""} /></label>
+            <label className="block">Address (optional)<input className={input} name="address" maxLength={300} defaultValue={defaults?.address ?? ""} /></label>
+            <label className="block">Employer / organization (optional)<input className={input} name="employer" maxLength={300} defaultValue={defaults?.employer ?? ""} /></label>
+            <label className="block">Identity / research notes (optional, 3,000 characters)<textarea className={input} name="notes" maxLength={3000} rows={6} defaultValue={defaults?.notes ?? ""} /></label>
           </div>
           <button className={button} disabled={busy || !selected}>Save PIR intake · not an order</button>
         </form>}
