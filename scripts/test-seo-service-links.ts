@@ -71,12 +71,12 @@ for (const { slug } of ANSWERS) {
   assert.ok(entry, `sitemap contains ${slug}`);
   assert.ok(entry.lastModified instanceof Date);
   assert.equal(entry.lastModified.toISOString().slice(0, 10),
-    slug === "is-my-nonprofit-ready-for-a-capital-campaign" ? "2026-11-16" : changedSlugs.has(slug) ? "2026-11-10" : "2026-10-07", slug);
+    ["is-my-nonprofit-ready-for-a-capital-campaign", "how-do-you-choose-a-capital-campaign-consulting-firm"].includes(slug) ? "2026-11-30" : changedSlugs.has(slug) ? "2026-11-10" : "2026-10-07", slug);
 }
 for (const [route, date] of [
   ["/answers", "2026-08-29"],
-  ["/services/capital-campaign", "2026-11-16"],
-  ["/services/feasibility-study", "2026-11-16"],
+  ["/services/capital-campaign", "2026-11-30"],
+  ["/services/feasibility-study", "2026-11-30"],
 ]) {
   const entry = entries.find(item => item.url === `https://www.catapultfr.com${route}`);
   assert.ok(entry?.lastModified instanceof Date);
@@ -87,7 +87,7 @@ console.log("Scoped answer sitemap dates: all assertions passed");
 // Approved Nov 16 clarity batch: existing titles/H1s and tool behavior are preserved.
 const readinessAnswer = getAnswerBySlug("is-my-nonprofit-ready-for-a-capital-campaign")!;
 assert.match(readinessAnswer.answer[0], /^Start by reviewing your board’s commitment/);
-assert.equal(readinessAnswer.lastModified, "2026-11-16");
+assert.equal(readinessAnswer.lastModified, "2026-11-30");
 assert.deepEqual(readinessAnswer.introLinks, [
   { label: "campaign readiness assessment", href: "/resources/campaign-readiness-assessment" },
   { label: "capital campaign feasibility study", href: "/services/feasibility-study" },
@@ -104,3 +104,26 @@ assert.match(feasibilitySource, /Catapult conducts confidential interviews with 
 assert.match(feasibilitySource, /title="Test the goal before you announce it\."/);
 assert.match(feasibilitySource, /eyebrow="Capital Campaign Feasibility Study"/);
 console.log("Nov 16 service clarity: all assertions passed");
+
+// Nov 30 commercial-intent batch: preserve tool and educational content.
+assert.equal(readinessAnswer.primaryService?.href, "/services/feasibility-study");
+assert.match(readinessAnswer.primaryService?.label ?? "", /Commission/);
+assert.match(readiness, /It does not interview donors or establish how much they will give/);
+assert.match(feasibilitySource, /id="commission-study"/);
+assert.match(feasibilitySource, /Capital Campaign Feasibility Study Services/);
+assert.match(campaignSource, /id="campaign-scope"/);
+assert.match(campaignSource, /Your leaders make the major gift asks/);
+for (const [source, id] of [[feasibilitySource, "commission-study"], [campaignSource, "campaign-scope"]]) {
+  assert.ok(source.indexOf(`id="${id}"`) < source.indexOf("<ServiceDetail"));
+  const strip = source.slice(source.indexOf(`aria-labelledby="${id}"`), source.indexOf("<ServiceDetail"));
+  assert.match(strip, /href="\/contact"/);
+}
+const costBlog = readFileSync("app/blog/how-much-does-a-capital-campaign-cost/page.tsx", "utf8");
+assert.ok(costBlog.indexOf("Catapult’s capital campaign consulting services") < costBlog.indexOf("What drives the fee"));
+assert.match(costBlog, /dateModified: "2026-11-30"/);
+for (const route of ["/resources/campaign-readiness-assessment", "/blog/how-much-does-a-capital-campaign-cost"]) {
+  const entry = entries.find(item => item.url === `https://www.catapultfr.com${route}`);
+  assert.ok(entry?.lastModified instanceof Date);
+  assert.equal(entry.lastModified.toISOString().slice(0, 10), "2026-11-30");
+}
+console.log("Nov 30 service intent and scoped dates: all assertions passed");

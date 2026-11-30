@@ -37,9 +37,9 @@ export const metadata = {
 
 const SECTIONS = [
   {
-    title: "Find Out What Your Donors Will Actually Give, Before You Announce a Goal",
+    title: "Capital Campaign Feasibility Study Services",
     description:
-      "A feasibility study is a confidential interview process, not a survey. Catapult sits down with your board, staff, and top prospects, one conversation at a time, to test whether your case for support resonates, whether your leadership will make and ask for gifts, and whether the money behind your goal is really there. The result is a goal you can defend to your board with data instead of optimism.",
+      "Commission Catapult to test your proposed campaign through confidential donor interviews. This is separate from our free readiness self-assessment, which reviews the information your team provides. Catapult sits down with your board, staff, and top prospects, one conversation at a time, to test whether your case for support resonates, whether your leadership will make and ask for gifts, and whether the money behind your goal is really there. The result is a goal you can defend to your board with data instead of optimism.",
     bullets: [
       "Up to 60 confidential interviews, drawn from a wealth-screened pool of your top prospects",
       "30 to 40 minute conversations, in person, by video, or by phone at the donor's preference",
@@ -204,6 +204,21 @@ export default function FeasibilityStudyPage() {
         description="Catapult conducts confidential interviews with board members, staff and top prospects to test your campaign goal, case for support and potential leadership. Your board receives a written report, a recommended goal, gift chart scenarios and a leadership prospect list to guide its next decision."
         backgroundImage="https://galaxy-prod.tlcdn.com/gen/user_35qqBV71YqPhG02PJcVxttmFcLs/2a0d01eb-79d6-4dfe-b7ce-54b1b8418ee0.png"
       />
+      <section aria-labelledby="commission-study" className="border-b border-[rgb(var(--line))] bg-white">
+        <div className="mx-auto max-w-4xl px-6 py-8 lg:px-10">
+          <h2 id="commission-study" className="font-display text-2xl text-[rgb(var(--navy))]">
+            Commission a study for your board’s next decision
+          </h2>
+          <p className="mt-3 text-lg leading-relaxed text-[rgb(var(--ink))]/75">
+            We manage prospect prioritization, approved interview materials, scheduling,
+            confidential interviews and the final report. Your team provides donor data,
+            a staff liaison and timely approvals.{" "}
+            <Link href="/contact" className="font-semibold text-[rgb(var(--navy))] underline decoration-[rgb(var(--brass))] underline-offset-4">
+              Discuss your feasibility study scope
+            </Link>.
+          </p>
+        </div>
+      </section>
       <ServiceDetail
         heroImage="/blog/why-a-feasibility-study-matters/hero-board-meeting.jpg"
         heroImageAlt="Nonprofit board and staff reviewing feasibility study findings around a conference table"
