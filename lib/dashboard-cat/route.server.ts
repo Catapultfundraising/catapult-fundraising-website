@@ -60,8 +60,9 @@ export function dashboardAssistantRoute(
       }
       if (!await authenticated(req) || proof!==null&&await catAuthProof(req,client)!==proof)
         return json({ error: "Dashboard access expired or changed. Reload and sign in." }, 401);
+      if(reply.sourceFence&&!await reply.sourceFence())return json({answer:"The document source changed before the response could be returned. The draft was discarded; ask again.",limited:false,contextToken:null});
       if(reply.verifiedIntent){contextToken=binding?signCatIntent("intent-context",reply.verifiedIntent,binding)?.token??null:null;carryUnavailable=!contextToken;}
-      const response=json({answer:reply.answer,limited:reply.limited,contextToken,...(proposal?{proposal}:{}),...(carryUnavailable?{carryUnavailable:true}:{})});
+      const response=json({answer:reply.answer,limited:reply.limited,contextToken,...(proposal?{proposal}:{}),...(carryUnavailable?{carryUnavailable:true}:{}),...(reply.sources?{sources:reply.sources}:{})});
       if(contextToken&&!oldNonce)response.cookies.set(CAT_NONCE_COOKIE,nonce,{httpOnly:true,secure:true,sameSite:"strict",path:`/api/${client}-data-assistant`,maxAge:30*60});
       return response;
     } catch {

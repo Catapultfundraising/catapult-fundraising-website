@@ -1,4 +1,6 @@
 import "server-only";
+import {answerDocuments} from "./documents-answer.server";
+import {documentIntentProblem} from "./documents";
 import { dashboardCoverage } from "./chart";
 import { parsePlan, PLANNER_SYSTEM, executePlan, renderPlan, planIntentProblem, verificationPrompt, identicalPlan } from "./semantic";
 import { buildReportRows } from "@/lib/portal-v2/report-route";
@@ -12,7 +14,7 @@ import type { AssistantRequest, ChatMessage } from "./protocol";
 import { executePeriodGiving, renderPeriodGiving, trustedPeriodClock } from "./period-giving";
 import { pvasCanonicalEnabled } from "@/lib/portal-v2/pvas-canonical";
 import { freezeCarriedPlan, isCarriedPlan, type CarriedPlan } from "./followup";
-export type ServerAnswer = { answer:string; limited:boolean; verifiedIntent?:CarriedPlan };
+export type ServerAnswer = { answer:string; limited:boolean; verifiedIntent?:CarriedPlan; sources?:import("./documents").SourceReference[];sourceFence?:()=>Promise<boolean> };
 
 const usd = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
 /** Preserve existing user-only message/count/2000-character transport bounds.
@@ -32,7 +34,7 @@ export function payloadText(p: CurrentExportPayload, limit = 20, chars = 7000): 
   return `${raw.slice(0, chars)}\n${rows.length > limit || raw.length > chars ? "PARTIAL: rows or text omitted. Do not infer complete counts, totals or missing facts." : "End of this saved selection."}`;
 }
 
-async function complete(client: PortalClient, system: string, messages: ChatMessage[], mode?: "plan", deadline = Date.now() + 25_000): Promise<string | null> {
+async function complete(client: PortalClient, system: string, messages: ChatMessage[], mode?: "plan"|"document", deadline = Date.now() + 25_000,evidenceIds?:string[]): Promise<string | null> {
   // No direct OpenAI call, keys, new providers or Launch account impersonation.
   // The review proxy URL is an explicit existing-environment prerequisite.
   if (Date.now() >= deadline) return null;
@@ -46,7 +48,7 @@ async function complete(client: PortalClient, system: string, messages: ChatMess
   try {
     const response = await fetch(target, { method: "POST", cache: "no-store", signal: controller.signal, redirect: "error",
       headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" },
-      body: JSON.stringify({ client, system, messages, ...(mode ? { mode } : {}) }) });
+      body: JSON.stringify({ client, system, messages, ...(mode ? { mode } : {}),...(evidenceIds?{evidenceIds}:{}) }) });
     if (!response.ok) return null;
     const raw = await response.text();
     if (raw.length > 16_000) return null;
@@ -67,6 +69,8 @@ async function answerWithinDeadline(client: PortalClient, body: AssistantRequest
   const plan = planned ? parsePlan(planned) : null;
   if (!plan) return { answer: "CAT could not validate a supported read-only query for that question. No data query was executed. Please rephrase with the fields and filters you need, or use Reports. This is not a dashboard access denial.", limited: true };
   if (plan.operation === "clarify" || plan.operation === "unsupported") return { answer: `${plan.operation === "clarify" ? "Please clarify" : "Unsupported read-only request"}: ${plan.reason}`, limited: false };
+  const sourceProblem=documentIntentProblem(plan,question,client);
+  if(sourceProblem)return {answer:sourceProblem,limited:false};
   if(knowledgeOnly&&plan.operation!=="knowledge")return {answer:"This follow-up is outside the supported numeric/names amendments. Choose New question and state the complete data question; no dashboard query was executed.",limited:false};
   const intentProblem = planIntentProblem(plan, planningMessages.map(m=>m.content));
   if (intentProblem) return { answer: `No dashboard data query was executed. Please clarify: ${intentProblem}`, limited: false };
@@ -80,6 +84,7 @@ async function answerWithinDeadline(client: PortalClient, body: AssistantRequest
   }
   // The enclosing question deadline already bounds this read; do not add a
   // second independent timer that outlives a cancelled planning request.
+  if(plan.operation==="documents")return answerDocuments(client,plan,question,(system,ids)=>complete(client,system,[{role:"user",content:question}],"document",deadline,ids));
   if(isCarriedPlan(plan))return executeCurrentPlan(client,plan,body.recordId,clock);
   if(plan.operation==="progress"||plan.operation==="coverage")return executeCurrentPlan(client,{operation:plan.operation},body.recordId,clock);
   return answerKnowledge(client,body,question,deadline);

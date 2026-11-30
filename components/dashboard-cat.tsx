@@ -7,8 +7,9 @@ import { X } from "lucide-react";
 import { useUrlParam, readUrlParam } from "@/lib/use-url-state";
 import type { PortalClient } from "@/lib/portal-v2/clients";
 import { packAssistantRequest, type CatRequest, type ReadProposal } from "@/lib/dashboard-cat/protocol";
+import {sourceReferences,type SourceReference} from "@/lib/dashboard-cat/documents";
 
-type Msg = { role: "user" | "assistant"; content: string };
+type Msg = { role: "user" | "assistant"; content: string; sources?:SourceReference[] };
 const STARTERS = [
   "What is our campaign progress?",
   "Show gift-chart coverage",
@@ -107,10 +108,11 @@ function EdgeConversation({ client, recordId }: { client: PortalClient; recordId
       }
       if(j.proposal&&!(typeof j.proposal.token==="string"&&j.proposal.token.length<=6000&&/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(j.proposal.token)&&typeof j.proposal.review==="string"&&j.proposal.review.length<=7000&&Number.isSafeInteger(j.proposal.expiresAt)))throw Error("Invalid review");
       if(j.contextToken!==undefined&&j.contextToken!==null&&!(typeof j.contextToken==="string"&&j.contextToken.length<=6000&&/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(j.contextToken)))throw Error("Invalid context");
+      if(j.sources!==undefined&&!sourceReferences(j.sources))throw Error("Invalid document sources");
       setContextToken(j.contextToken??null);
       setCarryUnavailable(j.carryUnavailable===true);
       setProposal(j.proposal?{...j.proposal,question:text}:null);
-      setMsgs([...next, { role: "assistant", content: j.answer }]); setLimited(!!j.limited);
+      setMsgs([...next, { role: "assistant", content: j.answer,...(j.sources?{sources:j.sources}:{}) }]); setLimited(!!j.limited);
     } catch {
       if (request.current !== controller || controller.signal.aborted || selectedRecordId(readUrlParam("rec")) !== recordId) return;
       setErr("Could not reach CAT. Please try again."); setMsgs(restore); setQ(text);
@@ -129,7 +131,7 @@ function EdgeConversation({ client, recordId }: { client: PortalClient; recordId
     if(proposal&&/^(?:yes|correct|confirm|yes please)[.!]?$/i.test(t)){await confirmProposal();return;}
     const next=[...msgs,{role:"user" as const,content:t}];
     setProposal(null);
-    await submit({recordId,messages:next.slice(-10).map(m=>({...m,content:m.content.slice(0,2000)})),...(contextToken?{contextToken}:{})},next,msgs,t);
+    await submit({recordId,messages:next.slice(-10).map(m=>({role:m.role,content:m.content.slice(0,2000)})),...(contextToken?{contextToken}:{})},next,msgs,t);
   }
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
@@ -172,6 +174,10 @@ function EdgeConversation({ client, recordId }: { client: PortalClient; recordId
                 {msgs.map((m, i) => <div key={i} className={m.role === "user" ? "ml-5 bg-[rgb(var(--navy))] px-3 py-3 text-sm leading-relaxed text-white" : "mr-2 border-l-2 border-[rgb(var(--brass))] bg-[rgb(var(--paper))] px-3 py-3 text-sm leading-relaxed"}>
                   <p className={`mb-1 text-xs font-semibold ${m.role === "user" ? "text-white/70" : "text-[rgb(var(--ink))]/55"}`}>{m.role === "user" ? "You" : "CAT"}</p>
                   {m.role === "user" ? <p className="whitespace-pre-wrap break-words">{m.content}</p> : <div className="break-words"><Answer text={m.content} /></div>}
+                  {!!m.sources?.length&&<aside aria-label="Document sources" className="mt-3 border-t border-[rgb(var(--line))] pt-2 text-xs text-[rgb(var(--ink))]/70">
+                    <p className="font-semibold">Source snapshot · not a live source read</p>
+                    {m.sources.map((s,j)=><p key={j} className="mt-1 break-words">{s.title} · {s.version} · {s.status.replace(/_/g," ")} · checked {s.checkedAt}</p>)}
+                  </aside>}
                 </div>)}
               </div>
               {busy && <p role="status" className="mt-4 text-sm text-[rgb(var(--ink))]/65">CAT is thinking…</p>}

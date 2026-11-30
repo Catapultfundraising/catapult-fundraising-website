@@ -52,7 +52,9 @@ createRoot(document.getElementById("root")!).render(<CrmProvider><main><h1>SYNTH
   if(u.pathname==="/api/jag-data-assistant"){
    const body=route.request().postDataJSON();assert.ok(parseAssistantRequest(body),"actual protocol accepts component's exact HTTP body");seen.push(body);
    const b=binding(body.recordId);let out;
-   if(body.action==="confirm"){
+   if(!body.action&&body.messages.at(-1).content==="Draft from our case for support"){
+    out={answer:"ZZTEST case-based invitation draft with [Recipient] placeholder.",limited:false,contextToken:null,sources:[{title:"ZZTEST Case Summary FINAL",version:"2026-06-07 source version",checkedAt:"2026-11-30T03:00:00.000Z",status:"final_labeled"}]};
+   } else if(body.action==="confirm"){
     assert.deepEqual(Object.keys(body).sort(),body.recordId?["action","proposalToken","recordId"]:["action","proposalToken"]);
     const p=verifyCatIntent(body.proposalToken,"read-proposal",b);assert.ok(p);assert.equal(p.threshold.op,"gte");
     out={answer:"ZZTEST fresh confirmed inclusive result.",limited:false,contextToken:signCatIntent("intent-context",p,b).token};
@@ -81,6 +83,21 @@ createRoot(document.getElementById("root")!).render(<CrmProvider><main><h1>SYNTH
  const release=async()=>{await page.evaluate(()=>window.__catReleaseJSON());};
  const noCard=async()=>assert.equal(await page.getByRole("heading",{name:"Confirm your read-only query"}).count(),0);
  try{
+  if(process.env.CAT_DOCUMENT_ONLY==="1"){
+   await page.goto("http://127.0.0.1:4323/");await open();await ask("Draft from our case for support");
+   await page.getByText("ZZTEST case-based invitation draft with [Recipient] placeholder.",{exact:true}).waitFor();
+   await page.getByRole("complementary",{name:"Document sources"}).waitFor();
+   assert.match(await page.getByRole("complementary",{name:"Document sources"}).innerText(),/2026-06-07 source version/);
+   await page.screenshot({path:`${dir}/document-desktop.png`});
+   await page.setViewportSize({width:390,height:844});await page.screenshot({path:`${dir}/document-mobile.png`});
+   await ask("How do you train board members?");await page.getByText("ZZTEST initial verified query result.",{exact:true}).waitFor();
+   assert.equal(seen.length,2);assert.ok(seen[1].messages.some(m=>m.role==="assistant"));assert.ok(seen[1].messages.every(m=>Object.keys(m).sort().join(",")==="content,role"));
+   assert.ok(parseAssistantRequest(seen[1]));assert.ok(!JSON.stringify(seen[1]).includes("ZZTEST Case Summary FINAL"),"source provenance never sent in intent history");
+   assert.deepEqual(errors,[]);
+   fs.writeFileSync(`${dir}/result.json`,JSON.stringify({passed:true,actualComponent:true,actualProtocol:true,sourcedAnswerThenIndependentQuestion:true,sourceMetadataExcludedFromWire:true,pageErrors:errors},null,2));
+   console.log("PASS actual CAT document UI: separate title/version/checked-at panel; sourced answer→next question exact body accepted by real protocol; no source metadata in history; desktop/mobile fictional screenshots; no writes/errors.");
+   return;
+  }
   await page.goto("http://127.0.0.1:4323/");await open();await base();await propose();
   assert.equal(seen.at(-1).messages.at(-1).content,"At least $1,000 instead, and who are they?");assert.ok(seen.at(-1).contextToken);
   assert.match(await page.locator("section[aria-labelledby='cat-read-review']").innerText(),/at least \$1,000.00/);
