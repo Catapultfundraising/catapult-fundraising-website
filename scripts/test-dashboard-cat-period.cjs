@@ -1,15 +1,15 @@
 // Fictional in-memory owners + actual authenticated route composition; no live client data.
 const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict"),Module=require("node:module"),ts=require("typescript");
 for(const ext of [".ts",".tsx"])require.extensions[ext]=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2017,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,f);
-const original=Module._load;let reads=0,activeView=null,calls=[],reply=null,reviewer=null;
+const original=Module._load;let reads=0,activeView=null,calls=[],reply=null,reviewer=null,knowledgeReply=null;
 Module._load=function(n,p,i){
  if(n==="server-only")return {};
  if(n==="@/lib/portal-v2/dashboard-export.server")return {readCurrentDashboardExportView:async()=>{reads++;return activeView}};
  return original.call(this,n.startsWith("@/")?path.join(process.cwd(),n.slice(2)):n,p,i);
 };
 process.env.ENGAGE_EMPLOYEE_ASSIST_URL="https://catapult-calling-fictional.vercel.app/api/employee-cat-assist";process.env.PORTAL_WRITE_SECRET="ZZTEST-not-a-secret";process.env.PVAS_SQL_EXISTING_RECORDS_ENABLED="1";
-global.fetch=async(url,init)=>{const b=JSON.parse(init.body);calls.push(b);const verify=b.system.includes("INDEPENDENT SEMANTIC COMPLETENESS VERIFICATION");return {ok:true,text:async()=>JSON.stringify({text:verify&&reviewer!==null?reviewer:reply})}};
-const {parsePlan,planIntentProblem,identicalPlan}=require("../lib/dashboard-cat/semantic.ts");
+global.fetch=async(url,init)=>{const b=JSON.parse(init.body);calls.push(b);const verify=b.system.includes("INDEPENDENT SEMANTIC COMPLETENESS VERIFICATION");return {ok:true,text:async()=>JSON.stringify({text:b.mode!=="plan"&&knowledgeReply!==null?knowledgeReply:verify&&reviewer!==null?reviewer:reply})}};
+const {parsePlan,planIntentProblem,identicalPlan,PLANNER_SYSTEM,verificationPrompt}=require("../lib/dashboard-cat/semantic.ts");
 const {trustedPeriodClock,resolveGivingPeriod,recordedCents,executePeriodGiving,renderPeriodGiving}=require("../lib/dashboard-cat/period-giving.ts");
 const {currentRecordProjection}=require("../lib/portal-v2/records-route.ts"),{buildReportRows}=require("../lib/portal-v2/report-route.ts");
 const {dashboardAssistantRoute}=require("../lib/dashboard-cat/route.server.ts"),{NextRequest}=require("next/server");
@@ -104,6 +104,20 @@ assert.ok(parse(namedDetails));assert.equal(planIntentProblem(namedDetails,["Sho
 assert.match(planIntentProblem(base({threshold:amount("eq","0.00")}),["Who gave zero last year?"]),/net-positive/);
 assert.match(planIntentProblem(base({offset:1}),["Next page"]),/offset/);
 const user=content=>({role:"user",content}),assistant=content=>({role:"assistant",content});
+const {intentFraming}=require("../lib/dashboard-cat/service.server.ts");
+const framed=intentFraming([user("Old annual question"),assistant("PRIVATE ANSWER"),user("How do I train board members?")]);
+assert.match(framed,/"activeUserTurn":2/);assert.match(framed,/"latestRequest":"How do I train board members\?"/);assert.match(framed,/"priorUserIntentTurns":1/);assert.doesNotMatch(framed,/PRIVATE ANSWER|Old annual question/);
+const longest="\n".repeat(2000);assert.ok(intentFraming([user(longest)]).length<5000,"quoted active request stays below existing system limit with contract; message itself remains unchanged");
+// Conservative full-system envelope, not only the manifest: every accepted
+// current user character can JSON-escape to six characters; a parsed plan's
+// original JSON is capped at6000 by parsePlan. Include the largest ID hint.
+const worstFraming=intentFraming(Array.from({length:10},()=>user("\u0001".repeat(2000))));
+assert.equal(JSON.stringify("\u0001".repeat(2000)).length,12002);
+const worstSuffix=`\n${clock.context}\nCurrent employee dashboard: WCBHC. Current selectedRecordId: ${Number.MAX_SAFE_INTEGER}.\n${worstFraming}`;
+const worstPlannerSystem=PLANNER_SYSTEM.length+worstSuffix.length;
+const worstVerifierSystem=verificationPrompt(base()).length-JSON.stringify(base()).length+6000+worstSuffix.length;
+assert.ok(worstPlannerSystem<=39000);assert.ok(worstVerifierSystem<=39000);
+console.log(`PASS full-system bound: planner ${worstPlannerSystem}, verifier upper bound ${worstVerifierSystem} <=39000, including2000 six-character escapes,10user turns,maximum safe selected ID and maximum parsed candidate.`);
 const req=(messages)=>new NextRequest("https://fictional.test/api/jag-data-assistant",{method:"POST",headers:{origin:"https://fictional.test","content-type":"application/json"},body:JSON.stringify({messages})});
 (async()=>{
  for(const client of ["jag","csnf","wcbhc","pvas","baq","imas"]){
@@ -117,6 +131,20 @@ const req=(messages)=>new NextRequest("https://fictional.test/api/jag-data-assis
  activeView=makeView();reply=JSON.stringify(base({threshold:amount("gt","1000.00")}));const route=dashboardAssistantRoute("jag",async()=>true,(c,b)=>require("../lib/dashboard-cat/service.server.ts").answerDashboardQuestion(c,b,50000,new Date("2026-11-30T18:00:00Z")));
  const answer=await(await route.POST(req([user("How many donors gave last year?"),assistant("FOREIGN FACT"),user("how do you train board members?"),assistant("FOREIGN GUIDANCE"),user("how manybdonors gave more than $1k last year?")]))).json();
  assert.match(answer.answer,/3 confirmed donors/);assert.doesNotMatch(JSON.stringify(calls.at(-1)),/FOREIGN FACT|FOREIGN GUIDANCE|ZZTEST 1/);
+ assert.match(calls.at(-1).system,/"latestRequest":"how manybdonors gave more than \$1k last year\?"/);
+ assert.deepEqual(calls.at(-1).messages.map(m=>m.content),["How many donors gave last year?","how do you train board members?","how manybdonors gave more than $1k last year?"]);
+ const adviceBefore=reads;reply=JSON.stringify({operation:"knowledge"});knowledgeReply="Train board members with role clarity, practice and coaching.";
+ const advice=await(await route.POST(req([user("How many donors gave last year?"),assistant("PRIVATE RECORD FACT"),user("how do you train board members?")]))).json();
+ assert.match(advice.answer,/role clarity/);assert.equal(reads,adviceBefore,"standalone advice never reads annual data");assert.equal(calls.at(-1).mode,undefined);assert.doesNotMatch(JSON.stringify(calls.at(-1)),/PRIVATE RECORD FACT/);assert.match(calls.at(-2).system,/"latestRequest":"how do you train board members\?"/);knowledgeReply=null;
+ reply=JSON.stringify(base({period:{basis:"calendar",year:2025},groups:[group(f("cptid","eq",2))],output:"rows"}));
+ const detailBefore=reads,annualDetail=await(await route.POST(req([user("List the cumulative recorded giving in calendar 2025 for CPTID 2.")]))).json();
+ assert.equal(reads,detailBefore+1);assert.match(annualDetail.answer,/\$1,000\.00/);assert.match(annualDetail.answer,/CPTID 2/);assert.match(annualDetail.answer,/calendar 2025/);
+ reply=JSON.stringify(base({threshold:amount("gte","1000.00")}));
+ const inclusiveBefore=reads,inclusive=await(await route.POST(req([user("How many donors gave more than $1k last year?"),user("At least $1,000 instead, and who are they?")]))).json();
+ assert.equal(reads,inclusiveBefore+1,"dependent names refinement gets one fresh read");assert.match(inclusive.answer,/4 confirmed donors/);assert.match(inclusive.answer,/ZZTEST 2/);
+ activeView=pv;reply=JSON.stringify(base({period:{basis:"fiscal",year:2026}}));
+ const pvRoute=dashboardAssistantRoute("pvas",async()=>true,(c,b)=>require("../lib/dashboard-cat/service.server.ts").answerDashboardQuestion(c,b,50000,new Date("2026-11-30T18:00:00Z")));
+ const fiscal=await(await pvRoute.POST(req([user("How many donors gave in FY2026?")]))).json();assert.match(fiscal.answer,/fiscal|FY/i);assert.doesNotMatch(fiscal.answer,/explicit year/);activeView=makeView();reply=JSON.stringify(base({threshold:amount("gt","1000.00")}));
  const before=reads;reviewer=JSON.stringify(base({threshold:amount("gte","1000.00")}));assert.match((await(await route.POST(req([user("how manybdonors gave more than $1k last year?")]))).json()).answer,/did not confirm/);assert.equal(reads,before);
  reviewer=null;assert.match((await(await route.POST(req([user("How many donors gave more than $1,000 in verified cash received last year?")]))).json()).answer,/classification/);assert.equal(reads,before,"unsupported classification never reads even if provider agrees");
  assert.match((await(await route.POST(req([user("How many donors gave verified cash last year?"),user("Who are they?")]))).json()).answer,/preceding donor-period/);assert.equal(reads,before,"followup cannot erase unsupported classification");
