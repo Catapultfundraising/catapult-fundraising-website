@@ -39,7 +39,7 @@ export function documentIntentProblem(plan:{operation:string;sourceKinds?:Docume
  const named:DocumentKind[]=[];
  if(/\b(?:case (?:for support|statement|summary)|our (?:campaign )?case)\b/i.test(q))named.push("case");
  if(/\b(?:(?:campaign|our|saved|the)\s+FAQs?|FAQs?\s+(?:document|file))\b/i.test(q))named.push("faq");
- if(/\b(?:Granola|meeting (?:notes?|minutes|decisions|transcripts?)|notes from (?:our |the )?meeting)\b/i.test(q))named.push("meeting");
+ if(/\b(?:Granola|meeting (?:notes?|summar(?:y|ies)|minutes|decisions|transcripts?)|notes from (?:our |the )?meeting)\b/i.test(q))named.push("meeting");
  const requested=/\b(?:based on|using|use|from|according to|read|summari[sz]e|draft|write|what .{0,40}(?:say|contain|in)|does our)\b/i.test(q);
  const explicit=requested&&(named.length>0||/\bSharePoint\b/i.test(q));
  if(explicit&&plan.operation!=="documents")return "This request explicitly needs own-client document evidence, but the proposed operation did not retrieve it. Please restate the source request; no generic template or data query was substituted.";

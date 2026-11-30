@@ -16,7 +16,7 @@ Module._load=function(n,p,i){
 };
 const D=require("../lib/dashboard-cat/documents.ts"),S=require("../lib/dashboard-cat/documents-store.server.ts");
 const {documentImportRoute}=require("../lib/dashboard-cat/documents-import.server.ts"),{answerDocuments}=require("../lib/dashboard-cat/documents-answer.server.ts");
-const {parsePlan}=require("../lib/dashboard-cat/semantic.ts"),{dashboardAssistantRoute}=require("../lib/dashboard-cat/route.server.ts"),{NextRequest}=require("next/server");
+const {parsePlan,PLANNER_SYSTEM,verificationPrompt}=require("../lib/dashboard-cat/semantic.ts"),{dashboardAssistantRoute}=require("../lib/dashboard-cat/route.server.ts"),{NextRequest}=require("next/server");
 process.env.VERCEL_ENV="preview";process.env.VERCEL_GIT_COMMIT_REF="feat/employee-dashboard-cat";process.env.PORTAL_WRITE_SECRET="ZZTEST-documents-service";
 process.env.ENGAGE_EMPLOYEE_ASSIST_URL="https://catapult-calling-fictional.vercel.app/api/employee-cat-assist";
 const now=new Date().toISOString(),gen="10000000-0000-4000-8000-000000000001",later="10000000-0000-4000-8000-000000000002";
@@ -80,6 +80,47 @@ async function seed(c,g=gen){
   assert.match(call.system,/Refuse only when necessary substantive evidence is missing\/conflicting/);
   assert.match(call.system,/planned, proposed, estimated, considering and conditional claims must remain qualified/);
   for(const foreign of D.DOC_CLIENTS.filter(z=>z!==c))assert.doesNotMatch(call.system,new RegExp(`ZZTEST ${foreign.toUpperCase()} case`));
+ }
+ // Reported WCBHC intro email: a future meeting is not saved meeting evidence.
+ // First reproduce the observed refusal with the erroneous, independently
+ // accepted meeting plan. Then exercise the correct case plan through HTTP.
+ const introQuestion="I'd like a draft email for an Introductory meeting with Alex and Sam Example";
+ const introHttp=dashboardAssistantRoute("wcbhc",async()=>true);
+ const introRequest=q=>new NextRequest("https://fictional.test/api/wcbhc-data-assistant",{method:"POST",headers:{origin:"https://fictional.test","content-type":"application/json"},body:JSON.stringify({messages:[{role:"user",content:q}]})});
+ replyPlan={...plan,sourceKinds:["meeting"]};
+ let introCalls=provider.length,introRecordReads=recordReads,introWrites=writes.length;
+ const wrongIntro=await(await introHttp.POST(introRequest(introQuestion))).json();
+ assert.match(wrongIntro.answer,/no admitted non-draft source matches/);
+ assert.equal(provider.length,introCalls+2,"wrong source kind reproduces refusal after planning and audit, before drafting");
+ console.log("BEFORE synthetic WCBHC wrong-kind plan: "+wrongIntro.answer);
+ // These shared prompt requirements are deliberately tested independently of
+ // canned model output. No live provider is called by this fixture.
+ for(const contract of [PLANNER_SYSTEM,verificationPrompt(plan)]){
+  assert.match(contract,/A new meeting invitation.*sourceKinds.*case/);
+  assert.match(contract,/saved meeting (?:notes|summaries)/);
+  assert.match(contract,/User-supplied recipient names are addressees/);
+ }
+ replyPlan=plan;introCalls=provider.length;
+ const introId=`e_${S.digest(JSON.stringify(["case","p1"])).slice(0,32)}`;
+ replyDocument=JSON.stringify({status:"grounded",paragraphs:[
+  {text:"Dear Alex and Sam Example,",factIds:[introId]},
+  {text:"Could we arrange an introductory meeting to discuss the ZZTEST community program?",factIds:[introId]},
+  {text:"Best regards,\n[Sender]",factIds:[introId]}],missing:[]});
+ const goodIntro=await(await introHttp.POST(introRequest(introQuestion))).json();
+ replyDocument=null;assert.match(goodIntro.answer,/Dear Alex and Sam Example/);
+ assert.match(goodIntro.answer,/ZZTEST community program/);assert.equal(provider.length,introCalls+3);
+ assert.equal(goodIntro.sources[0].title,"ZZTEST WCBHC Case");
+ assert.equal(recordReads,introRecordReads,"addressee names do not trigger CRM matching");assert.equal(writes.length,introWrites);
+ const introCall=provider.at(-1);assert.match(introCall.messages[0].content,/Alex and Sam Example/);
+ assert.match(introCall.system,/Use recipient names explicitly supplied by the user/);
+ assert.match(introCall.system,/Names alone do not establish a donor record, relationship, giving history or meeting history/);
+ console.log("AFTER synthetic WCBHC case plan: own-client case draft returned; supplied addressees retained, zero CRM reads/writes.");
+ for(const historical of ["Draft an introductory email based on our meeting notes.","Draft an introductory email using the saved meeting summaries."]){
+  introCalls=provider.length;const omitted=await(await introHttp.POST(introRequest(historical))).json();
+  assert.match(omitted.answer,/omitted an explicitly requested source type/);assert.equal(provider.length,introCalls+1);
+  replyPlan={...plan,sourceKinds:["meeting"]};introCalls=provider.length;
+  const missing=await(await introHttp.POST(introRequest(historical))).json();
+  assert.match(missing.answer,/no admitted non-draft source matches/);assert.equal(provider.length,introCalls+2);replyPlan=plan;
  }
  // Exact current-manifest CAS prevents concurrent imports clobbering a review.
  const f=fixture("jag",later),old=data.get(S.pointerPath("jag"));
