@@ -17,7 +17,7 @@ for(const client of ['jag','csnf','pvas','wcbhc','baq','imas']){
  assert.match(answer,/minimum of each recorded range/);
  assert.match(answer,/group checked before applying your conditions includes 100 prospects/);
  assert.match(answer,/all prospects, regardless of status/);
- assert.match(answer,/2026-11-29/);
+ assert.doesNotMatch(answer,/Source dated|2026-11-29/);
  assert.doesNotMatch(answer,/\bgte\b|\beq\b|\bAND\b|full-current|authorized|CAT instructions|normaliz|merged\/deleted|Selection:/);
  const review=reviewCarriedPlan(client,plan);
  assert.match(review,/recorded giving capacity of \$500,000 or more and no assigned solicitor/);
@@ -45,7 +45,7 @@ const listed={...plan,output:'both',fields:['name','solicitor','solicitor2']};co
 const notes={...listed,fields:['notes'],groups:[{mode:'and',filters:[{field:'notes',op:'contains',value:'email'}]}]};assert.match(renderPlan('jag',notes,{...result,total:0}),/does not establish consent or email opt-in/);
 const period={operation:'periodGiving',scope:'all',period:{basis:'calendar',year:2025},threshold:{op:'gt',amount:'1000.00'},output:'count',groups:[],sort:[],offset:0,limit:25};
 const periodResult={period:{label:'calendar 2025 (January 1–December 31, 2025)'},total:34,rows:[],noHistory:4,uncertain:2,withHistory:100,source:'historical gift rows',asOf:'2026-11-29'};
-const annual=renderPeriodGiving('jag',period,periodResult);assert.match(annual,/^34 donors gave more than \$1,000/);assert.match(annual,/cumulative/);assert.match(annual,/2.*excluded/);assert.match(annual,/4.*no recorded/);assert.match(annual,/not a complete donor count/);assert.doesNotMatch(annual,/surviving|signed historical|authorized/);
+const annual=renderPeriodGiving('jag',period,periodResult);assert.match(annual,/^34 donors gave more than \$1,000/);assert.match(annual,/cumulative/);assert.doesNotMatch(annual,/Source dated|2026-11-29/);assert.match(annual,/2.*excluded/);assert.match(annual,/4.*no recorded/);assert.match(annual,/not a complete donor count/);assert.doesNotMatch(annual,/surviving|signed historical|authorized/);
 assert.equal(renderPeriodGiving('baq',period,{unavailable:'History unavailable, not zero donors.'}),'History unavailable, not zero donors.');
 // Literal text is quoted exactly, not rewritten into a different signed selection.
 const literal='Line one'+String.fromCharCode(13,10)+'He said "Active and Pending" or "Qualified"'+String.fromCharCode(9);
