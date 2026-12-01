@@ -2,7 +2,8 @@
 // Campaign planning kit panels for the client dashboard: campaign info, case + FAQ, survey call, website.
 import { NarrativeEditor, WebsitePhotos } from "@/components/campaign-narrative-editor";
 import { authorizeCampaignDownload } from "@/lib/campaign-platform/client-access";
-import { parseNamingInventory } from "@/lib/campaign-platform/onboarding";
+import { parseNamingInventory, setupOf } from "@/lib/campaign-platform/onboarding";
+import { WEBSITE_LAYOUTS, websiteLayout, paymentPortalUrl } from "@/lib/campaign-platform/website-layout";
 import { useMemo, useState } from "react";
 import { buildGiftChart } from "@/lib/gift-chart";
 import { campaignKit, KIT_REVIEW_NOTICE } from "@/lib/campaign-platform/campaign-kit";
@@ -130,16 +131,21 @@ export function SurveyPanel({ readOnly = false, info, onInfo }: PlanProps) {
 
 export function WebsitePanel({ readOnly = false, info, goal, raised, onInfo, campaignId, ownerTenant }: PlanProps) {
   const thermo = info.websiteSettings?.showThermometer ?? true;
+  const layout = websiteLayout(info.websiteSettings?.layout), giving = info.setup?.values.givingUrl ?? "";
   const html = useMemo(() => websiteHtml(info, goal, raised, thermo), [info, goal, raised, thermo]);
   return (
     <section className={card}>
       <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold text-[rgb(var(--navy))]">Campaign website</h2>
         <button type="button" className={btn} onClick={() => save(`${fname(info.orgName)}-campaign-page.html`, new Blob([html], { type: "text/html" }))}>Download page</button></div>
-      <p className="mb-3 text-sm text-[rgb(var(--ink))]/65">A one-page public site built from your case and FAQ, with a gift or pledge button that emails your campaign contact. It shows no donor or prospect names. Unfinished sections are left out. You decide where and when to publish it. Downloading does not publish anything.</p>
+      <p className="mb-3 text-sm text-[rgb(var(--ink))]/65">Preview and download a one-page campaign site using your approved story, FAQ and selected photographs. Giving links open your external payment portal; no payment or pledge is collected here. No donor or prospect records are included. Hosting, domain setup and publishing are not activated. Downloading does not publish anything.</p>
       <p role="note" className="my-3 text-xs leading-5">{KIT_REVIEW_NOTICE}</p>
+      <div className="mb-4 grid min-w-0 gap-4 md:grid-cols-2">
+        <label className="block"><span className={lab}>Website layout</span><select disabled={readOnly} className={inp} value={layout} onChange={e => onInfo({ ...info, websiteSettings: { ...info.websiteSettings, showThermometer: thermo, layout: websiteLayout(e.target.value) } })}>{WEBSITE_LAYOUTS.map(choice => <option key={choice.id} value={choice.id}>{choice.label}</option>)}</select><span className="mt-1 block text-xs">{WEBSITE_LAYOUTS.find(choice => choice.id === layout)?.description}</span></label>
+        <label className="block"><span className={lab}>External payment portal URL (optional, HTTPS)</span><input disabled={readOnly} className={inp} type="url" value={giving} placeholder="https://your-organization.org/give" aria-invalid={!!giving && !paymentPortalUrl(giving)} onChange={e => { const setup = setupOf(info); onInfo({ ...info, setup: { ...setup, values: { ...setup.values, givingUrl: e.target.value } } }); }} /><span className="mt-1 block text-xs">{giving && !paymentPortalUrl(giving) ? "Enter a complete HTTPS URL without credentials or spaces. Invalid links are excluded from the page." : "Uses the same giving-page URL as campaign setup. Confirm this is your organization's payment portal before sharing."}</span></label>
+      </div>
       <WebsitePhotos {...{info,goal,onInfo,readOnly,campaignId,ownerTenant}} />
       <NarrativeEditor kind="website" {...{info,goal,onInfo,readOnly,campaignId,ownerTenant}} />
-      <label className="mb-3 flex items-center gap-2 text-sm"><input disabled={readOnly} type="checkbox" checked={thermo} onChange={(e) => onInfo({ ...info, websiteSettings: { showThermometer: e.target.checked } })} /> Show progress bar ({usd(raised)} committed of {usd(goal)})</label>
+      <label className="mb-3 flex items-center gap-2 text-sm"><input disabled={readOnly} type="checkbox" checked={thermo} onChange={(e) => onInfo({ ...info, websiteSettings: { ...info.websiteSettings, showThermometer: e.target.checked } })} /> Show progress bar ({usd(raised)} committed of {usd(goal)})</label>
       <iframe title="Website preview" sandbox="" srcDoc={html} className="h-[520px] w-full rounded-lg border border-[rgb(var(--line))]" />
     </section>
   );

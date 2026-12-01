@@ -2,7 +2,8 @@ import { launchMoney, launchMoneyText, launchDocument } from "./us-currency";
 // Campaign planning kit: campaign information -> case for support, FAQ, survey call, public website page.
 // Everything here is built ONLY from what the client entered or approved. Missing facts become visible [ADD: ...] markers; nothing is invented.
 import { publicPhotos } from "./narrative";
-import { POWERED_BY, POWERED_URL, safeColor, safeLogo, safeWebUrl } from "./onboarding";
+import { POWERED_BY, POWERED_URL, safeColor, safeLogo } from "./onboarding";
+import { websiteLayout, paymentPortalUrl, WEBSITE_LAYOUT_CSS } from "./website-layout";
 import type { GiftChart } from "@/lib/gift-chart";
 import { buildGiftChart } from "@/lib/gift-chart";
 
@@ -15,7 +16,7 @@ export type CampaignInfo = {
   kit?: import("./campaign-kit").CampaignKitState;
   caseDraft?: import("./narrative").NarrativeDraft;
   websiteDraft?: import("./narrative").NarrativeDraft;
-  websiteSettings?: { showThermometer: boolean };
+  websiteSettings?: { showThermometer: boolean; layout?: import("./website-layout").WebsiteLayout };
   websitePhotos?: import("./narrative").WebsitePhoto[];
   setup?: import("./onboarding").CampaignSetup;
   orgName: string; location: string; mission: string; founded: string; story: string; need: string; impact: string[];
@@ -156,16 +157,20 @@ const esc = (s: string) => launchMoneyText(s).replace(/[&<>"]/g, (c) => ({ "&": 
 export function websiteHtml(i: CampaignInfo, goal: number, raised: number | null, showThermometer: boolean): string {
   const cs = launchDocument(i.websiteDraft?.document ?? generateCase(i, goal)), faq = generateFaq(i, goal).filter((f) => !f.a.includes("[ADD:"));
   const pct = goal > 0 && raised !== null ? Math.min(100, Math.round((raised / goal) * 100)) : 0;
-  const body = cs.sections.filter((s) => !s.paras.some((p) => p.includes("[ADD:"))).map((s) => `${s.heading ? `<h2>${esc(s.heading)}</h2>` : ""}${s.paras.map((p) => `<p>${esc(p)}</p>`).join("")}`).join("");
+  const body = cs.sections.filter((s) => !s.paras.some((p) => p.includes("[ADD:"))).map((s) => `<section class="story-section">${s.heading ? `<h2>${esc(s.heading)}</h2>` : ""}${s.paras.map((p) => `<p>${esc(p)}</p>`).join("")}</section>`).join("");
   const pictures = (placement: "hero" | "story") => publicPhotos(i).filter(p => p.placement === placement).map(p => `<figure><img src="${p.data}" alt="${esc(p.alt)}" style="max-width:100%;height:auto;border-radius:6px">${p.caption ? `<figcaption>${esc(p.caption)}</figcaption>` : ""}</figure>`).join("");
   const v = i.setup?.values ?? {};
-  const giving = safeWebUrl(v.givingUrl);
-  const cta = giving ? `<a class="cta" href="${esc(giving)}">Make a gift</a>` : i.contactEmail ? `<a class="cta" href="mailto:${esc(i.contactEmail)}?subject=${encodeURIComponent((i.projectName || "Campaign") + " gift or pledge")}">Make a gift or pledge</a>` : "";
+  const giving = paymentPortalUrl(v.givingUrl), layout = websiteLayout(i.websiteSettings?.layout);
+  const cta = giving ? `<a class="cta" href="${esc(giving)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Give through our secure payment portal</a><p>Giving opens the organization’s external payment portal. No payment or pledge is collected on this page.</p>` : /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(i.contactEmail) ? `<a class="cta" href="mailto:${esc(encodeURIComponent(i.contactEmail))}?subject=${encodeURIComponent((i.projectName || "Campaign") + " inquiry")}">Contact the campaign team</a>` : "";
+  const heroCaptions = publicPhotos(i).filter(p => p.placement === "hero" && p.caption).map(p => `<p>${esc(p.caption)}</p>`).join("");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(i.websiteDraft?.document.title || i.projectName || i.orgName || "Campaign")}</title>
-<style>body{margin:0;font:17px/1.7 Manrope,Arial,sans-serif;color:#0e1e31;background:#ffffff}header{background:#ffffff;color:${safeColor(v.primary)};border-bottom:4px solid ${safeColor(v.accent,"#B28C46")};padding:48px 24px;text-align:center}header h1{margin:0 0 8px;font-size:34px}header p{margin:0;color:#5a6675}main{max-width:760px;margin:0 auto;padding:32px 24px}h1,h2{font-family:Fraunces,Georgia,serif}figcaption{font-size:14px;color:#5a6675;margin-top:8px}figure{margin:24px 0}h2{border-bottom:2px solid ${safeColor(v.accent,"#B28C46")};padding-bottom:6px;margin-top:36px}.cta{display:inline-block;background:${safeColor(v.accent,"#B28C46")};color:#0e1e31;padding:12px 22px;font-weight:bold;text-decoration:none;border-radius:6px;margin:12px 0}.bar{background:#dce1e7;border-radius:8px;height:22px;overflow:hidden}.bar>div{background:${safeColor(v.accent,"#B28C46")};height:100%}details{border-bottom:1px solid #dce1e7;padding:10px 0}summary{cursor:pointer;font-weight:bold}footer{text-align:center;color:#5a6675;font-size:13px;padding:24px}@media print{body{padding-bottom:45px}footer{position:fixed;bottom:0;left:0;right:0;background:#fff;padding:8px}figure{break-inside:avoid}p{orphans:3;widows:3}} </style></head><body>
-<header>${safeLogo(i.setup?.logo) ? `<img src="${i.setup!.logo}" alt="${esc(i.orgName)} logo" style="max-width:240px;max-height:100px;width:auto;height:auto">` : ""}<h1>${esc(i.websiteDraft?.document.title || i.projectName || i.orgName)}</h1><p>${esc(i.orgName)}${i.location ? " · " + esc(i.location) : ""}</p></header><main>
-${showThermometer && goal > 0 && raised !== null ? `<div role="img" aria-label="${pct}% of goal"><p><strong>${usd(raised)}</strong> committed toward ${usd(goal)}</p><div class="bar"><div style="width:${pct}%"></div></div></div>` : ""}
-${pictures("hero")}${cta}${body}${pictures("story")}<h2>Frequently Asked Questions</h2>${faq.map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("")}${cta}</main><footer>${esc(i.orgName)}<br><a href="${POWERED_URL}">${POWERED_BY}</a></footer></body></html>`;
+<style>:root{--primary:${safeColor(v.primary)};--accent:${safeColor(v.accent,"#B28C46")}}${WEBSITE_LAYOUT_CSS}</style></head><body class="layout-${layout}">
+<header class="masthead"><div class="masthead-inner">${safeLogo(i.setup?.logo) ? `<img src="${i.setup!.logo}" alt="${esc(i.orgName)} logo">` : ""}<p>${esc(i.orgName)}${i.location ? " · " + esc(i.location) : ""}</p></div></header><main>
+<section class="hero"><div class="hero-media">${pictures("hero")}</div><div class="hero-copy"><h1>${esc(cs.title || i.projectName || i.orgName)}</h1></div></section>
+${heroCaptions ? `<div class="photo-captions">${heroCaptions}</div>` : ""}
+${showThermometer && goal > 0 && raised !== null ? `<div class="progress" role="img" aria-label="${pct}% of goal"><p><strong>${usd(raised)}</strong> committed toward ${usd(goal)}</p><div class="bar"><div style="width:${pct}%"></div></div></div>` : ""}
+<div class="giving">${cta}</div><div class="story">${body}</div><div class="gallery">${pictures("story")}</div>
+<section class="faq-band"><div class="faq-inner"><h2>Frequently Asked Questions</h2>${faq.map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("")}</div></section><div class="giving">${cta}</div></main><footer>${esc(i.orgName)}<br><a href="${POWERED_URL}" rel="noreferrer" referrerpolicy="no-referrer">${POWERED_BY}</a></footer></body></html>`;
 }
 
 export function surveyScript(i: CampaignInfo): string {
