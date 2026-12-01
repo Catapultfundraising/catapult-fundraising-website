@@ -31,6 +31,10 @@ export class CappedScreeningCoordinator{
    const checked=await call({op:"testValidate",id:scope.requestId,token:claimed.token}) as {id:string;mode:string;input:ScreeningInput};
    if(claimed.id!==scope.requestId||checked.id!==scope.requestId||checked.mode!==mode)
      throw new AccessError("conflict","The bounded test claim changed.");
+   // Validation itself awaits remote storage. Its response may arrive after
+   // the absolute window/reviewed release changed; recheck at the wire edge.
+   requireTestScope(this.scope,(this.options.now??Date.now)(),actor);
+   requireTestRelease(scope,"website",this.options.runtime());
    result=mode==="submit"?await this.options.provider.submit(checked.id,checked.input):await this.options.provider.readStored(checked.id);
   }catch(error){
    try{await call({op:"testFinish",id:scope.requestId,token:claimed.token,outcome:"ambiguous"});}catch{/* Keep original reservation for reconciliation. */}

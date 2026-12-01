@@ -155,6 +155,23 @@ global.fetch=async(url,init)=>{assert.equal(url,process.env.ENGAGE_CAMPAIGN_URL,
  await assert.rejects(revokeCoor.execute(delegate,"submit"),denied);assert.equal(deniedSends,0);
  const reserved=JSON.parse(await revoked.s.port.read(screeningTestBudgetRef));assert.equal(reserved.reservations.length,1);assert.equal(reserved.reservations[0].outcome,null);
  pass("changed identity sends/reserves zero; revoke between claim and wire sends zero but retains original uncertain ceiling");
+ for(const boundary of ["expiry","release"]){
+  const delayed=await fixture(),beforeTime=time;let enteredValidation,releaseValidation,edgeRuntime=runtime("website"),edgeCalls=0;
+  const enteredValidationP=new Promise(r=>enteredValidation=r),waitValidation=new Promise(r=>releaseValidation=r);
+  const delayedStore={screening:async(who,c)=>{
+   const answer=await runScreening(new CampaignScreening(new CampaignAccess(delayed.s.port,()=>time),delayed.s.port,()=>time,delayed.scope),who,c);
+   if(c.op==="testValidate"){enteredValidation();await waitValidation;}
+   return answer;
+  }};
+  const delayedCoor=new CappedScreeningCoordinator(delayedStore,delayed.scope,{now:()=>time,runtime:()=>edgeRuntime,allowSearch:true,allowRead:true,
+   provider:{submit:async()=>{edgeCalls++;return null},readStored:async()=>{edgeCalls++;return null}}});
+  const pending=delayedCoor.execute(actor,"submit");await enteredValidationP;
+  if(boundary==="expiry")time=delayed.scope.expiresAt;else edgeRuntime={...edgeRuntime,release:"d".repeat(40)};
+  releaseValidation();await assert.rejects(pending,denied);assert.equal(edgeCalls,0,`${boundary} crossed during validation must stop at wire edge`);
+  const budget=JSON.parse(await delayed.s.port.read(screeningTestBudgetRef));assert.equal(budget.reservations.length,1);
+  assert.equal(budget.reservations[0].ceilingCents,50);assert.equal(budget.reservations[0].outcome,"ambiguous");time=beforeTime;
+ }
+ pass("deferred authoritative validation across expiry/release sends zero at wire edge and retains full uncertain reservation");
  // REAL sender -> receiver -> real transaction factory -> fictional SQL driver.
  accounts.set(actor.email,actor);rows.set(key(ref.tenantId,ref.id),JSON.stringify(body()));
  const backendModel=require(path.join(backend,"lib/campaign-platform/screening-model.ts")),cp=require(path.join(backend,"lib/campaignPlatform.ts"));
