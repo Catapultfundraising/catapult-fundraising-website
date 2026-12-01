@@ -13,7 +13,7 @@ const normalizedHeader = (header: string) => header.toLowerCase().replace(/[^a-z
 const suggested: Record<string, string> = { clientid: "clientId", campaignask: "ask", solicitor: "primarySolicitor", primarysolicitor: "primarySolicitor", solicitor1: "primarySolicitor", secondarysolicitor: "secondarySolicitor", solicitor2: "secondarySolicitor", newnotes: "note" };
 type Upload = { fileName: string; bytes: string };
 type Pending = { requestId: string; uncertain: boolean; receipt?: DirectFileReceipt };
-/** Lives inside the existing all-five Add + Upload tab; never uses legacy multipart applyBatch. */
+/** Lives inside the shared Add + Upload tab; never uses legacy multipart applyBatch. */
 export function DirectDashboardUpload({ client }: { client: string }) {
   const [caps, setCaps] = useState<DirectFileCapabilities | null>(null), [authRequired, setAuthRequired] = useState(false);
   const [upload, setUpload] = useState<Upload | null>(null), [sheets, setSheets] = useState<string[]>([]), [sheet, setSheet] = useState("");
@@ -25,6 +25,8 @@ export function DirectDashboardUpload({ client }: { client: string }) {
   const [message, setMessage] = useState(""), [exceptions, setExceptions] = useState<{ ordinal: number; line: number; source: string; reason: string }[]>([]);
   const [busy, setBusy] = useState(false), [verified, setVerified] = useState(false);
   const generation = useRef(0), request = useRef<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [selectedFileName, setSelectedFileName] = useState("");
   const api = `/api/${client}-data-direct-import`;
   const settings: ParseSettings = format === "csv" ? { format: "csv" } : { format: "xlsx", sheet, headerRow, clientIdFormat: integerId ? "integer" : "text" };
   function invalidate() { generation.current++; setPlan(null); setVerified(false); setExceptions([]);canonical.invalidate(); }
@@ -47,9 +49,20 @@ export function DirectDashboardUpload({ client }: { client: string }) {
   }, [client]); // eslint-disable-line react-hooks/exhaustive-deps
   const canonical=usePvasImportReview(client,"direct",call,async()=>{window.dispatchEvent(new Event("crm-index-refresh"));window.dispatchEvent(new Event("campaign-ask-refresh"));},()=>{request.current=null;setPlan(null);});
   const locked = busy || !!pending || canonical.locked;
+  function removeFile() {
+    // Inspection/preview may be cancelled; an uncertain submitted transaction may not.
+    if (pending || canonical.locked) return;
+    invalidate(); request.current = null;
+    if (fileInput.current) fileInput.current.value = "";
+    setSelectedFileName(""); setUpload(null); setHeaders([]); setMapping({});
+    setVerify(null); setSheets([]); setSheet(""); setResolutions({});
+    setFormat("csv"); setHeaderRow(1); setIntegerId(false); setUseSourceDate(false);
+    setBusy(false); setMessage("");
+  }
   async function choose(file: File | undefined) {
     invalidate(); setUpload(null); setHeaders([]); setMapping({}); setVerify(null); setSheets([]); setSheet(""); setResolutions({}); request.current = null;
-    if (!file) return;
+    setSelectedFileName(file?.name ?? "");
+    if (!file) { setBusy(false); setMessage(""); return; }
     const id = generation.current;
     setBusy(true); setMessage("");
     try {
@@ -121,18 +134,31 @@ export function DirectDashboardUpload({ client }: { client: string }) {
     try { const j = await call({ op: "verifyView", requestId: pending.requestId }); setVerified(j.viewVerified === true); setMessage(j.note); }
     catch { setVerified(false); setMessage("Source SQL receipt retained. Current view unavailable: retry verification only, not import."); } finally { setBusy(false); }
   }
+  const nextStep = !caps ? "Import availability could not be confirmed. Reload this dashboard before importing."
+    : caps.status !== "known" || !caps.applyEnabled || !template
+      ? "Import is unavailable. Review and approve the source template before importing; selecting a file does not enable imports."
+      : !upload ? "Choose a file. If inspection fails, read the reason below, then remove or replace the file."
+      : !headers.length ? "Choose the worksheet and header row, then inspect the chosen sheet."
+      : !sourceDate || !actor.trim() ? "Enter the source date and your staff name, then review the column mapping."
+      : "Review the column mapping, then select Preview complete file. Final approval appears only after a successful preview.";
   return <section className="rounded-lg border border-[rgb(var(--line))] bg-white p-5" aria-label="Direct notes and portfolio import">
     <h3 className="font-display text-lg text-[rgb(var(--navy))]">Direct notes + portfolio import</h3>
     <p className="mt-1 text-sm text-[rgb(var(--ink))]/65">One complete file, one preview and one approval. At most 2,000 mapped write cells including blanks, 500 rows and 2,000,000 bytes. Complete source-view bytes, audit-storage and safety limits can hold the entire file before writes. Exact client IDs only; no name matching, donor creation or gifts.</p>
     {authRequired && <p role="alert" className="mt-3 text-sm">Your dashboard sign-in has expired or is unavailable. <a className="underline" href={`/${client}/data-dashboard/login`}>Sign in to this dashboard</a>, then return to Add + Upload. No separate research sign-in is required.</p>}
     {caps && (caps.status !== "known" || !caps.applyEnabled || !caps.templates.length) && <p role="status" className="mt-3 bg-[rgb(var(--paper))] p-3 text-sm">OFF: no approved active template is available. You may inspect a file while signed in to this dashboard, but cannot preview or commit an import. No production field ownership has been activated.</p>}
+    <p className="mt-3 text-sm">{nextStep}</p>
+    <p className="mt-1 text-xs text-[rgb(var(--ink))]/65">Choose file → Inspect and map → Preview changes → Approve import. Selecting or inspecting a file does not save notes.</p>
+    {selectedFileName && <div className="mt-3 flex flex-wrap items-center gap-3">
+      <span className="break-all text-sm">Selected file: {selectedFileName}</span>
+      <button type="button" className={button} disabled={!!pending || canonical.locked} onClick={removeFile}>Remove file</button>
+    </div>}
     <fieldset disabled={locked || authRequired} className="mt-4 space-y-3">
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="text-xs">Source template<select className={input} value={template} onChange={e => { invalidate(); setTemplate(e.target.value); }}><option value="">No approved template</option>{caps?.templates.map(t => <option key={t.template}>{t.template}</option>)}</select></label>
         <label className="text-xs">Source date<input className={input} type="date" value={sourceDate} onChange={e => { invalidate(); setSourceDate(e.target.value); }} /></label>
         <label className="text-xs">Declared staff name<input className={input} value={actor} onChange={e => { invalidate(); setActor(e.target.value); }} /></label>
       </div>
-      <input aria-label="Direct source file" type="file" accept=".csv,.xlsx" onChange={e => void choose(e.target.files?.[0])} />
+      <input ref={fileInput} aria-label="Direct source file" type="file" accept=".csv,.xlsx" onChange={e => void choose(e.target.files?.[0])} />
       {upload && format === "xlsx" && <div className="grid gap-3 sm:grid-cols-3">
         <label className="text-xs">Worksheet<select className={input} value={sheet} onChange={e => { invalidate(); setHeaders([]); setMapping({}); setSheet(e.target.value); }}>{sheets.map(s => <option key={s}>{s}</option>)}</select></label>
         <label className="text-xs">Header row (1–100)<input className={input} type="number" min={1} max={100} value={headerRow} onChange={e => { invalidate(); setHeaders([]); setMapping({}); setHeaderRow(Number(e.target.value)); }} /></label>

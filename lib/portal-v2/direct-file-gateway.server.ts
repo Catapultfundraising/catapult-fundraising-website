@@ -13,7 +13,8 @@ import { isImasDataAuthed } from "../imas-data-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { buildProfile } from "./source-mapping-profile";
 import { parseKeyOf } from "./source-keys";
-import { fileInfo, inspectSourceFile, originalBytes, type ParseSettings } from "./source-file-preview";
+import { FilePreviewError, fileInfo, inspectSourceFile, originalBytes, type ParseSettings } from "./source-file-preview";
+import { CsvError } from "./csv-parse";
 import { exactOoxmlNumber } from "./source-ooxml-values";
 import { strictTrackingFor } from "./direct-tracking-reader.server";
 import { projectTrackingManual, type StrictTracking } from "./direct-tracking-state";
@@ -317,6 +318,12 @@ export function directFileGateway(client: PortalClient, deps: GatewayDeps = defa
     } catch (e) {
       if (commitAttempt) return NextResponse.json({ error: "UNCONFIRMED: check the original request status; do not resend", code: "unconfirmed", requestId: commitAttempt, statusOp: "directFileStatus" }, { status: 503, headers: { "Cache-Control": "no-store" } });
       if (e instanceof GatewayError) return NextResponse.json({ error: e.code === "private-receipt-too-large" ? "Complete audit exceeds storage limit; nothing saved." : e.code, code: e.code, exceptions: e.exceptions }, { status: e.status, headers: { "Cache-Control": "no-store" } });
+      // These parser classes contain fixed validation guidance and row numbers,
+      // never raw source values or provider errors. Preserve uncertainty after dispatch above.
+      if (e instanceof FilePreviewError || e instanceof CsvError) return NextResponse.json({
+        error: `File not accepted: ${e.message}. No import was submitted. Remove or replace the file to try again.`,
+        code: "file-validation-failed",
+      }, { status: 422, headers: { "Cache-Control": "no-store" } });
       return NextResponse.json({ error: "File/context unavailable or invalid; no success asserted", code: "invalid-or-unavailable" }, { status: 400, headers: { "Cache-Control": "no-store" } });
     }
   });
