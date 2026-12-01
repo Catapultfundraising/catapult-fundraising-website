@@ -105,10 +105,10 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
   }
   function clearActive(){
     if(saveTimer.current){clearTimeout(saveTimer.current);saveTimer.current=null;}
-    generation.current++;showTenant(null);setPirTarget(null);setRecovery(null);setSetupOpen(false);setManagementOpen(false);setGt(null);setProgress(null);clearRefresh();
+    generation.current++;setAccessEpoch(x=>x+1);showTenant(null);setPirTarget(null);setRecovery(null);setSetupOpen(false);setManagementOpen(false);setGt(null);setProgress(null);clearRefresh();
   }
   function denyAccess(text="Campaign permission could not be confirmed. Reload or select an accessible campaign.") {
-    clearActive();setAccessEpoch(x=>x+1);setCampaigns([]);
+    clearActive();setCampaigns([]);
     try{localStorage.removeItem(browserKey(scope.current));}catch{}
     setMsg(text);
   }

@@ -217,9 +217,14 @@ function test(name, fn) { tests.push([name, fn]); }
 test('same saved campaign reselect refreshes live mutation callbacks but rejects prior scope callbacks', async()=>{
   await boot([A,B]);
   const before=dashboards.at(-1).data.tenant;
+  const priorGuard=guard;
   await input('[aria-label="Active campaign"]',JSON.stringify([A.access.tenantId,A.id]));
   await answer(take('/access','POST','check'),{role:A.access.role});
   const current=dashboards.at(-1).data.tenant;
+  assert.equal(await priorGuard(),false,'retained old download guard must deny after reset');
+  const permission=guard();
+  await answer(take('/access','POST','check'),{role:A.access.role});
+  assert.equal(await permission,true,'new current download guard must revalidate after same-record reset');
   await flush(()=>before.onInfo({marker:'STALE_CALLBACK_MUST_NOT_APPLY'}));
   assert.notEqual(dashboards.at(-1).data.tenant.info.marker,'STALE_CALLBACK_MUST_NOT_APPLY');
   await flush(()=>current.onInfo({marker:'CURRENT_WEBSITE_EDIT'}));
