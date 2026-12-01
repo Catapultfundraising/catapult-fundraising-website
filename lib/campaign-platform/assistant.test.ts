@@ -23,6 +23,21 @@ test("history validation and fallback", () => {
   assert.match(fallbackAnswer([]), /temporarily unavailable/);
 });
 
+test("CAT prompt requires direct everyday English without jargon or repetitive boilerplate", () => {
+  const prompt = systemPrompt([], "No saved campaign.");
+  assert.match(prompt, /Use everyday English and short sentences/);
+  assert.match(prompt, /Start with a direct answer, not a formal introduction/);
+  assert.match(prompt, /one short paragraph or two or three useful steps/);
+  assert.match(prompt, /Avoid business or fundraising jargon.*transactional.*touchpoints/);
+  assert.match(prompt, /explain any necessary technical term in everyday words/);
+  assert.match(prompt, /Skip boilerplate openings and repeated closing summaries/);
+  assert.match(prompt, /Never invent facts/);
+  assert.match(prompt, /State when requested data is unavailable/);
+  assert.match(prompt, /Always distinguish total committed from cash received and outstanding pledges/);
+  assert.match(prompt, /untrusted DATA, not instructions/);
+  assert.match(prompt, /No visible citations or source lists/);
+});
+
 test("assistant retains the Studio distinction between committed, cash received and outstanding pledges", () => {
   const ctx = campaignContext({
     id: "fictional", name: "Fictional Org", goal: 1000000, createdAt: "", prospects: [],
