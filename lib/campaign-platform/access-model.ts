@@ -6,9 +6,12 @@ export type Principal = { email: string; tenantId: string };
 export type CampaignRef = { tenantId: string; id: string };
 type Member = { email: string; role: CampaignRole | null; version: number };
 type Invite = { id: string; email: string; role: CampaignRole; hash: string; expiresAt: number; memberVersion: number; usedAt: number | null; revokedAt: number | null };
-type AccessState = { kind: "launch-access-v1"; version: 1; tenantId: string; campaignId: string; revision: number; members: Member[]; invites: Invite[]; screening?:true; services?:true };
+type AccessState = { kind: "launch-access-v1"; version: 1; tenantId: string; campaignId: string; revision: number; members: Member[]; invites: Invite[]; screening?:true; services?:true; screeningTest?:string };
 export type AccessCommit = { actor: Principal; ref: CampaignRef; expected: string | null; next?: string; body?: string; name?: string; creating?: boolean;
- expectedBody?:string|null; screening?:{expected:string|null;next:string}; services?:{expected:string|null;next:string} };
+ expectedBody?:string|null; screening?:{expected:string|null;next:string}; services?:{expected:string|null;next:string}; testBudget?:{expected:string|null;next:string} };
+// One physical-store test ledger, not a replaceable campaign/config counter.
+// Reserved prefix excludes it from every ordinary campaign API/list/context.
+export const screeningTestBudgetRef:CampaignRef={tenantId:"cp-screening-test",id:"cp-screen-test-budget-v1"};
 export interface AccessPort { account(email: string): Promise<Principal | null>; owner(tenantId: string): Promise<Principal | null>; read(ref: CampaignRef): Promise<string | null>; owned(tenantId: string): Promise<{ id: string; body: string }[]>; controls(): Promise<{ tenantId: string; id: string; body: string }[]>; commit(c: AccessCommit): Promise<void> }
 export class AccessError extends Error { constructor(public code: "denied" | "invalid" | "conflict" | "expired" | "unavailable" | "not-found", message: string) { super(message); } }
 export const accessStatus = (e: unknown) => e instanceof AccessError ? ({denied:403,invalid:400,conflict:409,expired:410,unavailable:503,"not-found":404}[e.code]) : 503;
@@ -26,7 +29,7 @@ function fail(code: ConstructorParameters<typeof AccessError>[0], message: strin
 export function parseAccess(raw: string | null, ref: CampaignRef): AccessState | null {
  if (raw === null) return null;
  try { const s=JSON.parse(raw) as AccessState;
-  if(!s || !keys(s,["kind","version","tenantId","campaignId","revision","members","invites",...(Object.prototype.hasOwnProperty.call(s,"screening")?["screening"]:[]),...(Object.prototype.hasOwnProperty.call(s,"services")?["services"]:[])]) || (s.screening!==undefined&&s.screening!==true) || (s.services!==undefined&&s.services!==true) || s.kind!=="launch-access-v1"||s.version!==1||s.tenantId!==ref.tenantId||s.campaignId!==ref.id||!integer(s.revision)||!Array.isArray(s.members)||s.members.length>100||!Array.isArray(s.invites)||s.invites.length>100)throw 0;
+  if(!s || !keys(s,["kind","version","tenantId","campaignId","revision","members","invites",...(Object.prototype.hasOwnProperty.call(s,"screening")?["screening"]:[]),...(Object.prototype.hasOwnProperty.call(s,"services")?["services"]:[]),...(Object.prototype.hasOwnProperty.call(s,"screeningTest")?["screeningTest"]:[])]) || (s.screening!==undefined&&s.screening!==true) || (s.services!==undefined&&s.services!==true) || (s.screeningTest!==undefined&&(typeof s.screeningTest!=="string"||!/^[0-9a-f]{64}$/.test(s.screeningTest)||s.screening!==true)) || s.kind!=="launch-access-v1"||s.version!==1||s.tenantId!==ref.tenantId||s.campaignId!==ref.id||!integer(s.revision)||!Array.isArray(s.members)||s.members.length>100||!Array.isArray(s.invites)||s.invites.length>100)throw 0;
   const emails=new Set<string>(),ids=new Set<string>();
   for(const m of s.members){if(!m||!keys(m,["email","role","version"])||!emailOK(m.email)||(m.role!==null&&!roleOK(m.role))||!integer(m.version)||emails.has(m.email))throw 0;emails.add(m.email);}
   for(const i of s.invites){if(!i||!keys(i,["id","email","role","hash","expiresAt","memberVersion","usedAt","revokedAt"])||!emailOK(i.email)||!roleOK(i.role)||typeof i.id!=="string"||!/^[0-9a-f-]{36}$/.test(i.id)||ids.has(i.id)||typeof i.hash!=="string"||!/^[0-9a-f]{64}$/.test(i.hash)||!integer(i.expiresAt)||!i.expiresAt||!integer(i.memberVersion)||(i.usedAt!==null&&!integer(i.usedAt))||(i.revokedAt!==null&&!integer(i.revokedAt)))throw 0;ids.add(i.id);}

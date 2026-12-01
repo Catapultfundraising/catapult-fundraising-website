@@ -1,8 +1,10 @@
 // Durable protocol only. No provider, environment, scheduler or paid side effects.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { AccessError, CampaignAccess, parseAccess, type AccessPort, type CampaignRef, type Principal } from "./access-model";
+import { AccessError, CampaignAccess, parseAccess, screeningTestBudgetRef, type AccessPort, type CampaignRef, type Principal } from "./access-model";
 import { screeningSource, type ScreeningInput } from "./screening-source";
 import { screeningUsage, screeningQuote, validBulkMetadata, type ScreeningBatch, type ScreeningAllocation } from "./screening-bulk";
+import { requireTestScope,testScopeDigest,testHash,validTestBudget,reserveTestOperation,testBudgetSummary,
+ type ScreeningTestScope,type ScreeningTestBudget } from "./screening-test-policy";
 export type IdentityEvidence = {section:string;name:string;address:string;city:string;state:string;quality:string};
 export type ScreeningResult = {source:"donorsearch";identityReview:"required";capacityHorizonYears:5;
   estimatedCapacity:number|null;rating:string;hasDetailedRecords:boolean;identityEvidence:IdentityEvidence[]};
@@ -12,10 +14,10 @@ export type ScreeningManifest={id:string;cptid:number;recordKey:string;input:Scr
   createdBy:string;createdAt:number;status:Status;submittedAt:number|null;claim:Claim|null;result:ScreeningResult|null;
   review:null|{by:string;at:number;decision:"accept"|"reject";reason:string};failure:null|"ambiguous"|"missing-stored"|"source-changed";
   acceptedAt?:number;allocation?:ScreeningAllocation};
-type Registry={kind:"launch-screening-v1";version:1;tenantId:string;campaignId:string;revision:number;requests:ScreeningManifest[];batch?:ScreeningBatch};
+type Registry={kind:"launch-screening-v1";version:1;tenantId:string;campaignId:string;revision:number;requests:ScreeningManifest[];batch?:ScreeningBatch;testBudget?:ScreeningTestBudget};
 export type ScreeningCommand={op:string;ref:CampaignRef;cptid?:number;id?:string;mode?:"submit"|"recover";token?:string;
   outcome?:"result"|"no-match"|"ambiguous"|"missing-stored";result?:ScreeningResult;decision?:"accept"|"reject";reason?:string;confirmed?:boolean;
-  digest?:string;quantity?:number;totalCents?:number};
+  digest?:string;quantity?:number;totalCents?:number;testScopeDigest?:string};
 const hash=(s:string)=>createHash("sha256").update(s).digest("hex");
 export const screeningId=(id:string)=>"cp-screen-"+hash(id).slice(0,48);
 const fail=(code:ConstructorParameters<typeof AccessError>[0],message:string):never=>{throw new AccessError(code,message);};
@@ -37,7 +39,7 @@ function parse(raw:string|null,ref:CampaignRef):Registry {
   try{
     if(raw.length>6_000_000)throw 0;
     const s=JSON.parse(raw) as Registry;
-    if(!s||!exact(s,["kind","version","tenantId","campaignId","revision","requests",...(s.batch!==undefined?["batch"]:[])])||s.kind!=="launch-screening-v1"||s.version!==1||
+    if(!s||!exact(s,["kind","version","tenantId","campaignId","revision","requests",...(s.batch!==undefined?["batch"]:[]),...(s.testBudget!==undefined?["testBudget"]:[])])||s.kind!=="launch-screening-v1"||s.version!==1||
       s.tenantId!==ref.tenantId||s.campaignId!==ref.id||!Number.isSafeInteger(s.revision)||s.revision<0||!Array.isArray(s.requests)||s.requests.length>5000)throw 0;
     const ids=new Set<string>();
     for(const r of s.requests){
@@ -68,24 +70,35 @@ function parse(raw:string|null,ref:CampaignRef):Registry {
       ids.add(r.id);
     }
     if(!validBulkMetadata(s.batch,s.requests))throw 0;
+    if(s.testBudget!==undefined&&!validTestBudget(s.testBudget,s.requests))throw 0;
     return s;
   }catch{return fail("unavailable","Screening metadata needs review. No request was created or resent.");}
 }
 export class CampaignScreening {
-  constructor(private access:CampaignAccess,private port:AccessPort,private now=()=>Date.now()){}
+  private readonly testScope:ScreeningTestScope|null;
+  constructor(private access:CampaignAccess,private port:AccessPort,private now=()=>Date.now(),testScope:ScreeningTestScope|null=null){
+    this.testScope=testScope?structuredClone(testScope):null;
+  }
   private async snapshot(s:Principal,ref:CampaignRef){
     const x=await this.access.read(s,ref,"edit"),raw=await this.port.read({tenantId:ref.tenantId,id:screeningId(ref.id)});
     if((x.state?.screening===true)!==(raw!==null))fail("unavailable","Screening registry anchor is missing or inconsistent. No request was created or resent.");
-    return {...x,rawScreening:raw,registry:parse(raw,ref)};
+    const registry=parse(raw,ref);
+    if((x.state?.screeningTest??null)!==(registry.testBudget?.scopeDigest??null))
+      fail("unavailable","The original test budget anchor is missing or inconsistent. No operation may be repeated.");
+    const rawTestBudget=this.testScope?await this.port.read(screeningTestBudgetRef):undefined;
+    if(rawTestBudget!==undefined&&rawTestBudget!==(registry.testBudget?JSON.stringify(registry.testBudget):null))
+      fail("unavailable","The fixed store test budget belongs to another scope or needs reconciliation. It cannot be reset.");
+    return {...x,rawScreening:raw,registry,rawTestBudget};
   }
   private source(body:string,id:number){try{return screeningSource(body,id);}catch{return fail("invalid","Supply the saved person's first name, last name and two-letter state; review source identity and exclusions.");}}
   private async commit(x:Awaited<ReturnType<CampaignScreening["snapshot"]>>,ref:CampaignRef,body?:string){
     x.registry.revision++;const next=JSON.stringify(x.registry);parse(next,ref);
-    const nextAccess=x.rawScreening===null?JSON.stringify({...(x.state??{kind:"launch-access-v1",version:1,tenantId:ref.tenantId,campaignId:ref.id,members:[],invites:[]}),
-      revision:(x.state?.revision??0)+1,screening:true}):undefined;
+    const nextAccess=x.rawScreening===null||x.registry.testBudget&&x.state?.screeningTest!==x.registry.testBudget.scopeDigest?JSON.stringify({...(x.state??{kind:"launch-access-v1",version:1,tenantId:ref.tenantId,campaignId:ref.id,members:[],invites:[]}),
+      revision:(x.state?.revision??0)+1,screening:true,...(x.registry.testBudget?{screeningTest:x.registry.testBudget.scopeDigest}:{})}):undefined;
     if(nextAccess)parseAccess(nextAccess,ref);
     await this.port.commit({actor:x.actor,ref,expected:x.raw,expectedBody:x.body!,
-      screening:{expected:x.rawScreening,next},...(nextAccess?{next:nextAccess}:{}),...(body!==undefined?{body,name:JSON.parse(body).name}:{})});
+      screening:{expected:x.rawScreening,next},...(x.rawTestBudget!==undefined&&x.registry.testBudget?{testBudget:{expected:x.rawTestBudget,next:JSON.stringify(x.registry.testBudget)}}:{}),
+      ...(nextAccess?{next:nextAccess}:{}),...(body!==undefined?{body,name:JSON.parse(body).name}:{})});
   }
   private request(x:Awaited<ReturnType<CampaignScreening["snapshot"]>>,id:unknown){
     if(!hex(id,20))return fail("invalid","Invalid screening request.");
@@ -109,8 +122,26 @@ export class CampaignScreening {
       status:"queued",submittedAt:null,claim:null,result:null,review:null,failure:null};
     x.registry.requests.push(r);await this.commit(x,ref);return {id:r.id,status:r.status,existing:false};
   }
-  async claim(s:Principal,ref:CampaignRef,id:string,mode:"submit"|"recover"){
+  private checkedTest(x:Awaited<ReturnType<CampaignScreening["snapshot"]>>,ref:CampaignRef,r:ScreeningManifest,digest:string,allowFinish=false){
+    const policy=requireTestScope(this.testScope,this.now(),x.actor,ref,allowFinish);
+    if(x.role!=="administrator")fail("denied","The approved test actor must remain a campaign administrator.");
+    if(digest!==testScopeDigest(policy)||r.id!==policy.requestId||r.cptid!==policy.cptid||r.recordKey!==policy.recordKey||
+      r.inputDigest!==policy.inputDigest||testHash(r.previousDs)!==policy.previousDsDigest)
+      fail("conflict","The approved test request or immutable input changed. No provider operation is permitted.");
+    if(x.registry.testBudget&&x.registry.testBudget.scopeDigest!==digest)fail("conflict","The original test budget cannot be replaced by new configuration.");
+    return policy;
+  }
+  async testStatus(s:Principal,ref:CampaignRef,digest:string){
+    const x=await this.snapshot(s,ref),policy=requireTestScope(this.testScope,this.now(),x.actor,ref,true),
+      r=this.request(x,policy.requestId);
+    this.checkedTest(x,ref,r,digest,true);
+    return {...testBudgetSummary(x.registry.testBudget),requestStatus:r.status,configured:true};
+  }
+  async claim(s:Principal,ref:CampaignRef,id:string,mode:"submit"|"recover",testDigest?:string){
     const x=await this.snapshot(s,ref),r=this.request(x,id),now=this.now();
+    const testPolicy=testDigest!==undefined?this.checkedTest(x,ref,r,testDigest):null;
+    if(testPolicy&&!x.registry.testBudget&&mode!=="submit")fail("conflict","Start only with the original bounded submission; an ordinary request cannot be adopted to bypass the test cap.");
+    if(x.registry.testBudget?.requestId===r.id&&!testPolicy)fail("conflict","This request is bound to the capped test protocol; ordinary claim/recovery cannot bypass its reservations.");
     if(!["submit","recover"].includes(mode))fail("invalid","Invalid screening operation.");
     if(x.registry.requests.some(q=>q.claim&&q.claim.until>now))fail("conflict","A campaign screening is already in progress.");
     if(mode==="submit"&&(r.status!=="queued"||r.submittedAt!==null))fail("conflict","Submission was already claimed. Recover the stored profile; never resend.");
@@ -118,7 +149,7 @@ export class CampaignScreening {
       if(x.registry.requests.some(q=>q.id!==r.id&&q.submittedAt!==null&&(q.cptid===r.cptid||q.recordKey===r.recordKey)))
         fail("conflict","This stable prospect already has a submitted request. Intentional re-screening is held.");
       const batch=x.registry.batch;
-      if(batch?.items.some(i=>i.requestId===r.id)&&(batch.state!=="running"||batch.startedBy?.email!==x.actor.email||batch.startedBy?.tenantId!==x.actor.tenantId))
+      if(!testPolicy&&batch?.items.some(i=>i.requestId===r.id)&&(batch.state!=="running"||batch.startedBy?.email!==x.actor.email||batch.startedBy?.tenantId!==x.actor.tenantId))
         fail("conflict","The batch is paused or owned by another runner. Resume explicitly before submitting.");
       const usage=screeningUsage(x.registry.requests);
       if(usage.reserved>=usage.included){
@@ -144,6 +175,7 @@ export class CampaignScreening {
     }
     if(hash(source.identity)!==r.inputDigest||source.previousDs!==r.previousDs){if(mode==="submit")delete r.allocation;r.status="stale";r.claim=null;r.failure="source-changed";if(x.registry.batch)x.registry.batch.state="paused";await this.commit(x,ref);fail("conflict","Source identity or saved rating changed. Review it before preparing a new request.");}
     const token=randomBytes(32).toString("hex");r.status="submitting";r.submittedAt??=now;
+    if(testPolicy)x.registry.testBudget=reserveTestOperation(x.registry.testBudget,testPolicy,mode,hash(token),now);
     r.claim={hash:hash(token),until:now+120_000,mode,actor:x.actor.email};await this.commit(x,ref);
     return {id:r.id,token,mode,input:r.input};
   }
@@ -151,12 +183,17 @@ export class CampaignScreening {
     if(!hex(token,64)||r.status!=="submitting"||!r.claim||r.claim.actor!==x.actor.email||
       !timingSafeEqual(Buffer.from(r.claim.hash),Buffer.from(hash(token)))||r.claim.until<=this.now())fail("conflict","Screening claim expired or changed. Use stored-profile recovery; do not resubmit.");
   }
-  async validateClaim(s:Principal,ref:CampaignRef,id:string,token:string){
+  async validateClaim(s:Principal,ref:CampaignRef,id:string,token:string,testDigest?:string){
     const x=await this.snapshot(s,ref),r=this.request(x,id);this.checkClaim(x,r,token);
+    if(testDigest!==undefined){
+      this.checkedTest(x,ref,r,testDigest);
+      if(!x.registry.testBudget?.reservations.some(q=>q.claimHash===hash(token)&&q.outcome===null))
+        fail("conflict","The durable test reservation is missing or already completed.");
+    }else if(x.registry.testBudget?.requestId===r.id)fail("conflict","Use the original capped test protocol.");
     const source=this.source(x.body!,r.cptid);
     if(hash(source.identity)!==r.inputDigest||source.previousDs!==r.previousDs)fail("conflict","Source identity or rating changed. No provider request is permitted.");
     const b=x.registry.batch;
-    if(r.claim!.mode==="submit"&&b?.items.some(i=>i.requestId===id)&&(b.state!=="running"||b.startedBy?.email!==x.actor.email||b.startedBy?.tenantId!==x.actor.tenantId))
+    if(testDigest===undefined&&r.claim!.mode==="submit"&&b?.items.some(i=>i.requestId===id)&&(b.state!=="running"||b.startedBy?.email!==x.actor.email||b.startedBy?.tenantId!==x.actor.tenantId))
       fail("conflict","The batch was paused or its runner changed. No provider request is permitted.");
     if(r.claim!.mode==="submit"&&r.allocation?.approval){
       const approver=await this.port.account(r.allocation.approval.by);
@@ -166,8 +203,14 @@ export class CampaignScreening {
     }
     return {id:r.id,input:r.input,mode:r.claim!.mode};
   }
-  async finish(s:Principal,ref:CampaignRef,id:string,token:string,outcome:"result"|"no-match"|"ambiguous"|"missing-stored",result?:ScreeningResult){
+  async finish(s:Principal,ref:CampaignRef,id:string,token:string,outcome:"result"|"no-match"|"ambiguous"|"missing-stored",result?:ScreeningResult,testDigest?:string){
     const x=await this.snapshot(s,ref),r=this.request(x,id);this.checkClaim(x,r,token);
+    if(testDigest!==undefined){
+      this.checkedTest(x,ref,r,testDigest,true);
+      const reservation=x.registry.testBudget?.reservations.find(q=>q.claimHash===hash(token)&&q.outcome===null);
+      if(!reservation)fail("conflict","The original capped test reservation is unavailable.");
+      reservation!.outcome=outcome;
+    }else if(x.registry.testBudget?.requestId===r.id)fail("conflict","Use the original capped test protocol.");
     if(!["result","no-match","ambiguous","missing-stored"].includes(outcome)||outcome==="result"&&!validScreeningResult(result)||outcome==="no-match"&&r.claim!.mode!=="submit")fail("invalid","Invalid screening result.");
     let same=false;try{const source=screeningSource(x.body!,r.cptid);same=hash(source.identity)===r.inputDigest&&source.previousDs===r.previousDs;}catch{}
     r.claim=null;r.result=outcome==="result"?result!:null;
@@ -285,7 +328,12 @@ export class CampaignScreening {
 }
 export async function runScreening(service:CampaignScreening,s:Principal,c:ScreeningCommand):Promise<unknown>{
   if(!c||typeof c.op!=="string")fail("invalid","Invalid screening request.");
+  if(c.op.startsWith("test")&&!hex(c.testScopeDigest,64))fail("invalid","An exact reviewed test scope is required.");
   switch(c.op){
+    case "testStatus":return service.testStatus(s,c.ref,c.testScopeDigest!);
+    case "testClaim":return service.claim(s,c.ref,c.id!,c.mode!,c.testScopeDigest!);
+    case "testValidate":return service.validateClaim(s,c.ref,c.id!,c.token!,c.testScopeDigest!);
+    case "testFinish":return service.finish(s,c.ref,c.id!,c.token!,c.outcome!,c.result,c.testScopeDigest!);
     case "bulkList":return service.bulkList(s,c.ref);
     case "bulkPrepare":return service.bulkPrepare(s,c.ref);
     case "bulkPause":return service.bulkPause(s,c.ref);

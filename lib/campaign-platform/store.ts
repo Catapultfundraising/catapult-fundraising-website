@@ -1,7 +1,7 @@
 // Tenant-isolated storage and client logins. The store is an interface: the in-memory adapter is for tests and the
 // preview; a database adapter (pending Anthony's storage decision) implements the same interface.
 import { randomBytes, scryptSync, timingSafeEqual, createHmac } from "node:crypto";
-import { CampaignAccess, AccessError, aclId, isControlId, type AccessPort } from "./access-model";
+import { CampaignAccess, AccessError, aclId, isControlId, screeningTestBudgetRef, type AccessPort } from "./access-model";
 import { runAccess, type AccessCommand } from "./access-command";
 import type { TenantRecord } from "./tenant";
 import { CampaignScreening, runScreening, screeningId, type ScreeningCommand } from "./screening-model";
@@ -51,6 +51,7 @@ export class MemoryStore implements CampaignStore {
     commit: async (c) => {
       if(c.screening&&c.expectedBody===undefined)throw new AccessError("invalid","Screening requires an atomic campaign source check.");
       if(c.services&&c.expectedBody===undefined)throw new AccessError("invalid","Services require an atomic campaign source check.");
+      if(c.testBudget&&(!c.screening||c.expectedBody===undefined))throw new AccessError("invalid","Test budget requires the same atomic screening source check.");
       const actor=this.accounts.get(c.actor.email);
       if(!actor||actor.tenantId!==c.actor.tenantId)throw new AccessError("denied","Sign in again.");
       const key=`${c.ref.tenantId}/${aclId(c.ref.id)}`;
@@ -64,10 +65,13 @@ export class MemoryStore implements CampaignStore {
       if(c.screening&&(this.aclRows.get(screenKey)??null)!==c.screening.expected)throw new AccessError("conflict","Screening changed. Reload before retrying.");
       const serviceKey=`${c.ref.tenantId}/${servicesId(c.ref.id)}`;
       if(c.services&&(this.aclRows.get(serviceKey)??null)!==c.services.expected)throw new AccessError("conflict","Services changed. Reload before retrying.");
+      const testKey=`${screeningTestBudgetRef.tenantId}/${screeningTestBudgetRef.id}`;
+      if(c.testBudget&&(this.aclRows.get(testKey)??null)!==c.testBudget.expected)throw new AccessError("conflict","The fixed test budget changed.");
       const parsedBody=c.body!==undefined?JSON.parse(c.body):undefined;
       if(c.next!==undefined)this.aclRows.set(key,c.next);
       if(c.screening)this.aclRows.set(screenKey,c.screening.next);
       if(c.services)this.aclRows.set(serviceKey,c.services.next);
+      if(c.testBudget)this.aclRows.set(testKey,c.testBudget.next);
       if(c.body!==undefined)rows.set(c.ref.id,parsedBody);
       this.campaigns.set(c.ref.tenantId,rows);
     }
