@@ -43,7 +43,6 @@ function EdgeConversation({ client, recordId }: { client: PortalClient; recordId
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const [limited, setLimited] = useState(false);
   const [contextToken,setContextToken]=useState<string|null>(null);
   const [proposal,setProposal]=useState<(ReadProposal&{question:string})|null>(null);
   const [expired,setExpired]=useState(false);
@@ -77,7 +76,7 @@ function EdgeConversation({ client, recordId }: { client: PortalClient; recordId
 
   function stopPending(){
     request.current?.abort();request.current=null;
-    setBusy(false);setProposal(null);setErr("");setLimited(false);
+    setBusy(false);setProposal(null);setErr("");
   }
   function newQuestion(){stopPending();setContextToken(null);setCarryUnavailable(false);setQ("");composer.current?.focus();}
   function editProposal(){const text=proposal?.question??"";stopPending();setQ(text);composer.current?.focus();}
@@ -85,7 +84,7 @@ function EdgeConversation({ client, recordId }: { client: PortalClient; recordId
 
   function clear() {
     stopPending();setContextToken(null);setCarryUnavailable(false);
-    setMsgs([]); setQ(""); setErr(""); setBusy(false); setLimited(false);
+    setMsgs([]); setQ(""); setErr(""); setBusy(false);
   }
   async function submit(payload:CatRequest,next:Msg[],restore:Msg[],text:string){
     if(!signedIn||request.current||selectedRecordId(readUrlParam("rec"))!==recordId)return;
@@ -112,7 +111,7 @@ function EdgeConversation({ client, recordId }: { client: PortalClient; recordId
       setContextToken(j.contextToken??null);
       setCarryUnavailable(j.carryUnavailable===true);
       setProposal(j.proposal?{...j.proposal,question:text}:null);
-      setMsgs([...next, { role: "assistant", content: j.answer,...(j.sources?{sources:j.sources}:{}) }]); setLimited(!!j.limited);
+      setMsgs([...next, { role: "assistant", content: j.answer,...(j.sources?{sources:j.sources}:{}) }]);
     } catch {
       if (request.current !== controller || controller.signal.aborted || selectedRecordId(readUrlParam("rec")) !== recordId) return;
       setErr("Could not reach CAT. Please try again."); setMsgs(restore); setQ(text);
@@ -156,7 +155,7 @@ function EdgeConversation({ client, recordId }: { client: PortalClient; recordId
           <div className="border-b border-[rgb(var(--line))] px-5 py-4 pr-14">
             <div className="flex items-center gap-3"><img src="/brand/cat-approved.png" alt="" width={48} height={48} className="h-12 w-12 rounded-xl bg-white object-contain"/><div><Dialog.Title className="text-xl font-semibold text-[rgb(var(--navy))]">CAT</Dialog.Title><p className="text-xs text-[rgb(var(--ink))]/65">Campaign Assistance Tool</p></div></div>
             <Dialog.Description className="mt-1 text-xs leading-relaxed text-[rgb(var(--ink))]/65">
-              {client.toUpperCase()} · Read-only preview. Answers use Catapult guidance and this dashboard’s saved facts. Check important advice before acting.
+              {client.toUpperCase()}
             </Dialog.Description>
             <Dialog.Close asChild><button type="button" aria-label="Close Ask CAT" className="absolute right-3 top-3 inline-flex h-10 w-10 items-center justify-center text-[rgb(var(--ink))]/65 hover:bg-[rgb(var(--paper))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[rgb(var(--brass))]"><X aria-hidden="true" className="h-5 w-5" /></button></Dialog.Close>
           </div>
@@ -174,10 +173,6 @@ function EdgeConversation({ client, recordId }: { client: PortalClient; recordId
                 {msgs.map((m, i) => <div key={i} className={m.role === "user" ? "ml-5 bg-[rgb(var(--navy))] px-3 py-3 text-sm leading-relaxed text-white" : "mr-2 border-l-2 border-[rgb(var(--brass))] bg-[rgb(var(--paper))] px-3 py-3 text-sm leading-relaxed"}>
                   <p className={`mb-1 text-xs font-semibold ${m.role === "user" ? "text-white/70" : "text-[rgb(var(--ink))]/55"}`}>{m.role === "user" ? "You" : "CAT"}</p>
                   {m.role === "user" ? <p className="whitespace-pre-wrap break-words">{m.content}</p> : <div className="break-words"><Answer text={m.content} /></div>}
-                  {!!m.sources?.length&&<aside aria-label="Document sources" className="mt-3 border-t border-[rgb(var(--line))] pt-2 text-xs text-[rgb(var(--ink))]/70">
-                    <p className="font-semibold">Source snapshot · not a live source read</p>
-                    {m.sources.map((s,j)=><p key={j} className="mt-1 break-words">{s.title} · {s.version} · {s.status.replace(/_/g," ")} · checked {s.checkedAt}</p>)}
-                  </aside>}
                 </div>)}
               </div>
               {busy && <p role="status" className="mt-4 text-sm text-[rgb(var(--ink))]/65">CAT is thinking…</p>}
@@ -191,7 +186,6 @@ function EdgeConversation({ client, recordId }: { client: PortalClient; recordId
                   <button type="button" onClick={cancelProposal} className="min-h-11 px-4 py-2 text-sm font-semibold text-[rgb(var(--navy))] underline">Cancel</button>
                 </div>
               </section>}
-              {limited && !busy && <p className="mt-3 text-xs text-[rgb(var(--ink))]/60">CAT could not complete a verified response. Check the explanation above or use the dashboard directly.</p>}
               <div ref={end} />
             </div>
             <div className="border-t border-[rgb(var(--line))] p-4">
@@ -207,14 +201,11 @@ function EdgeConversation({ client, recordId }: { client: PortalClient; recordId
                 <button type="submit" disabled={busy || !q.trim()} className="min-h-11 bg-[rgb(var(--navy))] px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">Ask CAT</button>
               </form>
               <div className="mt-2 flex items-center justify-between gap-3 text-xs text-[rgb(var(--ink))]/60">
-                <span>{proposal?"Read-only. Confirm runs this reviewed query. Edit or Cancel won't change any records.":"Read-only: CAT cannot change records, gifts or assignments. Questions use the existing AI service. Saved data is queried only within this dashboard. Chat is kept only in this page."}</span>
+                {proposal&&<span>Confirm runs this reviewed query. Edit or Cancel won't change any records.</span>}
                 {(msgs.length > 0 || busy) && <button type="button" onClick={clear} className="shrink-0 underline">Clear chat</button>}
               </div>
             </div>
           </>}
-          <p className="shrink-0 border-t border-[rgb(var(--line))] px-4 py-3 text-xs leading-relaxed text-[rgb(var(--ink))]/60">
-            CAT derives its answers from Catapult’s extensive library of campaign and fundraising knowledge.
-          </p>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

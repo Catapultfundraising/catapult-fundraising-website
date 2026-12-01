@@ -427,7 +427,7 @@ export function renderPlan(client: string, plan: ReadPlan, result: ReturnType<ty
     if (plan.fields.some(f => f === "campaignPledged" || f === "campaignReceived"))
         suffix += "\n\nPledges show the full amount promised; received gifts show cash. Do not add them together. Ask for campaign progress to see commitments and outstanding pledges.";
     if (plan.groups.some(g=>g.filters.some(f=>f.field==="notes"))) suffix += "\n\nMatching words in saved notes does not establish consent or email opt-in, or verify other recorded attributes.";
-    suffix += `\n\n${plan.scope === "selected" ? "Checked only the prospect you have open" : "Checked all prospects, regardless of status, except where your conditions say otherwise"}.${asOf ? ` Source dated ${asOf.slice(0,80)}.` : ""}`;
+    suffix += `\n\n${plan.scope === "selected" ? "Checked only the prospect you have open" : "Checked all prospects, regardless of status, except where your conditions say otherwise"}.`;
     if (plan.output === "count") return prefix + suffix;
     const fields = Array.from(new Set<Field>(["cptid", "name", ...plan.fields]));
     const lines: string[] = [];

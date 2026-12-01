@@ -93,7 +93,7 @@ const answer=(c="jag",p=plan,fn=complete)=>answerDocuments(c,p,"Use our case for
 const fingerprint=()=>Array.from(data,([p,v])=>[p,S.digest(v.bytes),v.etag]);
 const snapshot=()=>Array.from(data,([p,v])=>[p,{bytes:Buffer.from(v.bytes),etag:v.etag}]);
 const restore=saved=>{data.clear();for(const [p,v] of saved)data.set(p,{bytes:Buffer.from(v.bytes),etag:v.etag});};
-async function unavailable(){const r=await answer();assert.ok(/needs review|could not be verified|unavailable/.test(r.answer));assert.doesNotMatch(r.answer,/ZZTEST grounded/);}
+async function unavailable(){const r=await answer();assert.ok(/needs review|could not be verified|unavailable/.test(r.answer));assert.doesNotMatch(r.answer,/ZZTEST grounded/);assert.ok(!r.answer.includes(fixtures.jag.source.title),"held-source title remains internal");}
 (async()=>{
  const originals=snapshot(),originalRows=fingerprint();
  assert.match((await answer()).answer,/expired/);
@@ -148,9 +148,9 @@ async function unavailable(){const r=await answer();assert.ok(/needs review|coul
  const conflict=clone(first);conflict.observations[0].metadata.size++;assert.equal((await post(conflict)).status,409);
  assert.match((await answer("jag",{...plan,sourceKinds:["case","meeting"]})).answer,/meeting source check has expired/);
  const baseline=snapshot(),baseClock=clock,jagCheck=Date.parse(first.observedAt);
- // Exact warning/expiry boundaries; evidence/current-check fences through return.
- for(const [age,expired,warn] of [[DAY,false,false],[DAY+1,false,true],[7*DAY,false,true],[7*DAY+1,true,true]]){
-  clock=jagCheck+age;const r=await answer();assert.equal(/expired/.test(r.answer),expired);if(!expired)assert.equal(/more than 24 hours ago/.test(r.answer),warn);
+ // Exact expiry boundaries remain enforced; check age stays internal through return.
+ for(const [age,expired] of [[DAY,false],[DAY+1,false],[7*DAY,false],[7*DAY+1,true]]){
+  clock=jagCheck+age;const r=await answer();assert.equal(/expired/.test(r.answer),expired);if(!expired){assert.equal(r.answer,"ZZTEST grounded mission paragraph.");assert.equal(r.sources[0].checkedAt,first.observedAt);}assert.doesNotMatch(r.answer,/more than 24 hours ago|last checked \d{4}/);
  }
  clock=baseClock;let r=await answer();clock=jagCheck+7*DAY+1;assert.equal(await r.sourceFence(),false);
  clock=jagCheck+7*DAY;

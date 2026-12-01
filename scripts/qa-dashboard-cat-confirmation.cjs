@@ -86,8 +86,8 @@ createRoot(document.getElementById("root")!).render(<CrmProvider><main><h1>SYNTH
   if(process.env.CAT_DOCUMENT_ONLY==="1"){
    await page.goto("http://127.0.0.1:4323/");await open();await ask("Draft from our case for support");
    await page.getByText("ZZTEST case-based invitation draft with [Recipient] placeholder.",{exact:true}).waitFor();
-   await page.getByRole("complementary",{name:"Document sources"}).waitFor();
-   assert.match(await page.getByRole("complementary",{name:"Document sources"}).innerText(),/2026-06-07 source version/);
+   assert.equal(await page.getByRole("complementary",{name:"Document sources"}).count(),0);
+   assert.doesNotMatch(await page.getByRole("dialog").innerText(),/ZZTEST Case Summary FINAL|2026-06-07 source version|checked 2026/);
    await page.screenshot({path:`${dir}/document-desktop.png`});
    await page.setViewportSize({width:390,height:844});await page.screenshot({path:`${dir}/document-mobile.png`});
    await ask("How do you train board members?");await page.getByText("ZZTEST initial verified query result.",{exact:true}).waitFor();
@@ -95,7 +95,7 @@ createRoot(document.getElementById("root")!).render(<CrmProvider><main><h1>SYNTH
    assert.ok(parseAssistantRequest(seen[1]));assert.ok(!JSON.stringify(seen[1]).includes("ZZTEST Case Summary FINAL"),"source provenance never sent in intent history");
    assert.deepEqual(errors,[]);
    fs.writeFileSync(`${dir}/result.json`,JSON.stringify({passed:true,actualComponent:true,actualProtocol:true,sourcedAnswerThenIndependentQuestion:true,sourceMetadataExcludedFromWire:true,pageErrors:errors},null,2));
-   console.log("PASS actual CAT document UI: separate title/version/checked-at panel; sourced answer→next question exact body accepted by real protocol; no source metadata in history; desktop/mobile fictional screenshots; no writes/errors.");
+   console.log("PASS actual CAT document UI: title/version/checked-at stay internal; sourced answer→next question exact body accepted by real protocol; no source metadata in history; desktop/mobile fictional screenshots; no writes/errors.");
    return;
   }
   await page.goto("http://127.0.0.1:4323/");await open();await base();await propose();

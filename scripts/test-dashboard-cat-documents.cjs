@@ -71,7 +71,7 @@ async function seed(c,g=gen){
   const cookie=await a[`${c}DataCookieValue`](),http=dashboardAssistantRoute(c,a[`is${name}DataAuthed`]);
   const before=writes.length,readsBefore=recordReads,models=provider.length;
   const r=await http.POST(new NextRequest(`https://fictional.test/api/${c}-data-assistant`,{method:"POST",headers:{origin:"https://fictional.test","content-type":"application/json",cookie:`${a[c.toUpperCase()+"_DATA_COOKIE"]}=${cookie}`},body:JSON.stringify({messages:[{role:"assistant",content:"PRIVATE ASSISTANT FACT"},{role:"user",content:"Draft a meeting appointment invitation using our case for support."}]})}));
-  const b=await r.json();assert.equal(r.status,200);assert.match(b.answer,/Draft for staff factual review/);assert.ok(D.sourceReferences(b.sources));assert.equal(b.sources[0].title,`ZZTEST ${c.toUpperCase()} Case`);
+  const b=await r.json();assert.equal(r.status,200);if(process.env.CAT_PRESENTATION_DIR){fs.mkdirSync(process.env.CAT_PRESENTATION_DIR,{recursive:true});fs.writeFileSync(path.join(process.env.CAT_PRESENTATION_DIR,c+".json"),JSON.stringify(b));}assert.equal(b.answer,"Dear [Recipient], please meet to discuss the ZZTEST community program described in the case.");assert.doesNotMatch(b.answer,/Sources and|checked|review;|not sent|not a live/);assert.ok(D.sourceReferences(b.sources));assert.equal(b.sources[0].title,`ZZTEST ${c.toUpperCase()} Case`);
   assert.equal(writes.length,before,"Ask never writes corpus");assert.equal(recordReads,readsBefore);assert.equal(provider.length,models+3,"planner+independent reviewer+grounded drafting");
   const call=provider.at(-1);assert.match(call.system,new RegExp(`ZZTEST ${c.toUpperCase()} case`));
   assert.match(call.system,/appointment to discuss supporting this organization already supplies a sufficient meeting purpose/);
@@ -79,6 +79,8 @@ async function seed(c,g=gen){
   assert.match(call.system,/Ground the letter's organization-specific rationale in supplied mission\/program evidence/);
   assert.match(call.system,/Refuse only when necessary substantive evidence is missing\/conflicting/);
   assert.match(call.system,/planned, proposed, estimated, considering and conditional claims must remain qualified/);
+  assert.match(call.system,/all answers and drafts: no visible citations/);
+  assert.match(call.system,/partial evidence cannot support exhaustive claims/);
   for(const foreign of D.DOC_CLIENTS.filter(z=>z!==c))assert.doesNotMatch(call.system,new RegExp(`ZZTEST ${foreign.toUpperCase()} case`));
  }
  // Reported WCBHC intro email: a future meeting is not saved meeting evidence.
@@ -133,6 +135,16 @@ async function seed(c,g=gen){
  async function withManifest(change,fn){
   const m=JSON.parse(oldManifest.bytes);change(m);const b=enc(m);data.set(mp,{bytes:b,etag:'"manifest-change"'});data.set(S.pointerPath("jag"),{bytes:enc({client:"jag",generation:gen,manifestSha256:S.digest(b)}),etag:'"pointer-change"'});
   try{await fn();}finally{data.set(mp,oldManifest);data.set(S.pointerPath("jag"),old);}
+ }
+ const qualified="The proposed ZZTEST program has an estimated goal of $2 million, conditional on approval. Only the available excerpts describe this proposal; they do not establish its approval.";
+ for(const task of ["draft","answer"]){
+  const result=await answerDocuments("jag",{...plan,task},"Describe the proposed program",async(system,ids)=>{
+   assert.match(system,/Preserve substantive uncertainty/);
+   return JSON.stringify({status:"grounded",paragraphs:[{text:qualified,factIds:[ids[0]]}],missing:[]});
+  });
+  assert.equal(result.answer,qualified,"material uncertainty/excerpt coverage passes through exactly, with no generic suffix");
+  assert.equal(result.sources[0].version,"ZZTEST eTag version1","internal provenance retained");
+  assert.equal(typeof result.sourceFence,"function","post-answer evidence fence retained");
  }
  const complete=async(_,ids)=>JSON.stringify({status:"grounded",paragraphs:[{text:"ZZTEST grounded paragraph.",factIds:[ids[0]]}],missing:[]});
  // Output is independently validated, not merely schema-shaped. No real case
@@ -206,7 +218,7 @@ async function seed(c,g=gen){
  let responseBody=await(await realHttp.POST(request("Draft an appointment letter based on our case for support."))).json();assert.match(responseBody.answer,/did not retrieve/);assert.equal(provider.length,pc+1);assert.equal(reads.length,rc);
  pc=provider.length;replyPlan=plan;responseBody=await(await realHttp.POST(request("Draft based on our case for support and meeting notes."))).json();assert.match(responseBody.answer,/omitted/);assert.equal(provider.length,pc+1);assert.equal(reads.length,rc);
  await withManifest(m=>m.verifiedAt=new Date(Date.now()-8*86400000).toISOString(),async()=>assert.match((await answerDocuments("jag",plan,"our case",complete)).answer,/expired/));
- await withManifest(m=>m.verifiedAt=new Date(Date.now()-2*86400000).toISOString(),async()=>assert.match((await answerDocuments("jag",plan,"our latest case",complete)).answer,/more than 24 hours ago/));
+ await withManifest(m=>m.verifiedAt=new Date(Date.now()-2*86400000).toISOString(),async()=>assert.equal((await answerDocuments("jag",plan,"our latest case",complete)).answer,"ZZTEST grounded paragraph."));
  await withManifest(m=>{m.sources[0].label="draft";m.sources[0].preferred=false;},async()=>assert.match((await answerDocuments("jag",plan,"our case",complete)).answer,/no admitted non-draft/));
  await withManifest(m=>{const s=m.sources[0];s.preferred=false;m.sources.push({...s,id:"case2",identity:{...s.identity,itemId:"ZZTEST_OTHER"}});},async()=>assert.match((await answerDocuments("jag",plan,"our case",complete)).answer,/multiple case versions/));
  tamper=true;x=await answerDocuments("jag",plan,"our case",complete);assert.match(x.answer,/integrity/);tamper=false;
@@ -220,5 +232,5 @@ async function seed(c,g=gen){
  assert.ok(D.parseGrounded(JSON.stringify({status:"grounded",paragraphs:[{text:"ZZTEST\nvalid\ttext 😀",factIds:["one"]}],missing:[]}),["one"]));
  const insufficient=await answerDocuments("jag",plan,"our case",async()=>JSON.stringify({status:"insufficient",paragraphs:[],missing:["Please specify meeting invitation versus board appointment."]}));assert.match(insufficient.answer,/could not ground/);assert.match(insufficient.answer,/Please specify/);
  assert.ok(await S.stillCurrent("jag",current));assert.equal(recordReads,0);
- console.log("PASS documents: strict paired intent/output; source-root/client/hash/ancestry+reviewed meeting boundaries; preview/service-only import; immutable payload then canonical conditional pointer; incomplete/concurrent/tampered/expired/ambiguous refusal; all-six real-auth route→planner+independent reviewer→own-source document mode; no corpus writes/record query/assistant carry; dated separate source refs, missing evidence no template.");
+ console.log("PASS documents: strict paired intent/output; source-root/client/hash/ancestry+reviewed meeting boundaries; preview/service-only import; immutable payload then canonical conditional pointer; incomplete/concurrent/tampered/expired/ambiguous refusal; all-six real-auth route→planner+independent reviewer→own-source document mode; no corpus writes/record query/assistant carry; internal dated source refs, clean all-six answers/drafts with exact material qualifiers, missing evidence no template.");
 })().catch(e=>{console.error(e);process.exitCode=1});
