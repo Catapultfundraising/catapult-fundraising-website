@@ -26,6 +26,7 @@ export const WEBSITE_LAYOUT_CSS = `
 h1,h2{font-family:Fraunces,Georgia,serif;line-height:1.25}h1{font-size:clamp(30px,5vw,48px);margin:12px 0}h2{font-size:26px;margin:0 0 20px;color:var(--primary)}p{margin:0 0 20px}
 .hero{position:relative;background:var(--primary);color:#fff}.hero-copy{max-width:1024px;margin:auto;padding:56px 24px;position:relative}.hero-copy p{margin:0}.hero-media:not(:empty)+.hero-copy{min-height:420px;display:flex;flex-direction:column;justify-content:center;background:linear-gradient(90deg,#0e1e31eF,#0e1e3199)}
 .hero-media{position:absolute;inset:0;display:flex;overflow:hidden}.hero-media figure{flex:1;min-width:0;margin:0}.hero-media img{width:100%;height:100%;object-fit:cover}.hero-media figcaption{display:none}
+.hero-media:empty{display:none}
 .photo-captions{max-width:1024px;margin:12px auto;padding:0 24px;color:#5a6675;font-size:14px}
 .progress,.story,.gallery{max-width:800px;margin:auto;padding:40px 24px}.progress{padding-bottom:0}.story-section{margin:0 0 44px}.story-section:last-child{margin-bottom:0}
 .gallery:empty{display:none}figure{margin:0 0 24px}figure img{max-width:100%;height:auto;border-radius:6px}figcaption{font-size:14px;color:#5a6675;margin-top:8px}
@@ -36,6 +37,7 @@ footer{border-top:4px solid var(--accent);text-align:center;color:#5a6675;font-s
 .layout-editorial .hero{max-width:1200px;margin:auto;background:#f5f8fc;color:var(--primary);display:grid;grid-template-columns:1fr 1fr}
 .layout-editorial .hero-copy{grid-column:1;grid-row:1;min-height:360px;background:none!important;align-self:center}
 .layout-editorial .hero-media{position:relative;grid-column:2;grid-row:1;min-height:360px}
+.layout-editorial .hero.no-photo{display:block}.layout-editorial .hero.no-photo .hero-copy{min-height:0}
 .layout-editorial .story{max-width:880px}.layout-editorial .story-section{border-left:3px solid var(--accent);padding-left:24px}
 .layout-impact .hero{text-align:center}.layout-impact .hero-copy{min-height:0!important;background:none!important}
 .layout-impact .hero-media{position:relative;max-height:360px}.layout-impact .hero-media img{max-height:360px}

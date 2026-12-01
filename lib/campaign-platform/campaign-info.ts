@@ -166,7 +166,7 @@ export function websiteHtml(i: CampaignInfo, goal: number, raised: number | null
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(i.websiteDraft?.document.title || i.projectName || i.orgName || "Campaign")}</title>
 <style>:root{--primary:${safeColor(v.primary)};--accent:${safeColor(v.accent,"#B28C46")}}${WEBSITE_LAYOUT_CSS}</style></head><body class="layout-${layout}">
 <header class="masthead"><div class="masthead-inner">${safeLogo(i.setup?.logo) ? `<img src="${i.setup!.logo}" alt="${esc(i.orgName)} logo">` : ""}<p>${esc(i.orgName)}${i.location ? " · " + esc(i.location) : ""}</p></div></header><main>
-<section class="hero"><div class="hero-media">${pictures("hero")}</div><div class="hero-copy"><h1>${esc(cs.title || i.projectName || i.orgName)}</h1></div></section>
+<section class="hero${publicPhotos(i).some(p => p.placement === "hero") ? "" : " no-photo"}"><div class="hero-media">${pictures("hero")}</div><div class="hero-copy"><h1>${esc(cs.title || i.projectName || i.orgName)}</h1></div></section>
 ${heroCaptions ? `<div class="photo-captions">${heroCaptions}</div>` : ""}
 ${showThermometer && goal > 0 && raised !== null ? `<div class="progress" role="img" aria-label="${pct}% of goal"><p><strong>${usd(raised)}</strong> committed toward ${usd(goal)}</p><div class="bar"><div style="width:${pct}%"></div></div></div>` : ""}
 <div class="giving">${cta}</div><div class="story">${body}</div><div class="gallery">${pictures("story")}</div>

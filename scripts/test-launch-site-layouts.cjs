@@ -36,6 +36,7 @@ const out=process.env.CP_SITE_PROOF_DIR||"/workspace/site-layout-evidence";fs.mk
   assert.equal(reopened.info.websiteSettings.layout,layout.id);assert.equal(reopened.info.setup.values.givingUrl,info.setup.values.givingUrl);
   const html=websiteHtml(reopened.info,campaign.goal,1250000,true),doc=new JSDOM(html).window.document;
   assert.equal(doc.body.className,`layout-${layout.id}`);assert.equal(doc.querySelectorAll("h1").length,1);assert.equal(doc.querySelector(".story").textContent,"Our purposeNeighbors need a welcoming reading room.Our plansOur preliminary campaign goal is $5,000,000.");
+  assert.ok(doc.querySelector(".hero").classList.contains("no-photo"),"no empty photo column or tall placeholder when only private photos exist");
   assert.match(html,/25% of goal/);assert.match(html,/Powered by Catapult Launch/);assert.doesNotMatch(html,/PRIVATE_|<script|<form|<iframe/);
   const link=doc.querySelector("a.cta");assert.equal(link.href,info.setup.values.givingUrl);assert.equal(link.rel,"noopener noreferrer");assert.equal(link.getAttribute("referrerpolicy"),"no-referrer");assert.match(html,/&amp;ref=client/);
   assert.equal(doc.querySelectorAll("input").length,0);
