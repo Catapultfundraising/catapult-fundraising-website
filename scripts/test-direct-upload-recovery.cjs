@@ -6,7 +6,7 @@ if (!tools || !path.isAbsolute(tools)) throw Error("Set BOUNDED_BROWSER_TOOLS to
 const { chromium } = require(path.join(tools, "playwright")), esbuild = require(path.join(tools, "esbuild"));
 const root = process.cwd(), temp = fs.mkdtempSync(path.join(os.tmpdir(), "upload-recovery-"));
 const original = Module._load;
-for (const ext of [".ts", ".tsx"]) require.extensions[ext] = (m, filename) => m._compile(ts.transpileModule(fs.readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true, jsx: ts.JsxEmit.ReactJSX } }).outputText, filename);
+for (const ext of [".ts", ".tsx"]) require.extensions[ext] = (m, filename) => m._compile(ts.transpileModule(fs.readFileSync(process.env.UPLOAD_PARSER_SOURCE && filename === path.join(root,"lib/portal-v2/source-file-preview.ts") ? process.env.UPLOAD_PARSER_SOURCE : filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true, jsx: ts.JsxEmit.ReactJSX } }).outputText, filename);
 Module._load = function(name, parent, main) {
   if (name === "server-only") return {};
   if (name.startsWith("@/")) name = path.join(root, name.slice(2));
@@ -30,6 +30,12 @@ const routes = Object.fromEntries(clients.map(c => [c, directFileGateway(c, deps
 const csv = "Client_ID,New Notes\n0001,Fictional follow-up\n";
 const file = {name:"fictional.csv",mimeType:"text/csv",buffer:Buffer.from(csv)};
 const bad = {name:"fictional.xlsx",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",buffer:Buffer.from("not a ZIP")};
+const {workbookParts,zipParts}=require("./fixtures/source-ooxml-test-fixture.ts");
+const excelParts=workbookParts();
+excelParts["customXml/item3.xml"]='<?mso-contentType?><FormTemplates xmlns="http://schemas.microsoft.com/sharepoint/v3/contenttype/forms"/>';
+excelParts["xl/worksheets/sheet1.xml"]=excelParts["xl/worksheets/sheet1.xml"]
+ .replace(/r="([A-D])([12])"/g,(_,c,r)=>`r="${c}${Number(r)+8}"`).replace(/<row r="([12])"/g,(_,r)=>`<row r="${Number(r)+8}"`);
+const excel={name:"fictional-reception.xlsx",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",buffer:zipParts(excelParts,{flags:6})};
 async function check(name, run) { await run(); console.log(`ok ${++checks} - ${name}`); }
 (async () => {
   const entry = path.join(temp, "entry.tsx"), bundle = path.join(temp, "bundle.js");
@@ -52,13 +58,25 @@ function App(){const [client,setClient]=useState("jag");return <main><label>Dash
   });
   await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
   const origin=`http://localhost:${server.address().port}`;
-  browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+  browser=await chromium.launch({headless:true,args:["--no-sandbox"],...(process.env.BOUNDED_BROWSER_EXECUTABLE?{executablePath:process.env.BOUNDED_BROWSER_EXECUTABLE}:{})});
   const context=await browser.newContext();
   await context.addCookies([{name:"catapult_research_auth",value:cookie,url:origin}]);
   const page=await context.newPage(), errors=[];page.on("pageerror",e=>errors.push(e.message));
   await page.goto(origin);
   const section=page.getByRole("region",{name:"Direct notes and portfolio import"});
   const selected=section.getByLabel("Direct source file"),remove=section.getByRole("button",{name:"Remove file",exact:true});
+  if(process.env.EXCEL_COMPAT_CAPTURE){
+    await section.getByText(/OFF: no approved active template/).waitFor();
+    await selected.setInputFiles(excel);
+    if(process.env.UPLOAD_PARSER_SOURCE) await section.getByText(/File not accepted:/).waitFor();
+    else{
+      await section.getByLabel("Header row (1–100)",{exact:true}).fill("9");
+      await section.getByRole("button",{name:"Inspect chosen sheet + header",exact:true}).click();
+      await section.getByLabel("Map Client_ID",{exact:true}).waitFor();
+    }
+    await section.screenshot({path:process.env.EXCEL_COMPAT_CAPTURE});
+    console.log("Captured fictional Excel compatibility; offline controls and actual gateway, no hosted import.");return;
+  }
   if(process.env.UPLOAD_RECOVERY_CAPTURE){
     await section.getByText(/OFF: no approved active template/).waitFor();
     await selected.setInputFiles(bad);
@@ -79,6 +97,16 @@ function App(){const [client,setClient]=useState("jag");return <main><label>Dash
       assert.equal(await section.getByText(/Unsupported XLSX ZIP container/).count(),0);
       await selected.setInputFiles(bad);await section.getByText(/Unsupported XLSX ZIP container/).waitFor();
       await remove.click();
+    });
+    await check(`${client}: Excel compression/SharePoint metadata reaches explicit row9 mapping without preview or commit`,async()=>{
+      await selected.setInputFiles(excel);
+      await section.getByLabel("Header row (1–100)",{exact:true}).fill("9");
+      await section.getByRole("button",{name:"Inspect chosen sheet + header",exact:true}).click();
+      await section.getByLabel("Map Client_ID",{exact:true}).waitFor();
+      assert.equal(await section.getByRole("button",{name:"Preview complete file",exact:true}).isDisabled(),true);
+      assert.equal(await section.getByRole("button",{name:/Approve this whole-file/}).count(),0);
+      await remove.click();assert.equal(await selected.inputValue(),"");
+      assert.equal(await section.getByLabel("Map Client_ID",{exact:true}).count(),0);
     });
     await check(`${client}: valid inspection exposes mapping, clear resets it and leaves approval gates closed`,async()=>{
       await selected.setInputFiles(file);await section.getByLabel("Map Client_ID",{exact:true}).waitFor();
