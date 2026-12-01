@@ -1,5 +1,6 @@
 import "server-only";
 import {answerDocuments} from "./documents-answer.server";
+import { renderSolicitors, unknownSolicitorProblem } from "./committee";
 import {documentIntentProblem} from "./documents";
 import { dashboardCoverage } from "./chart";
 import { parsePlan, PLANNER_SYSTEM, executePlan, renderPlan, planIntentProblem, verificationPrompt, identicalPlan, canonicalRelativePeriod } from "./semantic";
@@ -86,7 +87,11 @@ async function answerWithinDeadline(client: PortalClient, body: AssistantRequest
   // The enclosing question deadline already bounds this read; do not add a
   // second independent timer that outlives a cancelled planning request.
   if(plan.operation==="documents")return answerDocuments(client,plan,question,(system,ids)=>complete(client,system,[{role:"user",content:question}],"document",deadline,ids),undefined,Date.now(),deadline);
-  if(isCarriedPlan(plan))return executeCurrentPlan(client,plan,body.recordId,clock);
+  if(plan.operation==="solicitors"){
+    const view = await readCurrentDashboardExportView(client);
+    return {answer:renderSolicitors(client,view.projection.index),limited:false};
+  }
+  if(isCarriedPlan(plan))return executeCurrentPlan(client,plan,body.recordId,clock,question);
   if(plan.operation==="progress"||plan.operation==="coverage")return executeCurrentPlan(client,{operation:plan.operation},body.recordId,clock);
   return answerKnowledge(client,body,question,deadline);
 }
@@ -98,7 +103,7 @@ export async function executeDashboardPlan(client:PortalClient,plan:CarriedPlan|
   try{return await Promise.race([executeCurrentPlan(client,plan,recordId,clock),new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(Error("CAT read deadline")),50_000);})]);}
   finally{if(timer)clearTimeout(timer);}
 }
-async function executeCurrentPlan(client:PortalClient,plan:CarriedPlan|{operation:"progress"|"coverage"},recordId:number|undefined,clock:ReturnType<typeof trustedPeriodClock>):Promise<ServerAnswer>{
+async function executeCurrentPlan(client:PortalClient,plan:CarriedPlan|{operation:"progress"|"coverage"},recordId:number|undefined,clock:ReturnType<typeof trustedPeriodClock>,question?:string):Promise<ServerAnswer>{
   if (plan.operation === "periodGiving") {
     const view = await readCurrentDashboardExportView(client);
     const result = executePeriodGiving(client, plan, view, buildReportRows(view.data,view.state,view.tracking), clock, recordId, pvasCanonicalEnabled(client));
@@ -106,6 +111,8 @@ async function executeCurrentPlan(client:PortalClient,plan:CarriedPlan|{operatio
   }
   if (plan.operation === "query" || plan.operation === "details") {
     const view = await readCurrentDashboardExportView(client);
+    const unknownSolicitor = question ? unknownSolicitorProblem(question,view.projection.index) : null;
+    if (unknownSolicitor) return {answer:unknownSolicitor,limited:false};
     const result = executePlan(plan, buildReportRows(view.data, view.state, view.tracking), recordId);
     return { answer: renderPlan(client, plan, result, view.data.asOf), limited: false,...(!("clarify" in result)?{verifiedIntent:plan}:{}) };
   }
