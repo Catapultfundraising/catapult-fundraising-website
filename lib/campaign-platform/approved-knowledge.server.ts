@@ -1,11 +1,11 @@
 import "server-only";
 import { createApprovedKnowledge, type KnowledgeReader, type KnowledgeSelection } from "./approved-knowledge";
 
-/** Source-disabled until a separately approved reviewed manifest/namespace/release is installed.
+/** Preview-only; a separately approved reviewed manifest must allow this exact release.
  * Existing Blob OIDC is supported; no new credential, writer, account or admin route.
  * Do not replace this approval boundary with an automatic environment toggle.
  */
-const APPROVED_KNOWLEDGE_RUNTIME = false;
+const APPROVED_KNOWLEDGE_RUNTIME = true;
 const inactive = (): KnowledgeSelection => ({ state: "inactive", revision: null, passages: [], approvedCount: 0, recheck: async () => true });
 
 export const privateKnowledgeReader: KnowledgeReader = async (path, maximumBytes) => {

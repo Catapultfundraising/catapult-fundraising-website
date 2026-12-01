@@ -2,8 +2,8 @@
 
 ## Status and boundary
 
-This is a **source-disabled** extension of the existing lexical retrieval owner,
-not a published expansion of CAT's corpus. The accepted 24 guidance topics and
+This is a **preview-gated** extension of the existing lexical retrieval owner,
+not blanket publication of CAT's archive. The accepted 24 guidance topics and
 464 website passages remain byte-for-byte unchanged. Own-campaign deterministic
 answers and server-side campaign access checks remain authoritative.
 
@@ -71,8 +71,10 @@ explicitly prohibited from claiming full archive access/coverage.
 
 ## Exact remaining activation permission
 
-Runtime remains `APPROVED_KNOWLEDGE_RUNTIME = false`; it performs zero Blob calls.
-Activation requires a separate source approval after:
+Runtime is source-enabled only for Preview on `campaign-platform-slice`, with
+existing storage auth and a valid current SHA explicitly allowed by the active
+manifest. Production/other branches/missing auth or SHA perform zero Blob calls.
+Real passage publication remains a separately controlled operation:
 
 1. A named, small real candidate is privacy/context reviewed; exact candidate and
    source-version hashes/audience/expiry are explicitly approved.
@@ -83,10 +85,11 @@ Activation requires a separate source approval after:
 3. Artifact/manifest publication is separately approved and performed by that
    operator, including release binding and a reviewed revocation process. Do not
    roll back a manifest to re-enable revoked sources without fresh explicit review.
-4. A later reviewed source change enables the preview adapter, followed by one
-   real private read/retrieval/revocation acceptance check.
+4. Perform a bounded real private read/retrieval/withdrawal acceptance check.
+   After withdrawal, require fresh parent review before re-enabling publication.
 
-No real Blob reads/writes, publication, raw archive export/reindex, AI calls,
-integration pulls, SQL, configuration changes or production release are part of
-this source implementation. The default-off deployed route cannot yet answer
-from new real passages; report source readiness and live activation separately.
+This source enable does not authorize broader publication, raw archive export/
+reindex, integration pulls, SQL, configuration changes or production release.
+Separately approved private publication/use/withdrawal evidence stays outside
+the repository. An absent/unapproved/revoked active manifest cannot
+supply expanded passages; report source readiness and live publication separately.

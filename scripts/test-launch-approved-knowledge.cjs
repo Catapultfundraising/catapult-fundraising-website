@@ -77,9 +77,26 @@ const request=(q,extra={})=>new Request("https://fictional.invalid/api/campaign-
    const bad=clone(rows);bad[0].privateSource="PRIVATE";assert.throws(()=>K.publishLegacy(bad,review(bad,kind),kind));
   }
  });
- await test("source-disabled runtime performs zero Blob calls even with apparent configuration",async()=>{
-  const before=blobCalls;Object.assign(process.env,{VERCEL_ENV:"preview",VERCEL_GIT_COMMIT_REF:"campaign-platform-slice",VERCEL_GIT_COMMIT_SHA:release,BLOB_STORE_ID:"fictional-not-an-actual-store"});
-  assert.equal((await server.retrieveApprovedKnowledge("orchard")).state,"inactive");assert.equal(blobCalls,before);
+ const previewEnv={VERCEL_ENV:"preview",VERCEL_GIT_COMMIT_REF:"campaign-platform-slice",VERCEL_GIT_COMMIT_SHA:release,BLOB_STORE_ID:"fictional-not-an-actual-store",BLOB_READ_WRITE_TOKEN:""};
+ const inactiveCases=[{VERCEL_ENV:"production"},{VERCEL_ENV:"development"},{VERCEL_GIT_COMMIT_REF:"main"},{VERCEL_GIT_COMMIT_REF:"another-preview"},{VERCEL_GIT_COMMIT_SHA:""},{VERCEL_GIT_COMMIT_SHA:"g".repeat(40)},{BLOB_STORE_ID:""}];
+ async function assertInactiveCases(){
+  for(const extra of inactiveCases){
+   const before=blobCalls;Object.assign(process.env,previewEnv,extra);
+   assert.equal((await server.retrieveApprovedKnowledge("orchard")).state,"inactive");assert.equal(blobCalls,before);
+  }
+  Object.assign(process.env,previewEnv);
+ }
+ await test("production/other-branch/missing-auth/invalid-release runtime guards make zero Blob calls",async()=>{
+  await assertInactiveCases();
+ });
+ await test("authorized Preview runtime uses private reader only for a manifest-allowed current release",async()=>{
+  const before=blobCalls,r=await server.retrieveApprovedKnowledge("orchard");
+  assert.equal(r.state,"available");assert.equal(r.approvedCount,6);assert.ok(r.passages.some(p=>p.id===candidates[0].id));assert.ok(blobCalls>before);
+  active=manifest(artifactBytes,{releases:["b".repeat(40)]});
+  assert.equal((await server.retrieveApprovedKnowledge("orchard")).state,"unavailable");
+  active=manifest(artifactBytes);assert.equal((await server.retrieveApprovedKnowledge("orchard")).state,"available");
+  // A cached authorized index cannot bypass a later invocation's environment/auth guards.
+  await assertInactiveCases();
  });
  await test("real private-read owner and existing lexical ranking expose every eligible approved passage",async()=>{
   retrieve=K.createApprovedKnowledge(server.privateKnowledgeReader,release);
