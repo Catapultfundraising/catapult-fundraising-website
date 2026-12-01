@@ -339,7 +339,7 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
         setSetupOpen(false);
       } : undefined,
     },
-  } : null), [tenant, who]); // eslint-disable-line react-hooks/exhaustive-deps
+  } : null), [tenant, who, renderEpoch]); // A same-record reselect changes scope even when tenant identity is unchanged.
 
   return (
     <div className="min-h-screen bg-[rgb(var(--paper))] pb-24 text-[rgb(var(--ink))]">

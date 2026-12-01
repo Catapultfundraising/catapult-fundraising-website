@@ -75,6 +75,9 @@ const mocks = {
   '@/components/campaign-opportunities': {CampaignOpportunities: props => h('section', {'data-opportunities': props.campaign.id})},
   '@/components/campaign-screening': {CampaignScreeningPanel: props => h('section', {'data-screening': props.campaign.id})},
   '@/components/campaign-reconciliation': {CampaignReconciliation: () => null},
+  '@/components/campaign-services': {CampaignServicesPanel: () => null},
+  '@/components/campaign-import-data': {CampaignImportData: () => null, CampaignProfileReview: () => null},
+  '@/lib/campaign-platform/import-data': {annualFields: () => [], captureImport: x => x},
   '@/lib/campaign-platform/onboarding': {campaignSizeError: () => null},
   '@/lib/campaign-platform/campaign-info': {withInfo: x => x},
   '@/components/demo-data-dashboard': {DemoDataDashboard: props => {
@@ -211,6 +214,17 @@ async function switchB() {
 }
 const tests = [];
 function test(name, fn) { tests.push([name, fn]); }
+test('same saved campaign reselect refreshes live mutation callbacks but rejects prior scope callbacks', async()=>{
+  await boot([A,B]);
+  const before=dashboards.at(-1).data.tenant;
+  await input('[aria-label="Active campaign"]',JSON.stringify([A.access.tenantId,A.id]));
+  await answer(take('/access','POST','check'),{role:A.access.role});
+  const current=dashboards.at(-1).data.tenant;
+  await flush(()=>before.onInfo({marker:'STALE_CALLBACK_MUST_NOT_APPLY'}));
+  assert.notEqual(dashboards.at(-1).data.tenant.info.marker,'STALE_CALLBACK_MUST_NOT_APPLY');
+  await flush(()=>current.onInfo({marker:'CURRENT_WEBSITE_EDIT'}));
+  assert.equal(dashboards.at(-1).data.tenant.info.marker,'CURRENT_WEBSITE_EDIT','current reopened campaign callback must update state');
+});
 async function selectFile(promise) {
   const node=container.querySelector('input[type="file"]');
   assert(node, 'Refresh file control must exist');
@@ -446,14 +460,16 @@ test('viewer keeps dashboard and settings but no campaign setup mutation button'
 });
 (async () => {
   let failed = 0;
+  const selected=process.env.CP_SCOPE_FILTER ? tests.filter(([name])=>new RegExp(process.env.CP_SCOPE_FILTER).test(name)) : tests;
+  assert(selected.length>0,'Test filter must select at least one case');
   console.log(`Actual rendered source: ${source}`);
-  console.log(`Running ${tests.length} narrow deferred-response regressions`);
-  for (const [name, fn] of tests) {
+  console.log(`Running ${selected.length} narrow deferred-response regressions`);
+  for (const [name, fn] of selected) {
     try { await fn(); console.log(`ok - ${name}`); }
     catch (error) { failed++; console.error(`not ok - ${name}\n${error.stack}`); }
     finally { await cleanup(); }
   }
-  console.log(`${tests.length - failed}/${tests.length} passed`);
+  console.log(`${selected.length - failed}/${selected.length} passed`);
   dom.window.close();
   process.exitCode = failed ? 1 : 0;
 })().catch(error => { console.error(error); process.exitCode = 1; });
