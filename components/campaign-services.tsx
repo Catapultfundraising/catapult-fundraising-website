@@ -94,10 +94,10 @@ export function CampaignServicesPanel({ campaign, onDenied, pirTarget }: { campa
   }
   if (!campaign.access) return null;
   return <div className="mx-auto max-w-7xl px-6 py-3">
-    <nav aria-label="Research and calling services" className="flex flex-wrap items-center gap-2 text-sm">
-      <span className="mr-1 font-semibold">Research &amp; calling</span>
+    <nav aria-label="Research and survey quotes" className="flex flex-wrap items-center gap-2 text-sm">
+      <span className="mr-1 font-semibold">Research &amp; survey quotes</span>
       <button type="button" ref={pirEntry} className={button} onClick={() => { returnFocus.current = pirEntry.current; setMessage("No service request is sent and no credits or payment are spent here."); setDrawer("pir"); }}>{writable ? "Request PIR" : "PIR history"}</button>
-      <button type="button" ref={surveyEntry} className={button} onClick={() => { returnFocus.current = surveyEntry.current; setMessage("No service request is sent and no credits or payment are spent here."); setDrawer("survey"); }}>{writable ? "Request survey / calling" : "Survey / calling history"}</button>
+      <button type="button" ref={surveyEntry} className={button} onClick={() => { returnFocus.current = surveyEntry.current; setMessage("Your survey quote request is saved only when you choose Save. Nothing is sent to Catapult from this preview."); setDrawer("survey"); }}>{writable ? "Request survey quote" : "Survey quote history"}</button>
       <span className="text-[rgb(var(--ink))]/60">Saved intake · not sent</span>
     </nav>
     <DialogPrimitive.Root open={drawer !== null} onOpenChange={open => { if (!open) setDrawer(null); }}>
@@ -108,12 +108,12 @@ export function CampaignServicesPanel({ campaign, onDenied, pirTarget }: { campa
           onCloseAutoFocus={event => { event.preventDefault(); returnFocus.current?.focus({ preventScroll: true }); }}
           className="fixed inset-y-0 left-0 z-[85] flex w-full max-w-full flex-col bg-[rgb(var(--paper))] shadow-2xl focus:outline-none data-[state=open]:animate-in data-[state=open]:slide-in-from-left motion-reduce:animate-none sm:w-[min(760px,100vw)]">
           <header className="flex items-center gap-3 bg-[rgb(var(--navy))] px-5 py-4 text-white">
-            <DialogPrimitive.Title className="font-display min-w-0 flex-1 text-xl">{drawer === "pir" ? "Prospect Intelligence Reports" : "Survey / calling requests"}</DialogPrimitive.Title>
+            <DialogPrimitive.Title className="font-display min-w-0 flex-1 text-xl">{drawer === "pir" ? "Prospect Intelligence Reports" : "Catapult survey quote requests"}</DialogPrimitive.Title>
             <DialogPrimitive.Close aria-label="Close service drawer" className="shrink-0 rounded-md p-1.5 hover:bg-white/10"><X className="h-5 w-5" /></DialogPrimitive.Close>
           </header>
     <section className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain break-words p-5 text-sm">
-      <p>{drawer === "pir" ? "Prepare a Prospect Intelligence Report (PIR) for this saved prospect." : "Prepare a survey / calling scope using your saved campaign questions."} These are private campaign records, not public campaign materials. Planning contacts do not grant access.</p>
-      <p className="rounded border border-amber-200 bg-amber-50 p-3">{drawer === "pir" ? "PIR ordering is not activated in this preview. PIR pricing follows Prospect Intelligence; a current verified quote is required before any approval. Credit eligibility is not assumed." : "Survey / calling dispatch is not activated in this preview. A verified quote and approved question scope are required before work can start."} Only campaign administrators may approve a priced scope; staff may prepare it. No automatic emails or service notifications are sent.</p>
+      <p>{drawer === "pir" ? "Prepare a Prospect Intelligence Report (PIR) for this saved prospect." : "Prepare a request for a Catapult survey quote using your saved campaign questions."} These are private campaign records, not public campaign materials. Planning contacts do not grant access.</p>
+      <p className="rounded border border-amber-200 bg-amber-50 p-3">{drawer === "pir" ? "PIR ordering is not activated in this preview. PIR pricing follows Prospect Intelligence; a current verified quote is required before any approval. Credit eligibility is not assumed." : "Saved only · NOT SENT. Delivery of quote requests to Catapult is not activated in this preview. No survey price, receipt or start date is implied. This is not a calling-service integration; results may be added later through a separately approved process."} Only campaign administrators may approve a priced scope; staff may prepare it. No automatic emails or service notifications are sent.</p>
       <p role="status">{message}</p>
       <button className={button} disabled={busy} onClick={() => void run({ op: "list" })}>Load / reload saved service history</button>
       {writable && <>
@@ -148,20 +148,20 @@ export function CampaignServicesPanel({ campaign, onDenied, pirTarget }: { campa
           e.preventDefault(); const data = new FormData(e.currentTarget), get = (key: string) => String(data.get(key) ?? "");
           void run({ op: "prepareSurvey", details: { purpose: get("purpose"), audience: get("audience"), targetResponses: Number(get("target")), contactName: get("contactName"), contactEmail: get("contactEmail"), notes: get("notes") } });
         }}>
-          <h2 className="font-semibold">Prepare a survey / calling scope</h2>
-          <p>First save the questions in Survey Call. This intake retains that exact question set, campaign goal and requested scope. It does not send the donor file, schedule callers or treat existing manual tallies as paid service results.</p>
+          <h2 className="font-semibold">Prepare a survey quote request</h2>
+          <p>First save the questions in Survey Call. This quote request retains that exact question set, campaign goal and requested scope for review. Saving does not contact Catapult, send the donor file, schedule work or treat existing manual tallies as service results.</p>
           <label className="block">Purpose / decisions to inform<textarea className={input} name="purpose" maxLength={3000} required /></label>
           <label className="block">Audience and selection criteria<textarea className={input} name="audience" maxLength={2000} required /></label>
           <label className="block">Requested completed responses<input className={input} name="target" type="number" min={1} max={100000} step={1} required /></label>
           <label className="block">Scope contact<input className={input} name="contactName" maxLength={200} required defaultValue={campaign.info?.contactName ?? ""} /></label>
           <label className="block">Scope contact email<input className={input} name="contactEmail" type="email" maxLength={254} required defaultValue={campaign.info?.contactEmail ?? ""} /></label>
           <label className="block">Timing / constraints / requested deliverables<textarea className={input} name="notes" maxLength={3000} /></label>
-          <button className={button} disabled={busy}>Save survey scope · not dispatched</button>
+          <button className={button} disabled={busy}>Save survey quote request · NOT SENT</button>
         </form>}
       </>}
-      {requests && !requests.some(q => q.intake.kind === drawer) && <p>No saved {drawer === "pir" ? "PIR" : "survey / calling"} service intake for this campaign.</p>}
+      {requests && !requests.some(q => q.intake.kind === drawer) && <p>No saved {drawer === "pir" ? "PIR intake" : "survey quote request"} for this campaign.</p>}
       {requests?.filter(q => q.intake.kind === drawer).map(q => <article key={q.id} className="space-y-2 border-t py-4">
-        <h3 className="font-semibold">{q.intake.kind === "pir" ? `PIR: ${q.intake.person.name}` : "Survey / calling scope"} · {q.status === "prepared" ? "Saved intake · NOT SENT" : q.status}</h3>
+        <h3 className="font-semibold">{q.intake.kind === "pir" ? `PIR: ${q.intake.person.name}` : "Survey quote request"} · {q.status === "prepared" ? "Saved intake · NOT SENT" : q.status}</h3>
         <p>Request {q.id} · prepared by {q.createdBy} · {new Date(q.createdAt).toLocaleDateString("en-US")}.</p>
         {!q.sourceCurrent && <p role="alert" className="text-amber-900">Source identity, campaign goal or questions changed. Original intake retained; prepare a fresh one before service approval or result attachment.</p>}
         <details><summary className="cursor-pointer underline">Review saved identity / scope snapshot</summary>
@@ -174,7 +174,7 @@ export function CampaignServicesPanel({ campaign, onDenied, pirTarget }: { campa
             <p>Notes: {q.intake.details.notes || "Not supplied"}</p>
           </div>
         </details>
-        <p>{q.binding ? "Service organization mapping verified by the service team." : "No verified service organization mapping or current quote. No credit eligibility has been established."}</p>
+        <p>{q.binding ? "Service organization mapping verified by the service team." : q.intake.kind === "pir" ? "No verified service organization mapping or current quote. No credit eligibility has been established." : "No verified Catapult handoff or current survey quote. This saved request has not been sent."}</p>
         {q.quote && <p>Verified quote: ${(q.quote.amountCents / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })}{q.quote.credits !== null ? `, or ${q.quote.credits} eligible existing-service credit(s), subject to the service quote` : ""}. Expires {new Date(q.quote.expiresAt).toLocaleString("en-US")}. No payment has been collected here.</p>}
         {q.status === "quoted" && administrator && <button className={button} disabled={busy || !q.sourceCurrent || !q.quoteDigest} onClick={() => {
           if (window.confirm("Approve this exact saved scope and current quote? This records approval only; it does not send an order, payment or credit spend.")) void run({

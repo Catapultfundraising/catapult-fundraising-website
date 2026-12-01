@@ -12,7 +12,7 @@ const file=path.join(process.cwd(),"components/campaign-services.tsx"),m=new Mod
 m.require=function(name){return name==="lucide-react"?{X:props=>h("svg",props)}:Module.prototype.require.call(this,name)};
 m._compile(ts.transpileModule(fs.readFileSync(file,"utf8"),{fileName:file,compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2017,esModuleInterop:true}}).outputText,file);
 const Panel=m.exports.CampaignServicesPanel;
-const campaign={id:"A",gifts:[],access:{tenantId:"fictional-owner",role:"staff",owner:false},notes:{a:[{date:"2026-11-29",kind:"Call",by:"Fictional staff",note:"Identity supplied by client."}]},constituents:[
+const campaign={id:"A",name:"Fictional campaign",goal:5000000,info:{survey:{questions:[{id:"q1",text:"Fictional saved question?",options:["Yes","No"],multi:false}]}},gifts:[],access:{tenantId:"fictional-owner",role:"staff",owner:false},notes:{a:[{date:"2026-11-29",kind:"Call",by:"Fictional staff",note:"Identity supplied by client."}]},constituents:[
  {cptid:100001,name:"Fictional Anne",recordKey:"a",state:"NV",profile:{city:"Fictional City",addr1:"10 Fictional Way",addr2:"Unit 2",zip:"00000",bizName:"Fictional Employer",bizPos:"Director",interest:"Client-supplied arts interest",board:"No",email:"anne@example.invalid"}},
  {cptid:100002,name:"Fictional Bea",recordKey:"b",state:"CA",profile:{city:"Second City"}}
 ]};
@@ -28,7 +28,7 @@ const saved={id:"fictional-id",intake:{kind:"pir",person:{name:"Fictional Anne"}
 (async()=>{
  await act(async()=>root.render(h(Panel,{...props(campaign),key:"A"})));
  assert.equal(document.querySelectorAll("form").length,0,"no bulky top-of-data forms");assert.equal(dialog(),null);
- assert.ok(button("Request PIR"));assert.ok(button("Request survey / calling"));assert.equal(calls.length,0);
+ assert.ok(button("Request PIR"));assert.ok(button("Request survey quote"));assert.equal(calls.length,0);
  const target={tenantId:"fictional-owner",campaignId:"A",cptid:100001,recordKey:"a",nonce:1};
  await act(async()=>root.render(h(Panel,{...props(campaign),pirTarget:{...target,recordKey:"wrong"},key:"A"})));
  assert.equal(dialog(),null,"mismatched stable identity cannot open an intake");
@@ -79,21 +79,39 @@ const saved={id:"fictional-id",intake:{kind:"pir",person:{name:"Fictional Anne"}
  const staffReturned=new Promise(resolve=>button("Request PIR").addEventListener("focus",resolve,{once:true}));
  await click(document.querySelector('[aria-label="Close service drawer"]'));await staffReturned;
  assert.equal(dialog(),null);assert.equal(document.activeElement===button("Request PIR"),true,"close restores compact control focus");
- await click(button("Request survey / calling"));
+ await click(button("Request survey quote"));
  assert.equal(dialog().dataset.side,"left");assert.equal(document.querySelectorAll("form").length,1);
  assert.ok(document.querySelector('textarea[name="purpose"]'));assert.equal(document.querySelector("select"),null);
  assert.doesNotMatch(dialog().textContent,/PIR: Fictional Anne/,"PIR history excluded from survey drawer");
  assert.doesNotMatch(dialog().textContent,/Prospect Intelligence|PIR pricing|PIR ordering/,"survey language is independent of PIR");
+ assert.match(dialog().textContent,/Catapult survey quote requests/);
+ assert.match(dialog().textContent,/Saved only · NOT SENT/);
+ assert.match(dialog().textContent,/Delivery of quote requests to Catapult is not activated/);
+ assert.match(dialog().textContent,/not a calling-service integration/);
+ assert.doesNotMatch(dialog().textContent,/survey \/ calling|schedule callers|calling dispatch/i);
+ const details={purpose:"Understand the saved campaign priorities",audience:"Fictional supporters only",targetResponses:40,contactName:"Fictional contact",contactEmail:"quote@example.invalid",notes:"Request a timeline and deliverables; no work authorized."};
+ for(const [name,value] of Object.entries({purpose:details.purpose,audience:details.audience,target:details.targetResponses,contactName:details.contactName,contactEmail:details.contactEmail,notes:details.notes}))document.querySelector(`[name="${name}"]`).value=String(value);
+ await act(async()=>document.querySelector("form").dispatchEvent(new Event("submit",{bubbles:true,cancelable:true})));
+ assert.deepEqual(calls[4].body,{op:"prepareSurvey",details,ref:{tenantId:"fictional-owner",id:"B"}},"unchanged saved-intake protocol, no sending/price/result fields");
+ await reply(4,200,{id:"fictional-survey"});
+ assert.equal(calls[5].body.op,"list");
+ const survey={...saved,id:"fictional-survey",intake:{kind:"survey",campaignName:campaign.name,goal:campaign.goal,details,questions:campaign.info.survey.questions}};
+ await reply(5,200,{requests:[saved,survey]});
+ assert.match(dialog().textContent,/Survey quote request · Saved intake · NOT SENT/);
+ assert.match(dialog().textContent,/Fictional saved question\? \(Yes; No\)/,"saved exact question snapshot stays reviewable");
+ assert.match(dialog().textContent,/No verified Catapult handoff or current survey quote/);
+ assert.doesNotMatch(dialog().textContent,/PIR: Fictional Anne/);
  // Radix dispatches close autofocus after unmount; await the actual focus event, not a timer.
- const returned=new Promise(resolve=>button("Request survey / calling").addEventListener("focus",resolve,{once:true}));
+ const returned=new Promise(resolve=>button("Request survey quote").addEventListener("focus",resolve,{once:true}));
  await act(async()=>document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true})));
  await returned;
- assert.equal(dialog(),null,"Escape closes");assert.equal(document.activeElement===button("Request survey / calling"),true,"Escape restores survey control focus");
- await click(button("Request PIR"));await click(button("Cancel saved intake"));
+ assert.equal(dialog(),null,"Escape closes");assert.equal(document.activeElement===button("Request survey quote"),true,"Escape restores survey control focus");
+ await click(button("Request PIR"));await click(button("Load / reload saved service history"));await reply(6,200,{requests:[saved]});
+ await click(button("Cancel saved intake"));
  await act(async()=>root.render(h(Panel,{...props({...campaign,id:"B",access:{...campaign.access,role:"viewer"}}),key:"B-viewer"})));
- await reply(4,403,{error:"Old staff denied"});assert.equal(denied,0,"old scope denial ignored");
+ await reply(7,403,{error:"Old staff denied"});assert.equal(denied,0,"old scope denial ignored");
  assert.equal(dialog(),null);await click(button("PIR history"));assert.equal(document.querySelectorAll("form").length,0);
- await click(button("Load / reload saved service history"));await reply(5,403,{error:"Current viewer removed"});assert.equal(denied,1);
+ await click(button("Load / reload saved service history"));await reply(8,403,{error:"Current viewer removed"});assert.equal(denied,1);
  await act(async()=>root.unmount());assert.equal(dialog(),null);
- console.log("PASS actual services LEFT modal: compact closed state, stable-person handoff/focus/no calls, one form/kind-filtered history, close/Escape/return focus, viewer read-only, exact intake wire, second-fetch/account scope and downgrade/denial guards.");
+ console.log("PASS actual services LEFT modal: quote-only survey copy/unchanged wire/saved snapshot/NOT SENT, compact closed state, stable-person PIR handoff/focus/no calls, kind-filtered history, close/Escape/return focus, viewer read-only, second-fetch/account scope and downgrade/denial guards.");
 })().catch(async e=>{console.error(e);await act(async()=>root.unmount());process.exitCode=1}).finally(()=>dom.window.close());
