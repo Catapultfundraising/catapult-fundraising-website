@@ -20,6 +20,21 @@ export interface Post {
 
 export const POSTS: Post[] = [
 {
+  "slug": "what-to-put-in-a-campaign-solicitors-portfolio",
+  "date": "2026-11-30",
+  "title": "What to Put in a Campaign Solicitor’s Portfolio",
+  "description": "Amy Wiles on the relationship history, proposed ask and clear next steps every campaign solicitor needs before a donor conversation.",
+  "readTime": "9 min read",
+  "image": "/blog/what-to-put-in-a-campaign-solicitors-portfolio/hero-portfolio-review.jpg",
+  "alt": "A professional reviewing printed documents with a pen",
+  "pillars": [
+    "Major Gifts"
+  ],
+  "services": [
+    "capital-campaign"
+  ]
+},
+{
   "slug": "mission-before-recognition",
   "date": "2026-11-18",
   "title": "Mission Before Recognition",
