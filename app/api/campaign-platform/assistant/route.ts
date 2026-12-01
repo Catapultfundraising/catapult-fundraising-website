@@ -40,7 +40,7 @@ export async function POST(req: Request) {
   try { text = await complete(prompt.system, messages,s,ref); } catch { text = null; }
   try{if(ref)await store.access(s,{op:"check",ref});}catch(e){return accessFailure(e);}
   if (prompt.knowledgeUsed.length && !await knowledge.recheck())
-    return NextResponse.json({ error: "Reviewed guidance changed or could not be confirmed. Please try again.", limited: true }, { status: 503, headers: { "cache-control": "no-store" } });
+    return NextResponse.json({ error: "I couldn’t confirm the information for that answer. Please try again.", limited: true }, { status: 503, headers: { "cache-control": "no-store" } });
   // Internal trace only (server log): which guidance topics were used. Never returned to the subscriber.
   console.log(JSON.stringify({ cpAssistant: { tenant: s.tenantId, topics: topics.map((t) => t.topic), website: prompt.websiteUsed.map((c) => ({ id: c.id, url: c.url })), approvedKnowledge: { state: knowledge.state, revision: knowledge.revision, eligible: knowledge.approvedCount, used: prompt.knowledgeUsed.map(c => c.id) }, ai: !!text } }));
   return NextResponse.json({ answer: launchMoneyText(text ?? fallbackAnswer(topics)), limited: !text },{headers:{"cache-control":"no-store"}});

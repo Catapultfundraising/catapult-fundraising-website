@@ -158,7 +158,7 @@ const request=(q,extra={})=>new Request("https://fictional.invalid/api/campaign-
  });
  await test("revocation during AI completion suppresses generated answer with truthful no-store503",async()=>{
   transport=async()=>{active=manifest(artifactBytes,{revokedSources:[candidates[0].source]});return"STALE ANSWER MUST NOT ESCAPE"};
-  const r=await route.POST(request("orchard volunteer preparation"));assert.equal(r.status,503);assert.equal(r.headers.get("cache-control"),"no-store");assert.doesNotMatch(JSON.stringify(await r.json()),/STALE ANSWER/);active=manifest(artifactBytes);
+  const r=await route.POST(request("orchard volunteer preparation"));assert.equal(r.status,503);assert.equal(r.headers.get("cache-control"),"no-store");const body=await r.json();assert.deepEqual(body,{error:"I couldn’t confirm the information for that answer. Please try again.",limited:true});assert.doesNotMatch(JSON.stringify(body),/STALE ANSWER/);active=manifest(artifactBytes);
  });
  await test("existing exact chart answers bypass expanded knowledge/provider",async()=>{
   retrieve=async()=>{throw Error("Exact answer must not retrieve")};transport=async()=>{throw Error("Exact answer must not call provider")};
