@@ -1,4 +1,5 @@
 "use client";
+import { CampaignNarrative } from "@/components/campaign-narrative";
 import { useMemo, useState } from "react";
 import type { Donor } from "@/lib/demo-dashboard/data";
 import type { PlanProps } from "./campaign-planning";
@@ -68,7 +69,7 @@ export function CampaignKitPanel({ donors, ...props }: PlanProps & { donors: Don
       <label className="mt-3 block text-sm">Review/version label<input disabled={readOnly} className={input} maxLength={160} placeholder="e.g. Board review, revised goal" value={label} onChange={e=>setLabel(e.target.value)}/></label>
       <button className={`${button} mt-3`} disabled={readOnly} onClick={()=>{onInfo(recordKitVersion(info,goal,label,crypto.randomUUID(),new Date().toISOString()));setLabel("");setNotice("Reviewed kit version added. Check the account save status above before leaving.");}}>Record review and kit version</button>
       {notice&&<p role="status" className="mt-3 text-sm">{notice}</p>}
-      <div className="mt-4 space-y-3">{kit.versions.slice().reverse().map(v=><details key={v.id} className="rounded border p-3"><summary className="cursor-pointer text-sm">{v.label} · {v.at}</summary><p className="my-2 text-sm">Goal at review: {launchMoney(v.source.goal)}. Current goal and money will not be restored.</p>{v.caseDoc.sections.map((s,i)=><div key={i} className="my-3 text-sm"><b>{s.heading}</b>{s.paras.map((p,j)=><p key={j} className="my-2">{p}</p>)}</div>)}<button disabled={readOnly} className={button} onClick={()=>{if(window.confirm("Restore this version's case text only? Current facts, goal and money stay unchanged. Record the current version first if you want to retain its text.")){onInfo(restoreVersionCase(recordKitVersion(info,goal,"Before restoring earlier case text",crypto.randomUUID(),new Date().toISOString()),v));setNotice("Prior case text restored; current text was retained in a new version. Check save status.");}}}>Restore this case text only</button></details>)}</div>
+      <div className="mt-4 space-y-3">{kit.versions.slice().reverse().map(v=><details key={v.id} className="rounded border p-3"><summary className="cursor-pointer text-sm">{v.label} · {v.at}</summary><p className="my-2 text-sm">Goal at review: {launchMoney(v.source.goal)}. Current goal and money will not be restored.</p><CampaignNarrative sections={v.caseDoc.sections} /><button disabled={readOnly} className={button} onClick={()=>{if(window.confirm("Restore this version's case text only? Current facts, goal and money stay unchanged. Record the current version first if you want to retain its text.")){onInfo(restoreVersionCase(recordKitVersion(info,goal,"Before restoring earlier case text",crypto.randomUUID(),new Date().toISOString()),v));setNotice("Prior case text restored; current text was retained in a new version. Check save status.");}}}>Restore this case text only</button></details>)}</div>
     </section>
   </div>;
 }

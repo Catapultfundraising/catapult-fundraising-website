@@ -6,6 +6,7 @@ import { summarizeGiftChartRows } from "@/lib/gift-chart-report-data";
 import { clientBrand, POWERED_BY, safeColor, safeLogo } from "./onboarding";
 import { contrastInk, logoDimensions } from "./report-brand";
 import { KIT_REVIEW_NOTICE } from "./campaign-kit";
+import { narrativeParagraphs } from "./narrative-paragraphs";
 import { launchMoney, launchMoneyText } from "./us-currency";
 
 /** Pure, editable Word presentation. Callers retain download authorization and data ownership. */
@@ -16,11 +17,12 @@ export async function createWordReport(brand: ExportBrand) {
   let landscape = false;
   const text = (value: string | number) => launchMoneyText(String(value));
   const para = (value: string, small = false) => new d.Paragraph({
-    spacing: { after: 180, line: 320, lineRule: d.LineRuleType.AUTO },
+    alignment: d.AlignmentType.LEFT,
+    spacing: { after: 180, line: 360, lineRule: d.LineRuleType.AUTO },
     children: text(value).split(/\r?\n/).map((line, i) => new d.TextRun({ text: line, ...(i ? { break: 1 } : {}), size: small ? 17 : 22 })),
   });
   const api = {
-    paragraph(value: string, small = false) { children.push(para(value, small)); },
+    paragraph(value: string, small = false) { for (const part of narrativeParagraphs(value)) children.push(para(part, small)); },
     heading(value: string) {
       children.push(new d.Paragraph({ heading: d.HeadingLevel.HEADING_2, keepNext: true,
         spacing: { before: 280, after: 120, line: 276, lineRule: d.LineRuleType.AUTO },

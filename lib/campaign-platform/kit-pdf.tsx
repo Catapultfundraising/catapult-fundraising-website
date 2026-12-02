@@ -1,4 +1,5 @@
 import React from "react";
+import { narrativeParagraphs } from "./narrative-paragraphs";
 import { Document, Page, Text, View, Font, pdf } from "@react-pdf/renderer";
 import type { CampaignInfo } from "./campaign-info";
 import { type CampaignKit, KIT_REVIEW_NOTICE, nextActionRows } from "./campaign-kit";
@@ -15,14 +16,14 @@ export async function kitPdfBlob(info: CampaignInfo, kit: CampaignKit, edition: 
   const presentation = { logo: brand.logo, primary: brand.primary, accent: brand.accent, attribution: POWERED_BY };
   const notice = <Text style={[bs.footnote, { marginBottom: 14 }]}>{KIT_REVIEW_NOTICE}</Text>;
   const header = (title: string) => <><BrandHeader client={brand.org} presentation={presentation} /><Text style={[bs.eyebrow, { color: brand.accent }]}>{brand.campaign || "Campaign planning"}</Text><Text style={[bs.title, { color: brand.primary }]}>{launchMoneyText(title)}</Text><Text style={[bs.meta, { marginBottom: 8 }]}>{preparedOn()} · Draft for review</Text></>;
-  const paragraph = { fontSize: 10.5, lineHeight: 1.5, marginBottom: 10 };
+  const paragraph = { fontSize: 10.5, lineHeight: 1.5, marginBottom: 10, textAlign: "left" as const };
   const casePage = <Page style={bs.page} size="LETTER">{header(kit.caseDoc.title)}{notice}
     {kit.staleCase && <Text style={[bs.intro, { marginBottom: 12 }]}>Source facts have changed. The saved case text has been preserved and needs review.</Text>}
-    {kit.caseDoc.sections.map((s,i) => <View key={i}>{s.heading && <Text minPresenceAhead={36} style={[bs.section, { color: brand.primary }]}>{s.heading}</Text>}{s.paras.map((p,j) => <Text key={j} orphans={3} widows={3} style={paragraph}>{launchMoneyText(p)}</Text>)}</View>)}
+    {kit.caseDoc.sections.map((s,i) => <View key={i}>{s.heading && <Text minPresenceAhead={36} style={[bs.section, { color: brand.primary }]}>{s.heading}</Text>}{s.paras.flatMap(narrativeParagraphs).map((p,j) => <Text key={j} orphans={3} widows={3} style={paragraph}>{launchMoneyText(p)}</Text>)}</View>)}
     <BrandFooter presentation={presentation} />
   </Page>;
   const faqPage = <Page style={bs.page} size="LETTER">{header("Frequently asked questions")}{notice}
-    {kit.faq.map((f,i) => <View key={i}><Text minPresenceAhead={36} style={[bs.section, { color: brand.primary }]}>{f.q}</Text><Text orphans={3} widows={3} style={paragraph}>{f.a}</Text></View>)}<BrandFooter presentation={presentation} />
+    {kit.faq.map((f,i) => <View key={i}><Text minPresenceAhead={36} style={[bs.section, { color: brand.primary }]}>{f.q}</Text>{narrativeParagraphs(f.a).map((p,j) => <Text key={j} orphans={3} widows={3} style={paragraph}>{p}</Text>)}</View>)}<BrandFooter presentation={presentation} />
   </Page>;
   const coverageHeads = ["Gift level", "Full-plan gifts", "Full-plan prospects", "Committed people", "Open prospects"];
   return pdf(<Document title={`${brand.org} - ${edition === "board" ? "Board campaign kit" : edition === "case" ? "Case summary" : "FAQs"}`} author={brand.org}>

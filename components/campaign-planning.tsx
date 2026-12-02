@@ -1,5 +1,6 @@
 "use client";
 // Campaign planning kit panels for the client dashboard: campaign info, case + FAQ, survey call, website.
+import { CampaignNarrative } from "@/components/campaign-narrative";
 import { NarrativeEditor, WebsitePhotos } from "@/components/campaign-narrative-editor";
 import { authorizeCampaignDownload } from "@/lib/campaign-platform/client-access";
 import { parseNamingInventory, setupOf } from "@/lib/campaign-platform/onboarding";
@@ -90,13 +91,13 @@ export function CaseFaqPanel({ readOnly = false, info, goal, onInfo, campaignId,
         <p role="note" className="my-3 text-xs leading-5">{KIT_REVIEW_NOTICE}</p>
         <p className="mb-3 text-sm text-[rgb(var(--ink))]/65">{flags ? `${flags} item${flags > 1 ? "s" : ""} still marked [ADD: ...]. Fill them on the Campaign Info tab.` : "No open items."} Review every claim before it goes to a donor. You approve all facts, and your own counsel reviews gift language.</p>
         <NarrativeEditor kind="case" {...{info, goal, onInfo, readOnly, campaignId, ownerTenant}} />
-        {cs.sections.map((s, n) => <div key={n}>{s.heading && <h3 className="mt-4 font-semibold text-[rgb(var(--navy))]">{s.heading}</h3>}{s.paras.map((p, j) => <p key={j} className={`mt-3 max-w-prose text-[15px] leading-7 ${p.includes("[ADD:") ? "text-amber-800" : ""}`}>{p}</p>)}</div>)}
+        <CampaignNarrative sections={cs.sections} />
       </section>
       <section className={card}>
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold text-[rgb(var(--navy))]">Frequently asked questions</h2>
           <div className="flex gap-2"><button type="button" className={btn2} onClick={() => save(`${fname(info.orgName)}-FAQs.pdf`, import("@/lib/campaign-platform/kit-pdf").then(m => m.kitPdfBlob(info, campaignKit(info, goal, donors), "faq")))}>Download PDF</button><button type="button" className={btn} onClick={() => save(`${fname(info.orgName)}-FAQs.docx`, import("@/lib/campaign-platform/kit-word").then(m => m.kitWordBlob(info, campaignKit(info, goal, donors), "faq")))}>Download Word</button></div></div>
         <p role="note" className="my-3 text-xs leading-5">{KIT_REVIEW_NOTICE}</p>
-        {faq.map((f: Faq, n) => <div key={n} className="mt-3 text-sm"><p className="font-semibold">{f.q}</p><p className={f.a.includes("[ADD:") ? "text-amber-800" : ""}>{f.a}</p></div>)}
+        <CampaignNarrative sections={faq.map((f: Faq) => ({ heading: f.q, paras: [f.a] }))} />
         <div className="mt-5 grid gap-2 md:grid-cols-[1fr_1fr_auto]"><input disabled={readOnly} className={inp} placeholder="Add your own question" value={q} onChange={(e) => setQ(e.target.value)} /><input disabled={readOnly} className={inp} placeholder="Answer" value={a} onChange={(e) => setA(e.target.value)} /><button type="button" className={btn2} disabled={readOnly || !q.trim() || !a.trim()} onClick={() => { onInfo({ ...info, extraFaqs: [...info.extraFaqs, { q, a }] }); setQ(""); setA(""); }}>Add</button></div>
       </section>
       {chart && <p className="text-xs text-[rgb(var(--ink))]/55">The gift-count answer uses your goal-sized gift chart ({usd(goal)}).</p>}
