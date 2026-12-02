@@ -19,7 +19,7 @@ test("context comes only from the given campaign and handles none", () => {
 });
 test("history validation and fallback", () => {
   assert.equal(cleanHistory([]), null); assert.equal(cleanHistory([{ role: "assistant", content: "x" }]), null);
-  assert.equal(cleanHistory([{ role: "system", content: "x" }, { role: "user", content: "q" }])!.length, 1);
+  assert.equal(cleanHistory([{ role: "system", content: "x" }, { role: "user", content: "q" }]), null);
   assert.match(fallbackAnswer([]), /temporarily unavailable/);
 });
 

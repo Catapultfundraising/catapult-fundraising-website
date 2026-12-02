@@ -11,7 +11,8 @@ import { seatGiftChart } from "@/lib/demo-dashboard/gift-chart-seating";
 import { withInfo, usd } from "./campaign-info";
 
 export type Topic = { topic: string; title: string; summary: string; points: string[]; qa: { q: string; a: string }[] };
-export type ChatMsg = { role: "user" | "assistant"; content: string };
+export type { ChatMsg } from "./assistant-protocol";
+export { cleanHistory } from "./assistant-protocol";
 export const TOPICS = GUIDANCE as Topic[];
 
 const STOP = new Set("a an and are as at be but by can do does for from how i if in is it my of on or our should so that the their there this to we what when where which who why will with you your".split(" "));
@@ -96,13 +97,4 @@ export function fallbackAnswer(topics: Topic[]): string {
   if (!topics.length) return "CAT's AI is temporarily unavailable for that question. Please try again shortly, or ask a more specific fundraising question.";
   const t = topics[0];
   return `${t.summary}\n\n${t.points.slice(0, 6).map((p) => `- ${p}`).join("\n")}`;
-}
-
-/** Validate and trim the chat history sent from the browser. */
-export function cleanHistory(raw: unknown): ChatMsg[] | null {
-  if (!Array.isArray(raw) || !raw.length) return null;
-  const msgs = raw.slice(-10).map((m) => (m && typeof m === "object" ? (m as Record<string, unknown>) : {}))
-    .filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && (m.content as string).trim())
-    .map((m) => ({ role: m.role as ChatMsg["role"], content: (m.content as string).slice(0, 4000) }));
-  return msgs.length && msgs[msgs.length - 1].role === "user" ? msgs : null;
 }

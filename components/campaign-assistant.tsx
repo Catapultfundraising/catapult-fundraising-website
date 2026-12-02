@@ -1,4 +1,5 @@
 "use client";
+import { packAssistantRequest } from "@/lib/campaign-platform/assistant-protocol";
 import { launchMoneyText } from "@/lib/campaign-platform/us-currency";
 // One Campaign Studio companion, mounted above screen/tab content. Conversation
 // stays in memory while the drawer closes, and is discarded on account/campaign change.
@@ -26,11 +27,11 @@ function Answer({ text }: { text: string }) {
 /** The prefix and tuple encoding avoid sibling-key and concatenation collisions.
  * No email/account identifier is sent to the assistant API; its session is authoritative.
  */
-export function CampaignEdge({ accountKey, campaignId, ownerTenant, onDenied }: { accountKey: string | null; campaignId?: string; ownerTenant?: string; onDenied?:()=>void }) {
-  return <EdgeConversation key={`edge:${JSON.stringify([accountKey, ownerTenant??null, campaignId ?? null])}`} signedIn={!!accountKey} campaignId={campaignId} ownerTenant={ownerTenant} onDenied={onDenied} />;
+export function CampaignEdge({ accountKey, campaignId, ownerTenant, onDenied, onSignInRequested }: { accountKey: string | null; campaignId?: string; ownerTenant?: string; onDenied?:()=>void; onSignInRequested?:()=>void }) {
+  return <EdgeConversation key={`edge:${JSON.stringify([accountKey, ownerTenant??null, campaignId ?? null])}`} signedIn={!!accountKey} campaignId={campaignId} ownerTenant={ownerTenant} onDenied={onDenied} onSignInRequested={onSignInRequested} />;
 }
 
-function EdgeConversation({ campaignId, signedIn, ownerTenant, onDenied }: { campaignId?: string; signedIn: boolean; ownerTenant?:string;onDenied?:()=>void }) {
+function EdgeConversation({ campaignId, signedIn, ownerTenant, onDenied, onSignInRequested }: { campaignId?: string; signedIn: boolean; ownerTenant?:string;onDenied?:()=>void;onSignInRequested?:()=>void }) {
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [q, setQ] = useState("");
@@ -62,13 +63,15 @@ function EdgeConversation({ campaignId, signedIn, ownerTenant, onDenied }: { cam
   async function ask(text: string) {
     const t = text.trim();
     if (!signedIn || !t || request.current) return;
+    const body = packAssistantRequest({ campaignId, ownerTenant, messages: [...msgs, { role: "user", content: t }] });
+    if (!body) { setErr("Please ask a question of up to 2,000 characters."); return; }
     const controller = new AbortController(); request.current = controller;
     const next = [...msgs, { role: "user" as const, content: t }];
     setMsgs(next); setQ(""); setBusy(true); setErr("");
     try {
       const r = await fetch("/api/campaign-platform/assistant", {
         method: "POST", signal: controller.signal, headers: { "content-type": "application/json" },
-        body: JSON.stringify({ campaignId, ownerTenant, messages: next }),
+        body,
       });
       const j = await r.json().catch(() => ({}));
       if (request.current !== controller || controller.signal.aborted) return;
@@ -115,7 +118,7 @@ function EdgeConversation({ campaignId, signedIn, ownerTenant, onDenied }: { cam
           {!signedIn ? <div className="flex-1 space-y-4 p-5">
             <h3 className="font-semibold text-[rgb(var(--navy))]">A little guidance, wherever you are.</h3>
             <p className="text-sm leading-relaxed">Sign in to Ask CAT about campaign planning, your gift chart, or the next step. You can ask general questions before uploading a file.</p>
-            <Dialog.Close asChild><button type="button" onClick={() => { signInFocus.current = true; }} className="min-h-11 bg-[rgb(var(--navy))] px-4 py-2 text-sm font-semibold text-white">Sign in to Ask CAT</button></Dialog.Close>
+            <Dialog.Close asChild><button type="button" onClick={() => { signInFocus.current = true; onSignInRequested?.(); }} className="min-h-11 bg-[rgb(var(--navy))] px-4 py-2 text-sm font-semibold text-white">Sign in to Ask CAT</button></Dialog.Close>
           </div> : <>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">
               {!msgs.length && <div className="mb-5 space-y-3">
