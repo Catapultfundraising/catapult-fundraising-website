@@ -1,4 +1,4 @@
-import type { Plan } from "./semantic";
+import type { Plan, ReadPlan } from "./semantic";
 import { portfolioAsk, portfolioModel, type PortfolioAskRow } from "@/lib/portal-v2/portfolio";
 
 /** Shared terminology, not a new source or a global replacement of "committee". */
@@ -30,16 +30,67 @@ const withoutQuotes = (q: string) => q.replace(/["“][^"”]*["”]|'[^']*'/g, 
 const namedAssignment = (q: string) => {
   // A phrase inside a literal notes search is data, not an assignment request.
   if (!/\bprospects?\b.*\bassigned to\b/i.test(withoutQuotes(q))) return null;
-  const match = /\bprospects?\b.*\bassigned to (?:(?:the |our )?(?:campaign )?(?:committee member|solicitor) )?(.+)$/i.exec(clean(q));
+  const match = /\bprospects?\b.*\bassigned to (?:(?:the |our )?(?:campaign )?(?:committee member|solicitor) )?(.+)$/i.exec(q.trim().replace(/[?.!]+$/, "").trim());
   if (match) match[1] = match[1].replace(/^["“](.*)["”]$|^'(.*)'$/, (_, a, b) => a ?? b);
   return match;
 };
+
+type NamedPortfolioRequest = { kind: "supported"; plan: ReadPlan } | { kind: "blocked"; reason: string } | { kind: "other" };
+const exactEntryReason = "Please clarify the exact saved solicitor entry. That name does not match an entry with current assignments; this does not establish zero-assignment committee membership.";
+/** Complete, intentionally small request grammar. Runs BEFORE planning, never
+ * repairs a model candidate. Unconsumed assignment clauses fail closed. */
+export function namedPortfolioRequest(question: string): NamedPortfolioRequest {
+  const metadata = withoutQuotes(question);
+  if (!/\bprospects?\b.*\bassigned to\b/i.test(metadata) ||
+      /^(?:how\b(?!\s+many)|where\b|what\s+(?:should|are\s+(?:best|good))\b|help\b)/i.test(metadata.trim()))
+    return { kind: "other" };
+  const blocked: NamedPortfolioRequest = { kind: "blocked", reason: "Use a complete named assignment question with one exact saved solicitor entry and no extra conditions. Status, city, giving, selection, extra columns and other clauses cannot be omitted. Quote compound saved labels." };
+  if (question.length > 2000 || /[\u0000-\u001f\u007f]/.test(question)) return blocked;
+  // Strip sentence punctuation only OUTSIDE a quoted literal; preserve all
+  // internal label bytes (including compound role/name strings).
+  const q = question.trim().replace(/[?!.]+$/, "").trim();
+  const m = /^(?:please\s+)?(which prospects are|how many prospects are|(?:list|show)(?: me)?(?: the)? prospects(?: that are)?) assigned to (.+)$/i.exec(q);
+  if (!m) return blocked;
+  let name = m[2].replace(/^(?:(?:the |our )?(?:campaign )?(?:committee member|solicitor) )/i, "");
+  // Collective requests retain their existing assigned=true semantics.
+  if (/^(?:the |our )?(?:campaign committee|committee|solicitors?)$/i.test(name)) return { kind: "other" };
+  const quoted = /^(?:"([^"]+)"|“([^“”]+)”|'([^']+)')$/.exec(name);
+  if (quoted) name = quoted[1] ?? quoted[2] ?? quoted[3];
+  else if (!/^[\p{L}\p{N}][\p{L}\p{N} .'\u2019-]*$/u.test(name) ||
+      /\b(?:and|or|in|with|without|from|for|who|whose|only|except|but|where|having|include|including|sorted|sort|offset|limit|selected|current|this|that|these|those|them|their|the|our|my|all|assigned|capacity|status|giving|email|phone)\b/i.test(name))
+    return blocked;
+  if (!name.trim() || name !== name.trim() || name.length > 160 ||
+      /^(?:them|they|him|her|me|us|everyone|anyone|all|unassigned|needs assignment review)$/i.test(name)) return blocked;
+  return { kind: "supported", plan: {
+    operation: "query", scope: "all", output: /^how many/i.test(m[1]) ? "count" : "rows",
+    fields: ["name", "solicitor", "solicitor2"],
+    groups: [{ mode: "or", filters: [
+      { field: "solicitor", op: "eq", value: name }, { field: "solicitor2", op: "eq", value: name },
+    ] }], sort: [{ field: "name", direction: "asc" }], offset: 0, limit: 25,
+  } };
+}
+
+/** Called on EVERY current read, including signed Confirm without question
+ * prose. Generic text equality folds case, native Portfolio membership does
+ * not: refuse collisions rather than merging distinct exact saved labels. */
+export function solicitorPlanProblem(plan: Plan, index: readonly PortfolioAskRow[]): string | null {
+  if (plan.operation !== "query" && plan.operation !== "details" && plan.operation !== "periodGiving") return null;
+  const names = plan.groups.flatMap(g => g.filters).filter(f => (f.field === "solicitor" || f.field === "solicitor2") && f.op === "eq");
+  if (!names.length) return null;
+  const saved = portfolioModel(index, portfolioAsk).solicitors;
+  for (const f of names) {
+    if (typeof f.value !== "string" || !saved.includes(f.value)) return exactEntryReason;
+    if (saved.filter(name => same(name, String(f.value))).length !== 1)
+      return "Distinct saved solicitor labels differ only by letter case. Please review the exact entries in Portfolio; CAT will not combine them into one portfolio.";
+  }
+  return null;
+}
 
 export function unknownSolicitorProblem(question: string, index: readonly PortfolioAskRow[]): string | null {
   const named = namedAssignment(question);
   if (!named || /^(?:the |our )?(?:campaign committee|committee|solicitors?)$/i.test(named[1])) return null;
   return portfolioModel(index, portfolioAsk).solicitors.some(name => same(name, named[1])) ? null :
-    "Please clarify the exact saved solicitor entry. That name does not match an entry with current assignments; this does not establish zero-assignment committee membership.";
+    exactEntryReason;
 }
 
 export function committeeIntentProblem(plan: Plan, latest: string): string | null {
@@ -60,7 +111,7 @@ export function committeeIntentProblem(plan: Plan, latest: string): string | nul
     return preserves ? null : "Committee-assigned prospects require the effective assigned=true condition. No broader all-prospect query will run.";
   }
   // Exact named portfolio requests, including the existing plain solicitor phrasing.
-  const named = namedAssignment(q);
+  const named = namedAssignment(latest);
   if (named) {
     const name = named[1].trim();
     const preserves = read && read.scope === "all" && read.groups.some(g => g.mode === "or" && g.filters.length === 2 &&
@@ -96,5 +147,5 @@ export function renderSolicitors(client: string, index: readonly PortfolioAskRow
     lines.push(line); size += line.length + 1;
   }
   const total = model.solicitors.length;
-  return `${client.toUpperCase()} · Campaign committee — dashboard solicitors\n\n${total} saved solicitor entries with current assignments; ${model.assigned.length} distinct assigned prospects.\n${lines.length < total ? `Showing ${lines.length} of ${total} entries. Open Portfolio → solicitor summary for the complete list.\n` : ""}${lines.join("\n")}\n\nThese are exact saved labels, which can combine names or roles; the entry count is not a confirmed headcount of individual committee members. People with no current assignments are not established by this view. A prospect can appear under both entries; per-entry counts are not additive.`;
+  return `${client.toUpperCase()} · Campaign committee — dashboard solicitors\n\n${total} saved solicitor entries with current assignments; ${model.assigned.length} distinct assigned prospects.\n\n${lines.length < total ? `Showing ${lines.length} of ${total} entries. Open Portfolio → solicitor summary for the complete list.\n\n` : ""}${lines.join("\n")}\n\nThese are exact saved labels, which can combine names or roles; the entry count is not a confirmed headcount of individual committee members. People with no current assignments are not established by this view. A prospect can appear under both entries; per-entry counts are not additive.`;
 }
