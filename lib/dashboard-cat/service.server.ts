@@ -1,5 +1,6 @@
 import "server-only";
 import {answerDocuments} from "./documents-answer.server";
+import { renderSolicitors, unknownSolicitorProblem, namedPortfolioRequest, solicitorPlanProblem } from "./committee";
 import {documentIntentProblem} from "./documents";
 import { dashboardCoverage } from "./chart";
 import { parsePlan, PLANNER_SYSTEM, executePlan, renderPlan, planIntentProblem, verificationPrompt, identicalPlan, canonicalRelativePeriod } from "./semantic";
@@ -64,7 +65,9 @@ async function answerWithinDeadline(client: PortalClient, body: AssistantRequest
   const planningMessages=body.messages.filter(m=>m.role==="user").slice(-1);
   const framing = intentFraming(planningMessages);
   // Planning sees user intent only: no assistant prose, donor file, credentials or client selector.
-  const planned = await complete(client, `${PLANNER_SYSTEM}\n${clock.context}\nCurrent employee dashboard: ${client.toUpperCase()}. Current selectedRecordId: ${body.recordId ?? "none"}.\n${framing}`,
+  const named = knowledgeOnly ? { kind: "other" as const } : namedPortfolioRequest(question);
+  if (named.kind === "blocked") return {answer:`No dashboard data query was executed. Please clarify: ${named.reason}`,limited:false};
+  const planned = named.kind === "supported" ? JSON.stringify(named.plan) : await complete(client, `${PLANNER_SYSTEM}\n${clock.context}\nCurrent employee dashboard: ${client.toUpperCase()}. Current selectedRecordId: ${body.recordId ?? "none"}.\n${framing}`,
     planningMessages, "plan", planningDeadline);
   const parsed = planned ? parsePlan(planned) : null;
   const plan = parsed ? canonicalRelativePeriod(parsed, question, clock) : null;
@@ -86,7 +89,11 @@ async function answerWithinDeadline(client: PortalClient, body: AssistantRequest
   // The enclosing question deadline already bounds this read; do not add a
   // second independent timer that outlives a cancelled planning request.
   if(plan.operation==="documents")return answerDocuments(client,plan,question,(system,ids)=>complete(client,system,[{role:"user",content:question}],"document",deadline,ids),undefined,Date.now(),deadline);
-  if(isCarriedPlan(plan))return executeCurrentPlan(client,plan,body.recordId,clock);
+  if(plan.operation==="solicitors"){
+    const view = await readCurrentDashboardExportView(client);
+    return {answer:renderSolicitors(client,view.projection.index),limited:false};
+  }
+  if(isCarriedPlan(plan))return executeCurrentPlan(client,plan,body.recordId,clock,question);
   if(plan.operation==="progress"||plan.operation==="coverage")return executeCurrentPlan(client,{operation:plan.operation},body.recordId,clock);
   return answerKnowledge(client,body,question,deadline);
 }
@@ -98,14 +105,20 @@ export async function executeDashboardPlan(client:PortalClient,plan:CarriedPlan|
   try{return await Promise.race([executeCurrentPlan(client,plan,recordId,clock),new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(Error("CAT read deadline")),50_000);})]);}
   finally{if(timer)clearTimeout(timer);}
 }
-async function executeCurrentPlan(client:PortalClient,plan:CarriedPlan|{operation:"progress"|"coverage"},recordId:number|undefined,clock:ReturnType<typeof trustedPeriodClock>):Promise<ServerAnswer>{
+async function executeCurrentPlan(client:PortalClient,plan:CarriedPlan|{operation:"progress"|"coverage"},recordId:number|undefined,clock:ReturnType<typeof trustedPeriodClock>,question?:string):Promise<ServerAnswer>{
   if (plan.operation === "periodGiving") {
     const view = await readCurrentDashboardExportView(client);
+    const solicitorProblem = solicitorPlanProblem(plan,view.projection.index);
+    if (solicitorProblem) return {answer:solicitorProblem,limited:false};
     const result = executePeriodGiving(client, plan, view, buildReportRows(view.data,view.state,view.tracking), clock, recordId, pvasCanonicalEnabled(client));
     return { answer: renderPeriodGiving(client,plan,result), limited: false,...(!("unavailable" in result)&&!("clarify" in result)?{verifiedIntent:freezeCarriedPlan(client,plan,clock)??undefined}:{}) };
   }
   if (plan.operation === "query" || plan.operation === "details") {
     const view = await readCurrentDashboardExportView(client);
+    const solicitorProblem = solicitorPlanProblem(plan,view.projection.index);
+    if (solicitorProblem) return {answer:solicitorProblem,limited:false};
+    const unknownSolicitor = question ? unknownSolicitorProblem(question,view.projection.index) : null;
+    if (unknownSolicitor) return {answer:unknownSolicitor,limited:false};
     const result = executePlan(plan, buildReportRows(view.data, view.state, view.tracking), recordId);
     return { answer: renderPlan(client, plan, result, view.data.asOf), limited: false,...(!("clarify" in result)?{verifiedIntent:plan}:{}) };
   }
