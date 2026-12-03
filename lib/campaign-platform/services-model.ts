@@ -21,7 +21,8 @@ export type ServiceRequest = {
   // Optional for byte-compatible legacy sidecars. Mail acceptance is not a quote or service result.
   surveyEmail?: SurveyEmail;
 };
-type Registry = { kind: "launch-services-v1"; version: 1; tenantId: string; campaignId: string; revision: number; requests: ServiceRequest[]; websiteReviews?: WebsiteReviews };
+export type ServiceRegistry = { kind: "launch-services-v1"; version: 1; tenantId: string; campaignId: string; revision: number; requests: ServiceRequest[]; websiteReviews?: WebsiteReviews };
+type Registry = ServiceRegistry;
 export type ServicesCommand =
   | { op: "requestWebsiteAddress"; ref: CampaignRef; kind: WebsiteAddressRequest["kind"]; value: string; requestId: string; expectedRevision: number }
   | { op: "rehearseWebsitePublication"; ref: CampaignRef; id: string; sha256: string; sourceDigest: string; addressRequestId: string; requestId: string; expectedRevision: number; confirmed: boolean }
@@ -102,6 +103,8 @@ function parse(raw: string | null, ref: CampaignRef): Registry {
     return r;
   } catch { return fail("unavailable", "Service history needs review. No request, charge or status was reset."); }
 }
+/** Shared strict reader for the source-only hosting projection; no new persistence or route. */
+export const parseServiceRegistry = parse;
 export class CampaignServices {
   constructor(private access: CampaignAccess, private port: AccessPort, private now = () => Date.now()) {}
   private async snapshot(s: Principal, ref: CampaignRef, mode: "read" | "edit" | "admin" = "read") {

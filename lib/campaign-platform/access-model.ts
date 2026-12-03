@@ -8,10 +8,13 @@ type Member = { email: string; role: CampaignRole | null; version: number };
 type Invite = { id: string; email: string; role: CampaignRole; hash: string; expiresAt: number; memberVersion: number; usedAt: number | null; revokedAt: number | null };
 type AccessState = { kind: "launch-access-v1"; version: 1; tenantId: string; campaignId: string; revision: number; members: Member[]; invites: Invite[]; screening?:true; services?:true; screeningTest?:string };
 export type AccessCommit = { actor: Principal; ref: CampaignRef; expected: string | null; next?: string; body?: string; name?: string; creating?: boolean;
- expectedBody?:string|null; screening?:{expected:string|null;next:string}; services?:{expected:string|null;next:string}; testBudget?:{expected:string|null;next:string} };
+ expectedBody?:string|null; screening?:{expected:string|null;next:string}; services?:{expected:string|null;next:string}; testBudget?:{expected:string|null;next:string};
+ hosting?:{expected:string|null;next:string} };
 // One physical-store test ledger, not a replaceable campaign/config counter.
 // Reserved prefix excludes it from every ordinary campaign API/list/context.
 export const screeningTestBudgetRef:CampaignRef={tenantId:"cp-screening-test",id:"cp-screen-test-budget-v1"};
+// New closed hosting authority; no ordinary campaign command can address this reserved row.
+export const hostingRegistryRef:CampaignRef={tenantId:"cp-hosting-registry",id:"cp-services-hosting-v1"};
 export interface AccessPort { account(email: string): Promise<Principal | null>; owner(tenantId: string): Promise<Principal | null>; read(ref: CampaignRef): Promise<string | null>; owned(tenantId: string): Promise<{ id: string; body: string }[]>; controls(): Promise<{ tenantId: string; id: string; body: string }[]>; commit(c: AccessCommit): Promise<void> }
 export class AccessError extends Error { constructor(public code: "denied" | "invalid" | "conflict" | "expired" | "unavailable" | "not-found", message: string) { super(message); } }
 export const accessStatus = (e: unknown) => e instanceof AccessError ? ({denied:403,invalid:400,conflict:409,expired:410,unavailable:503,"not-found":404}[e.code]) : 503;
