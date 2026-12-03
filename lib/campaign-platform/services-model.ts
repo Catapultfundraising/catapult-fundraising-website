@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { AccessError, CampaignAccess, parseAccess, type AccessPort, type CampaignRef, type Principal } from "./access-model";
 import { pirSource, surveySource, serviceDigest, serviceSourceCurrent, validServiceIntake, type ServiceIntake } from "./services-source";
 import { surveyEmailDraft, surveyEmailIdentity, validSurveyEmail, type SurveyEmail } from "./survey-email";
+import { validWebsiteReviews, validWebsiteArtifact, websiteSourceDigest, WEBSITE_HISTORY_MAX_BYTES, type WebsiteReviews, type WebsiteSnapshot } from "./website-review";
 export type ServiceStatus = "prepared" | "quoted" | "authorized" | "sending" | "recovery-required" | "processing" | "in-review" | "delivered" | "cancelled";
 export type ServiceBinding = { service: "prospect-intelligence" | "catapult-surveys"; organizationId: string; verifiedBy: string; verifiedAt: number; proofRef: string };
 export type ServiceQuote = { id: string; catalogRevision: string; amountCents: number; credits: number | null; currency: "USD"; scopeDigest: string; expiresAt: number };
@@ -19,8 +20,12 @@ export type ServiceRequest = {
   // Optional for byte-compatible legacy sidecars. Mail acceptance is not a quote or service result.
   surveyEmail?: SurveyEmail;
 };
-type Registry = { kind: "launch-services-v1"; version: 1; tenantId: string; campaignId: string; revision: number; requests: ServiceRequest[] };
+type Registry = { kind: "launch-services-v1"; version: 1; tenantId: string; campaignId: string; revision: number; requests: ServiceRequest[]; websiteReviews?: WebsiteReviews };
 export type ServicesCommand =
+  | { op: "listWebsiteReviews"; ref: CampaignRef }
+  // Server-rendered protected transport only. The browser facade never accepts artifact HTML.
+  | { op: "reviewWebsiteSnapshot"; ref: CampaignRef; sourceDigest: string; artifact: Pick<WebsiteSnapshot, "renderer" | "html" | "sha256" | "bytes">; requestId: string; expectedRevision: number; confirmed: boolean }
+  | { op: "withdrawWebsiteReview"; ref: CampaignRef; id: string; sha256: string; reason: string; expectedRevision: number }
   | { op: "list"; ref: CampaignRef }
   | { op: "preparePir"; ref: CampaignRef; cptid: number; details: import("./services-source").PirDetails }
   | { op: "prepareSurvey"; ref: CampaignRef; details: import("./services-source").SurveyDetails }
@@ -65,8 +70,9 @@ function parse(raw: string | null, ref: CampaignRef): Registry {
   if (raw === null) return { kind: "launch-services-v1", version: 1, tenantId: ref.tenantId, campaignId: ref.id, revision: 0, requests: [] };
   try {
     const r = JSON.parse(raw) as Registry;
-    if (!r || !exact(r, ["kind", "version", "tenantId", "campaignId", "revision", "requests"]) || r.kind !== "launch-services-v1" || r.version !== 1 ||
+    if (!r || !exact(r, ["kind", "version", "tenantId", "campaignId", "revision", "requests", ...(Object.prototype.hasOwnProperty.call(r, "websiteReviews") ? ["websiteReviews"] : [])]) || r.kind !== "launch-services-v1" || r.version !== 1 ||
         r.tenantId !== ref.tenantId || r.campaignId !== ref.id || !integer(r.revision) || !Array.isArray(r.requests) || r.requests.length > 5000) throw 0;
+    if (r.websiteReviews !== undefined && !validWebsiteReviews(r.websiteReviews)) throw 0;
     const ids = new Set<string>();
     for (const q of r.requests) {
       if (!q || !exact(q, ["id", "intake", "sourceDigest", "scopeDigest", "createdAt", "createdBy", "status", "binding", "quote", "approval", "dispatch", "externalOrderId", "eventIds", "result", "cancelledBy", ...(Object.prototype.hasOwnProperty.call(q, "surveyEmail") ? ["surveyEmail"] : [])]) ||
@@ -116,6 +122,52 @@ export class CampaignServices {
   }
   private current(x: Awaited<ReturnType<CampaignServices["snapshot"]>>, q: ServiceRequest) {
     if (!serviceSourceCurrent(x.body!, q.intake, q.sourceDigest)) fail("conflict", "Saved identity, campaign goal or survey questions changed. Prepare a fresh intake; the original history was retained.");
+  }
+  async listWebsiteReviews(s: Principal, ref: CampaignRef) {
+    const x = await this.snapshot(s, ref, "admin"), reviews = x.registry.websiteReviews ?? { snapshots: [], withdrawals: [] };
+    const sourceDigest = websiteSourceDigest(x.body!);
+    return { revision: x.registry.revision, sourceDigest, notice: "Private review only. No hosted URL or publication exists.",
+      snapshots: reviews.snapshots.map(({ html: _html, requestId: _requestId, ...metadata }) => ({
+        ...metadata, sourceCurrent: metadata.sourceDigest === sourceDigest,
+        withdrawal: reviews.withdrawals.find(w => w.id === metadata.id) ?? null,
+      })) };
+  }
+  async reviewWebsiteSnapshot(s: Principal, c: Extract<ServicesCommand, { op: "reviewWebsiteSnapshot" }>) {
+    const x = await this.snapshot(s, c.ref, "admin");
+    if (c.confirmed !== true || !hex(c.requestId) || !hex(c.sourceDigest) || !integer(c.expectedRevision) || !validWebsiteArtifact(c.artifact))
+      fail("invalid", "Confirm an exact server-rendered private review snapshot.");
+    if (websiteSourceDigest(x.body!) !== c.sourceDigest) fail("conflict", "Saved campaign changed. Review the current saved page again.");
+    const reviews = x.registry.websiteReviews ?? { snapshots: [], withdrawals: [] };
+    const existing = reviews.snapshots.find(q => q.requestId === c.requestId);
+    if (existing) {
+      if (existing.sourceDigest !== c.sourceDigest || existing.sha256 !== c.artifact.sha256)
+        fail("conflict", "Review request ID was reused with changed source or content.");
+      return { id: existing.id, sha256: existing.sha256, existing: true, privateOnly: true };
+    }
+    if (x.registry.revision !== c.expectedRevision) fail("conflict", "Private history changed. Reload and review before retrying.");
+    if (reviews.snapshots.length >= 1000 || reviews.snapshots.reduce((n, q) => n + q.bytes, c.artifact.bytes) > WEBSITE_HISTORY_MAX_BYTES)
+      fail("unavailable", "Private review history reached its technical safety limit. No history was removed.");
+    const q: WebsiteSnapshot = { id: randomBytes(10).toString("hex"), requestId: c.requestId, sourceDigest: c.sourceDigest,
+      ...c.artifact, reviewedBy: x.actor.email, reviewedAt: this.now() };
+    reviews.snapshots.push(q); x.registry.websiteReviews = reviews; await this.commit(x, c.ref);
+    return { id: q.id, sha256: q.sha256, existing: false, privateOnly: true };
+  }
+  async withdrawWebsiteReview(s: Principal, c: Extract<ServicesCommand, { op: "withdrawWebsiteReview" }>) {
+    const x = await this.snapshot(s, c.ref, "admin"), reviews = x.registry.websiteReviews;
+    if (!hex(c.id, 20) || !hex(c.sha256) || !integer(c.expectedRevision) || typeof c.reason !== "string" ||
+      !c.reason.trim() || c.reason.length > 300 || /[\u0000-\u001f\u007f]/.test(c.reason)) fail("invalid", "Identify the exact private review and withdrawal reason.");
+    const q = reviews?.snapshots.find(q => q.id === c.id);
+    if (!q) fail("not-found", "Private website review not found.");
+    if (q.sha256 !== c.sha256) fail("conflict", "Review identity changed.");
+    const existing = reviews!.withdrawals.find(w => w.id === c.id);
+    if (existing) {
+      if (existing.reason !== c.reason.trim()) fail("conflict", "Withdrawal was already recorded with a different reason.");
+      return { id: q.id, withdrawn: true, existing: true, privateOnly: true };
+    }
+    if (x.registry.revision !== c.expectedRevision) fail("conflict", "Private history changed. Reload before withdrawal.");
+    reviews!.withdrawals.push({ id: q.id, by: x.actor.email, at: this.now(), reason: c.reason.trim() });
+    await this.commit(x, c.ref);
+    return { id: q.id, withdrawn: true, existing: false, privateOnly: true };
   }
   async list(s: Principal, ref: CampaignRef) {
     const x = await this.snapshot(s, ref);
@@ -255,10 +307,15 @@ export class CampaignServices {
 }
 export async function runServices(service: CampaignServices, s: Principal, c: ServicesCommand): Promise<unknown> {
   if (!c || typeof c !== "object") fail("invalid", "Invalid service request.");
-  const fields = { list: ["op", "ref"], preparePir: ["op", "ref", "cptid", "details"], prepareSurvey: ["op", "ref", "details"],
+  const fields = { listWebsiteReviews: ["op", "ref"], reviewWebsiteSnapshot: ["op", "ref", "sourceDigest", "artifact", "requestId", "expectedRevision", "confirmed"],
+    withdrawWebsiteReview: ["op", "ref", "id", "sha256", "reason", "expectedRevision"],
+    list: ["op", "ref"], preparePir: ["op", "ref", "cptid", "details"], prepareSurvey: ["op", "ref", "details"],
     cancel: ["op", "ref", "id"], prepareSurveyEmail: ["op", "ref", "id", "scopeDigest", "confirmed"], authorize: ["op", "ref", "id", "quoteDigest", "scopeDigest", "confirmed"] };
   if (!Object.prototype.hasOwnProperty.call(fields, c.op) || !exact(c, fields[c.op as keyof typeof fields])) fail("invalid", "Invalid service operation or fields.");
   switch (c.op) {
+    case "listWebsiteReviews": return service.listWebsiteReviews(s, c.ref);
+    case "reviewWebsiteSnapshot": return service.reviewWebsiteSnapshot(s, c);
+    case "withdrawWebsiteReview": return service.withdrawWebsiteReview(s, c);
     case "list": return service.list(s, c.ref);
     case "preparePir": return service.prepare(s, c.ref, "pir", c.details, c.cptid);
     case "prepareSurvey": return service.prepare(s, c.ref, "survey", c.details);
