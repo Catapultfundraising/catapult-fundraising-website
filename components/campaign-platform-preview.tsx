@@ -338,6 +338,7 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
       onAssign: (id, patch) => commit(applyEdit(tenant, id, patch)), onNotes: (id, notes) => commit(applyNotes(tenant, id, notes)),
       info: withInfo({ orgName: tenant.name, ...tenant.info }), raised: dash?.raised ?? 0, onInfo: (i) => commit({ ...tenant, info: i }), onGoal: (g) => commit({ ...tenant, goal: g }),
       onAddPerson: (n, x) => commit(addPerson(tenant, n, x)), onAddGift: (d, a, k, dt) => commit(addGift(tenant, d, a, k, dt)),
+      websiteAdministrator: !!who && tenant.access?.role === "administrator", websiteScope: JSON.stringify([who,tenant.access?.tenantId,tenant.id,tenant.access?.role,renderEpoch]), websiteSource: tenant, onWebsiteDenied: () => { if (current(renderTicket)) denyAccess(); },
       campaignId: tenant.id, ownerTenant: tenant.access?.tenantId, signedIn: !!who, readOnly,
       onRequestPir: who && tenant.access && !readOnly ? cptid => {
         if (!current(renderTicket)) return;

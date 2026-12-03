@@ -36,7 +36,7 @@ const num = (n: number) => n.toLocaleString("en-US");
 export interface DashboardData {
   org: string; campaign: string; asOf: string; goal: number; donors: Donor[];
   /** Present only for real client dashboards (tenant-scoped, persisted by the host page). */
-  tenant?: { readOnly?: boolean; onAssign: (cptid: number, patch: { solicitor?: string; solicitor2?: string; ask?: number; stage?: string }) => void; onNotes: (cptid: number, notes: Note[]) => void;
+  tenant?: { websiteAdministrator?: boolean; websiteScope?: string; websiteSource?: object; onWebsiteDenied?: () => void; readOnly?: boolean; onAssign: (cptid: number, patch: { solicitor?: string; solicitor2?: string; ask?: number; stage?: string }) => void; onNotes: (cptid: number, notes: Note[]) => void;
     info?: CampaignInfo; onInfo?: (i: CampaignInfo) => void; onGoal?: (g: number) => void; raised?: number;
     onAddPerson: (name: string, extra: { city?: string; email?: string; ask?: number; solicitor?: string }) => void; onAddGift: (donor: string, amount: number, kind: "gift" | "pledge", date: string | null) => void;
     /** Campaign Studio assistant: the saved campaign id and whether the user is signed in. */
@@ -733,7 +733,7 @@ export function DemoDataDashboard({ data = DEFAULT_DATA }: { data?: DashboardDat
           {tab === "Add + Upload" && (tenant ? <TenantAdd /> : <AddUpload />)}
           {tab === "Prospect Ratings" && <Ratings />}
           {tab === "Campaign Prospects" && <CampaignProspects />}
-          {tenant?.info && tenant.onInfo && tenant.onGoal && (() => { const pp = { donors:data.donors, campaignId:tenant.campaignId, ownerTenant:tenant.ownerTenant, readOnly:tenant.readOnly, info: tenant.info, goal: data.goal, raised: tenant.raised ?? 0, onInfo: tenant.onInfo, onGoal: tenant.onGoal }; return <>
+          {tenant?.info && tenant.onInfo && tenant.onGoal && (() => { const pp = { websiteAdministrator:tenant.websiteAdministrator, websiteScope:tenant.websiteScope, websiteSource:tenant.websiteSource, onWebsiteDenied:tenant.onWebsiteDenied, donors:data.donors, campaignId:tenant.campaignId, ownerTenant:tenant.ownerTenant, readOnly:tenant.readOnly, info: tenant.info, goal: data.goal, raised: tenant.raised ?? 0, onInfo: tenant.onInfo, onGoal: tenant.onGoal }; return <>
             {(tab as string) === "Board Kit" && <CampaignKitPanel key={`kit:${tenant.ownerTenant}/${tenant.campaignId}`} {...pp} />}
             {(tab as string) === "Campaign Info" && <CampaignInfoPanel {...pp} />}{(tab as string) === "Case + FAQ" && <CaseFaqPanel {...pp} />}{(tab as string) === "Survey Call" && <SurveyPanel {...pp} />}{(tab as string) === "Website" && <WebsitePanel {...pp} />}</>; })()}
         </SafeBoundary>

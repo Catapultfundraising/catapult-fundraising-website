@@ -1,5 +1,7 @@
 "use client";
 // Campaign planning kit panels for the client dashboard: campaign info, case + FAQ, survey call, website.
+import { CampaignWebsiteLifecycle } from "@/components/campaign-website-lifecycle";
+import { isolatedWebsitePreview } from "@/lib/campaign-platform/website-lifecycle";
 import { CampaignNarrative } from "@/components/campaign-narrative";
 import { NarrativeEditor, WebsitePhotos } from "@/components/campaign-narrative-editor";
 import { authorizeCampaignDownload } from "@/lib/campaign-platform/client-access";
@@ -11,7 +13,7 @@ import { campaignKit, KIT_REVIEW_NOTICE } from "@/lib/campaign-platform/campaign
 import type { Donor } from "@/lib/demo-dashboard/data";
 import { type CampaignInfo, type Faq, type SurveyQuestion, generateCase, generateFaq, missing, suggestFacts, surveyScript, tally, usd, websiteHtml } from "@/lib/campaign-platform/campaign-info";
 
-export type PlanProps = { donors?: Donor[]; campaignId?: string; ownerTenant?: string; readOnly?: boolean; info: CampaignInfo; goal: number; raised: number; onInfo: (i: CampaignInfo) => void; onGoal: (g: number) => void };
+export type PlanProps = { websiteAdministrator?: boolean; websiteScope?: string; websiteSource?: object; onWebsiteDenied?: () => void; donors?: Donor[]; campaignId?: string; ownerTenant?: string; readOnly?: boolean; info: CampaignInfo; goal: number; raised: number; onInfo: (i: CampaignInfo) => void; onGoal: (g: number) => void };
 
 const card = "rounded-xl border border-[rgb(var(--line))] bg-white p-5";
 const inp = "w-full rounded-md border border-[rgb(var(--line))] px-2 py-1.5 text-sm";
@@ -130,7 +132,7 @@ export function SurveyPanel({ readOnly = false, info, onInfo }: PlanProps) {
   );
 }
 
-export function WebsitePanel({ readOnly = false, info, goal, raised, onInfo, campaignId, ownerTenant }: PlanProps) {
+export function WebsitePanel({ readOnly = false, info, goal, raised, onInfo, campaignId, ownerTenant, websiteAdministrator, websiteScope, websiteSource, onWebsiteDenied }: PlanProps) {
   const thermo = info.websiteSettings?.showThermometer ?? true;
   const layout = websiteLayout(info.websiteSettings?.layout), giving = info.setup?.values.givingUrl ?? "";
   const html = useMemo(() => websiteHtml(info, goal, raised, thermo), [info, goal, raised, thermo]);
@@ -147,7 +149,8 @@ export function WebsitePanel({ readOnly = false, info, goal, raised, onInfo, cam
       <WebsitePhotos {...{info,goal,onInfo,readOnly,campaignId,ownerTenant}} />
       <NarrativeEditor kind="website" {...{info,goal,onInfo,readOnly,campaignId,ownerTenant}} />
       <label className="mb-3 flex items-center gap-2 text-sm"><input disabled={readOnly} type="checkbox" checked={thermo} onChange={(e) => onInfo({ ...info, websiteSettings: { ...info.websiteSettings, showThermometer: e.target.checked } })} /> Show progress bar ({usd(raised)} committed of {usd(goal)})</label>
-      <iframe title="Website preview" sandbox="" srcDoc={html} className="h-[520px] w-full rounded-lg border border-[rgb(var(--line))]" />
+      {websiteSource && <CampaignWebsiteLifecycle key={websiteScope} campaignId={campaignId} ownerTenant={ownerTenant} administrator={websiteAdministrator} scopeKey={websiteScope} source={websiteSource} onDenied={onWebsiteDenied} />}
+      <iframe title="Website preview" sandbox="" referrerPolicy="no-referrer" srcDoc={websiteSource ? isolatedWebsitePreview(html) : html} className="h-[520px] w-full rounded-lg border border-[rgb(var(--line))]" />
     </section>
   );
 }

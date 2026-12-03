@@ -4,6 +4,7 @@ import { AccessError, CampaignAccess, parseAccess, type AccessPort, type Campaig
 import { pirSource, surveySource, serviceDigest, serviceSourceCurrent, validServiceIntake, type ServiceIntake } from "./services-source";
 import { surveyEmailDraft, surveyEmailIdentity, validSurveyEmail, type SurveyEmail } from "./survey-email";
 import { validWebsiteReviews, validWebsiteArtifact, websiteSourceDigest, WEBSITE_HISTORY_MAX_BYTES, type WebsiteReviews, type WebsiteSnapshot } from "./website-review";
+import { validAddressPreference, type WebsiteAddressRequest, type WebsiteRehearsal } from "./website-lifecycle";
 export type ServiceStatus = "prepared" | "quoted" | "authorized" | "sending" | "recovery-required" | "processing" | "in-review" | "delivered" | "cancelled";
 export type ServiceBinding = { service: "prospect-intelligence" | "catapult-surveys"; organizationId: string; verifiedBy: string; verifiedAt: number; proofRef: string };
 export type ServiceQuote = { id: string; catalogRevision: string; amountCents: number; credits: number | null; currency: "USD"; scopeDigest: string; expiresAt: number };
@@ -22,6 +23,8 @@ export type ServiceRequest = {
 };
 type Registry = { kind: "launch-services-v1"; version: 1; tenantId: string; campaignId: string; revision: number; requests: ServiceRequest[]; websiteReviews?: WebsiteReviews };
 export type ServicesCommand =
+  | { op: "requestWebsiteAddress"; ref: CampaignRef; kind: WebsiteAddressRequest["kind"]; value: string; requestId: string; expectedRevision: number }
+  | { op: "rehearseWebsitePublication"; ref: CampaignRef; id: string; sha256: string; sourceDigest: string; addressRequestId: string; requestId: string; expectedRevision: number; confirmed: boolean }
   | { op: "listWebsiteReviews"; ref: CampaignRef }
   // Server-rendered protected transport only. The browser facade never accepts artifact HTML.
   | { op: "reviewWebsiteSnapshot"; ref: CampaignRef; sourceDigest: string; artifact: Pick<WebsiteSnapshot, "renderer" | "html" | "sha256" | "bytes">; requestId: string; expectedRevision: number; confirmed: boolean }
@@ -123,10 +126,47 @@ export class CampaignServices {
   private current(x: Awaited<ReturnType<CampaignServices["snapshot"]>>, q: ServiceRequest) {
     if (!serviceSourceCurrent(x.body!, q.intake, q.sourceDigest)) fail("conflict", "Saved identity, campaign goal or survey questions changed. Prepare a fresh intake; the original history was retained.");
   }
+  async requestWebsiteAddress(s: Principal, c: Extract<ServicesCommand, { op: "requestWebsiteAddress" }>) {
+    const x = await this.snapshot(s, c.ref, "admin");
+    if (!validAddressPreference(c.kind, c.value) || !hex(c.requestId) || !integer(c.expectedRevision)) fail("invalid", "Supply a campaign name or a plain client-owned domain. No address has been reserved.");
+    const reviews = x.registry.websiteReviews ?? { snapshots: [], withdrawals: [] }, addresses = reviews.addresses ?? [];
+    const old = addresses.find(a => a.requestId === c.requestId);
+    if (old) {
+      if (old.kind !== c.kind || old.value !== c.value) fail("conflict", "Address request ID was reused with changed content.");
+      return { id: old.id, existing: true, verification: "pending", reserved: false, privateOnly: true };
+    }
+    if (x.registry.revision !== c.expectedRevision) fail("conflict", "Private history changed. Reload before saving the address request.");
+    if (addresses.length >= 1000) fail("unavailable", "Address history reached its technical safety limit. No history was removed.");
+    const a: WebsiteAddressRequest = { id: randomBytes(10).toString("hex"), requestId: c.requestId, kind: c.kind, value: c.value, by: x.actor.email, at: this.now(), verification: "pending" };
+    reviews.addresses = [...addresses, a]; x.registry.websiteReviews = reviews; await this.commit(x, c.ref);
+    return { id: a.id, existing: false, verification: "pending", reserved: false, privateOnly: true };
+  }
+  async rehearseWebsitePublication(s: Principal, c: Extract<ServicesCommand, { op: "rehearseWebsitePublication" }>) {
+    const x = await this.snapshot(s, c.ref, "admin"), reviews = x.registry.websiteReviews;
+    if (c.confirmed !== true || !hex(c.id, 20) || !hex(c.sha256) || !hex(c.sourceDigest) || !hex(c.addressRequestId, 20) || !hex(c.requestId) || !integer(c.expectedRevision))
+      fail("invalid", "Confirm an exact private publish rehearsal. Public publishing is disabled.");
+    const q = reviews?.snapshots.find(q => q.id === c.id), address = reviews?.addresses?.find(a => a.id === c.addressRequestId);
+    if (!q || !address) fail("not-found", "Exact review or address request not found in this campaign.");
+    if (q.sha256 !== c.sha256 || q.sourceDigest !== c.sourceDigest || websiteSourceDigest(x.body!) !== q.sourceDigest || reviews!.withdrawals.some(w => w.id === q.id))
+      fail("conflict", "Review is stale, withdrawn or changed. Review the saved page again; nothing was published.");
+    const rehearsals = reviews!.rehearsals ?? [], old = rehearsals.find(r => r.requestId === c.requestId);
+    if (old) {
+      if (old.snapshotId !== q.id || old.sha256 !== c.sha256 || old.sourceDigest !== c.sourceDigest || old.addressRequestId !== address.id) fail("conflict", "Rehearsal request ID was reused with changed content.");
+      return { id: old.id, existing: true, visibility: "private-only", publicUrl: null };
+    }
+    if (x.registry.revision !== c.expectedRevision) fail("conflict", "Private history changed. Reload and confirm the rehearsal again.");
+    if (rehearsals.length >= 1000) fail("unavailable", "Rehearsal history reached its technical safety limit. No history was removed.");
+    const a: WebsiteRehearsal = { id: randomBytes(10).toString("hex"), requestId: c.requestId, snapshotId: q.id, sha256: q.sha256, sourceDigest: q.sourceDigest, addressRequestId: address.id, by: x.actor.email, at: this.now(), visibility: "private-only" };
+    reviews!.rehearsals = [...rehearsals, a]; await this.commit(x, c.ref);
+    return { id: a.id, existing: false, visibility: "private-only", publicUrl: null };
+  }
   async listWebsiteReviews(s: Principal, ref: CampaignRef) {
     const x = await this.snapshot(s, ref, "admin"), reviews = x.registry.websiteReviews ?? { snapshots: [], withdrawals: [] };
     const sourceDigest = websiteSourceDigest(x.body!);
     return { revision: x.registry.revision, sourceDigest, notice: "Private review only. No hosted URL or publication exists.",
+      addresses: (reviews.addresses ?? []).map(({ requestId: _key, ...a }) => a),
+      rehearsals: (reviews.rehearsals ?? []).map(({ requestId: _key, ...r }) => ({ ...r, sourceCurrent: r.sourceDigest === sourceDigest, withdrawn: reviews.withdrawals.some(w => w.id === r.snapshotId) })),
+      publication: { runtime: "off", publicUrl: null, entitlement: "pending", ownership: "pending", collision: "pending" },
       snapshots: reviews.snapshots.map(({ html: _html, requestId: _requestId, ...metadata }) => ({
         ...metadata, sourceCurrent: metadata.sourceDigest === sourceDigest,
         withdrawal: reviews.withdrawals.find(w => w.id === metadata.id) ?? null,
@@ -307,12 +347,16 @@ export class CampaignServices {
 }
 export async function runServices(service: CampaignServices, s: Principal, c: ServicesCommand): Promise<unknown> {
   if (!c || typeof c !== "object") fail("invalid", "Invalid service request.");
-  const fields = { listWebsiteReviews: ["op", "ref"], reviewWebsiteSnapshot: ["op", "ref", "sourceDigest", "artifact", "requestId", "expectedRevision", "confirmed"],
+  const fields = { requestWebsiteAddress: ["op", "ref", "kind", "value", "requestId", "expectedRevision"],
+    rehearseWebsitePublication: ["op", "ref", "id", "sha256", "sourceDigest", "addressRequestId", "requestId", "expectedRevision", "confirmed"],
+    listWebsiteReviews: ["op", "ref"], reviewWebsiteSnapshot: ["op", "ref", "sourceDigest", "artifact", "requestId", "expectedRevision", "confirmed"],
     withdrawWebsiteReview: ["op", "ref", "id", "sha256", "reason", "expectedRevision"],
     list: ["op", "ref"], preparePir: ["op", "ref", "cptid", "details"], prepareSurvey: ["op", "ref", "details"],
     cancel: ["op", "ref", "id"], prepareSurveyEmail: ["op", "ref", "id", "scopeDigest", "confirmed"], authorize: ["op", "ref", "id", "quoteDigest", "scopeDigest", "confirmed"] };
   if (!Object.prototype.hasOwnProperty.call(fields, c.op) || !exact(c, fields[c.op as keyof typeof fields])) fail("invalid", "Invalid service operation or fields.");
   switch (c.op) {
+    case "requestWebsiteAddress": return service.requestWebsiteAddress(s, c);
+    case "rehearseWebsitePublication": return service.rehearseWebsitePublication(s, c);
     case "listWebsiteReviews": return service.listWebsiteReviews(s, c.ref);
     case "reviewWebsiteSnapshot": return service.reviewWebsiteSnapshot(s, c);
     case "withdrawWebsiteReview": return service.withdrawWebsiteReview(s, c);

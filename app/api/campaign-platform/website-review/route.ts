@@ -7,13 +7,14 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const reply = (b: unknown, status = 200) => NextResponse.json(b, { status, headers: { "cache-control": "no-store" } });
 const exact = (b: object, fields: string[]) => Object.keys(b).sort().join("|") === fields.slice().sort().join("|");
-/** Private source-review API only. No public reader or operational publish operation. */
+/** Private source-review API only. Private publish rehearsal only; no public reader or operational publish operation. */
 export async function POST(req: Request) {
   const session = await currentSession();
   if (!session) return reply({ error: "Sign in required" }, 401);
   if (!sameOriginJson(req)) return reply({ error: "Same-origin JSON required" }, 400);
   const b = await req.json().catch(() => null);
-  const fields = { preview: ["op", "ref"], list: ["op", "ref"],
+  const fields = { requestAddress: ["op", "ref", "kind", "value", "requestId", "expectedRevision"],
+    rehearse: ["op", "ref", "id", "sha256", "sourceDigest", "addressRequestId", "requestId", "expectedRevision", "confirmed"], preview: ["op", "ref"], list: ["op", "ref"],
     create: ["op", "ref", "sourceDigest", "sha256", "requestId", "expectedRevision", "confirmed"],
     withdraw: ["op", "ref", "id", "sha256", "reason", "expectedRevision"] };
   if (!b || typeof b !== "object" || typeof b.op !== "string" || !Object.prototype.hasOwnProperty.call(fields, b.op) || !exact(b, fields[b.op as keyof typeof fields]) ||
@@ -26,6 +27,14 @@ export async function POST(req: Request) {
       if (!current || current.email !== session.email || current.tenantId !== session.tenantId)
         throw new AccessError("denied", "Session changed. Sign in again.");
     };
+    if (b.op === "requestAddress" || b.op === "rehearse") {
+      await recheck();
+      const out = await store.services(session, b.op === "requestAddress" ? {
+        op: "requestWebsiteAddress", ref: b.ref, kind: b.kind, value: b.value, requestId: b.requestId, expectedRevision: b.expectedRevision,
+      } : { op: "rehearseWebsitePublication", ref: b.ref, id: b.id, sha256: b.sha256, sourceDigest: b.sourceDigest,
+        addressRequestId: b.addressRequestId, requestId: b.requestId, expectedRevision: b.expectedRevision, confirmed: b.confirmed });
+      await recheck(); return reply(out);
+    }
     if (b.op === "list" || b.op === "withdraw") {
       await recheck();
       const out = await store.services(session, b.op === "list" ? { op: "listWebsiteReviews", ref: b.ref } : {
