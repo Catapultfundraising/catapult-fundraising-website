@@ -4,6 +4,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import type { TenantRecord } from "@/lib/campaign-platform/tenant";
 import type { ServiceRequest } from "@/lib/campaign-platform/services-model";
+import { CampaignTestCheckout } from "@/components/campaign-test-checkout";
 type ListedRequest = Omit<ServiceRequest, "binding" | "dispatch" | "result" | "externalOrderId" | "eventIds" | "surveyEmail"> & {
   sourceCurrent: boolean; quoteDigest: string | null; binding: null | { service: string; verified: boolean };
   result: null | { summary: string; survey: NonNullable<ServiceRequest["result"]>["survey"]; reviewedAt: number; bytes: number };
@@ -73,11 +74,11 @@ export function CampaignServicesPanel({ campaign, onDenied, pirTarget }: { campa
     const data = new FormData(form);
     pirDrafts.current[draftKey] = Object.fromEntries(["city","state","relationship","address","employer","notes"].map(key => [key, String(data.get(key) ?? "")])) as PirFields;
   };
-  async function run(command: Record<string, unknown>) {
+  async function run(command: Record<string, unknown>, delivery = false) {
     const ticket = ++epoch.current, live = () => ticket === epoch.current; setBusy(true);
     async function call(c: Record<string, unknown>) {
-      const r = await fetch("/api/campaign-platform/services", { method: "POST", cache: "no-store",
-        headers: { "content-type": "application/json" }, body: JSON.stringify({ ...c, ref }) });
+      const r = await fetch(delivery && c.op === "send" ? "/api/campaign-platform/survey-delivery" : "/api/campaign-platform/services", { method: "POST", cache: "no-store",
+        headers: { "content-type": "application/json" }, body: JSON.stringify(delivery && c.op === "send" ? { ref, id: c.id, confirmed: true } : { ...c, ref }) });
       const j = await r.json().catch(() => ({}));
       if (!live()) return null;
       if (r.status === 401 || r.status === 403) { setRequests(null); onDenied(); return null; }
@@ -88,6 +89,7 @@ export function CampaignServicesPanel({ campaign, onDenied, pirTarget }: { campa
       const response = await call(command); if (!live() || response === null) return;
       const list = command.op === "list" ? response : await call({ op: "list" }); if (!live() || list === null) return;
       setRequests(list.requests); setMessage(command.op === "list" ? "Saved service history loaded." :
+        command.op === "send" ? "Provider acceptance recorded. Inbox delivery, a quote and service work are not confirmed." :
         command.op === "prepareSurveyEmail" ? "Email handoff prepared for info@catapultfr.com · NOT SENT. Review the saved message below. Delivery is not activated." :
         command.op === "authorize" ? "Exact scope and quote approved. No order, payment or credit spend was dispatched." :
         command.op === "cancel" ? "Prepared intake cancelled. No refund or external cancellation was assumed." :
@@ -103,6 +105,7 @@ export function CampaignServicesPanel({ campaign, onDenied, pirTarget }: { campa
       <button type="button" ref={surveyEntry} className={button} onClick={() => { returnFocus.current = surveyEntry.current; setMessage("Your survey quote request is saved only when you choose Save. Nothing is sent to Catapult from this preview."); setDrawer("survey"); }}>{writable ? "Request survey quote" : "Survey quote history"}</button>
       <span className="text-[rgb(var(--ink))]/60">Saved intake · not sent</span>
     </nav>
+    <CampaignTestCheckout key={`checkout:${ref.tenantId}/${ref.id}`} campaign={campaign} onDenied={onDenied} />
     <DialogPrimitive.Root open={drawer !== null} onOpenChange={open => { if (!open) setDrawer(null); }}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-[85] bg-[rgb(var(--navy))]/40" />
@@ -194,6 +197,10 @@ export function CampaignServicesPanel({ campaign, onDenied, pirTarget }: { campa
               <div className="whitespace-pre-wrap break-words">{q.surveyEmail.draft.text}</div>
             </details>
             {q.surveyEmail.status === "prepared" && <p>Delivery is not activated. No email has been sent by Launch. Donor files, individual responses and supporting attachments are not included.</p>}
+            {q.surveyEmail.status === "prepared" && administrator && <button className={button} disabled={busy || !q.sourceCurrent} onClick={() => {
+              if (window.confirm("Request the separately approved, bounded TEST delivery of this exact reviewed message to info@catapultfr.com? The server currently refuses delivery unless this specific request and administrator have an active approval. Do not resend an unconfirmed inquiry."))
+                void run({ op: "send", id: q.id }, true);
+            }}>Request approved test delivery</button>}
           </section>}
         </>}
         {q.quote && <p>Verified quote: ${(q.quote.amountCents / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })}{q.quote.credits !== null ? `, or ${q.quote.credits} eligible existing-service credit(s), subject to the service quote` : ""}. Expires {new Date(q.quote.expiresAt).toLocaleString("en-US")}. No payment has been collected here.</p>}

@@ -1,5 +1,17 @@
 # Launch survey quote email handoff
 
+## Current source continuation
+
+The separately reviewed execution continuation is documented in
+[`launch-delivery-checkout.md`](./launch-delivery-checkout.md). It adds a
+campaign administrator's request-test-delivery control, a dedicated
+default-disabled authenticated route and closed backend receipt protocol.
+Both exact approval getters remain literal null. No mail is authorized or
+sent; the fixed info@ recipient and existing prepared/sending/unconfirmed/
+provider-accepted distinctions remain. The historical handoff milestone below
+describes the original preparation-only installation, not a claim that the
+new source lacks an execution route.
+
 ## Available in this source slice
 
 Staff can save the existing private survey quote intake. A campaign

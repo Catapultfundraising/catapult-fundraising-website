@@ -1,12 +1,22 @@
 // Actual Radix controls; fictional deferred fetch responses. No provider or email dispatch.
 const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict"),Module=require("node:module");
 const ts=require("typescript"),React=require("react"),{JSDOM}=require("jsdom");
+const originalLoad=Module._load;
+Module._load=function(n,p,main){if(n.startsWith("@/"))n=path.join(process.cwd(),n.slice(2));return originalLoad.call(this,n,p,main)};
+require.extensions[".ts"]=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2017}}).outputText,f);
 const dom=new JSDOM("<div id='root'></div>",{url:"https://fictional.invalid/campaign-platform-preview",pretendToBeVisual:true});
 for(const k of ["window","document","navigator","HTMLElement","HTMLInputElement","HTMLSelectElement","Node","NodeFilter","DocumentFragment","Event","CustomEvent","MouseEvent","KeyboardEvent","FormData","MutationObserver"])Object.defineProperty(globalThis,k,{value:dom.window[k],configurable:true});
 globalThis.getComputedStyle=dom.window.getComputedStyle.bind(dom.window);globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const {createRoot}=require("react-dom/client"),act=React.act,h=React.createElement,root=createRoot(document.getElementById("root"));
 const file=path.join(process.cwd(),"components/campaign-services.tsx"),m=new Module(file,module);m.filename=file;m.paths=module.paths;
-m.require=function(n){return n==="lucide-react"?{X:p=>h("svg",p)}:Module.prototype.require.call(this,n)};
+m.require=function(n){
+ if(n==="@/components/campaign-test-checkout"){
+  const f=path.join(process.cwd(),"components/campaign-test-checkout.tsx"),child=new Module(f,module);child.filename=f;child.paths=module.paths;
+  child._compile(ts.transpileModule(fs.readFileSync(f,"utf8"),{fileName:f,compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2017,esModuleInterop:true}}).outputText,f);
+  return child.exports;
+ }
+ return n==="lucide-react"?{X:p=>h("svg",p)}:Module.prototype.require.call(this,n);
+};
 m._compile(ts.transpileModule(fs.readFileSync(file,"utf8"),{fileName:file,compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2017,esModuleInterop:true}}).outputText,file);
 const Panel=m.exports.CampaignServicesPanel;
 const campaign={id:"A",name:"Fictional Campaign",goal:2500000,gifts:[],constituents:[],access:{tenantId:"fictionalowner",role:"administrator",owner:true}};

@@ -5,6 +5,7 @@ import { pirSource, surveySource, serviceDigest, serviceSourceCurrent, validServ
 import { surveyEmailDraft, surveyEmailIdentity, validSurveyEmail, type SurveyEmail } from "./survey-email";
 import { validWebsiteReviews, validWebsiteArtifact, websiteSourceDigest, WEBSITE_HISTORY_MAX_BYTES, type WebsiteReviews, type WebsiteSnapshot } from "./website-review";
 import { validAddressPreference, type WebsiteAddressRequest, type WebsiteRehearsal } from "./website-lifecycle";
+import { validTestCheckouts, type TestCheckout } from "./checkout-types";
 export type ServiceStatus = "prepared" | "quoted" | "authorized" | "sending" | "recovery-required" | "processing" | "in-review" | "delivered" | "cancelled";
 export type ServiceBinding = { service: "prospect-intelligence" | "catapult-surveys"; organizationId: string; verifiedBy: string; verifiedAt: number; proofRef: string };
 export type ServiceQuote = { id: string; catalogRevision: string; amountCents: number; credits: number | null; currency: "USD"; scopeDigest: string; expiresAt: number };
@@ -21,7 +22,7 @@ export type ServiceRequest = {
   // Optional for byte-compatible legacy sidecars. Mail acceptance is not a quote or service result.
   surveyEmail?: SurveyEmail;
 };
-export type ServiceRegistry = { kind: "launch-services-v1"; version: 1; tenantId: string; campaignId: string; revision: number; requests: ServiceRequest[]; websiteReviews?: WebsiteReviews };
+export type ServiceRegistry = { kind: "launch-services-v1"; version: 1; tenantId: string; campaignId: string; revision: number; requests: ServiceRequest[]; websiteReviews?: WebsiteReviews; testCheckouts?: TestCheckout[] };
 type Registry = ServiceRegistry;
 export type ServicesCommand =
   | { op: "requestWebsiteAddress"; ref: CampaignRef; kind: WebsiteAddressRequest["kind"]; value: string; requestId: string; expectedRevision: number }
@@ -74,9 +75,10 @@ function parse(raw: string | null, ref: CampaignRef): Registry {
   if (raw === null) return { kind: "launch-services-v1", version: 1, tenantId: ref.tenantId, campaignId: ref.id, revision: 0, requests: [] };
   try {
     const r = JSON.parse(raw) as Registry;
-    if (!r || !exact(r, ["kind", "version", "tenantId", "campaignId", "revision", "requests", ...(Object.prototype.hasOwnProperty.call(r, "websiteReviews") ? ["websiteReviews"] : [])]) || r.kind !== "launch-services-v1" || r.version !== 1 ||
+    if (!r || !exact(r, ["kind", "version", "tenantId", "campaignId", "revision", "requests", ...(Object.prototype.hasOwnProperty.call(r, "websiteReviews") ? ["websiteReviews"] : []), ...(Object.prototype.hasOwnProperty.call(r, "testCheckouts") ? ["testCheckouts"] : [])]) || r.kind !== "launch-services-v1" || r.version !== 1 ||
         r.tenantId !== ref.tenantId || r.campaignId !== ref.id || !integer(r.revision) || !Array.isArray(r.requests) || r.requests.length > 5000) throw 0;
     if (r.websiteReviews !== undefined && !validWebsiteReviews(r.websiteReviews)) throw 0;
+    if (r.testCheckouts !== undefined && !validTestCheckouts(r.testCheckouts)) throw 0;
     const ids = new Set<string>();
     for (const q of r.requests) {
       if (!q || !exact(q, ["id", "intake", "sourceDigest", "scopeDigest", "createdAt", "createdBy", "status", "binding", "quote", "approval", "dispatch", "externalOrderId", "eventIds", "result", "cancelledBy", ...(Object.prototype.hasOwnProperty.call(q, "surveyEmail") ? ["surveyEmail"] : [])]) ||

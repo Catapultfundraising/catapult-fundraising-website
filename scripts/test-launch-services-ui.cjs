@@ -1,6 +1,9 @@
 // Actual Radix modal + scoped service panel; deferred fictional responses, no real service.
 const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict"),Module=require("node:module");
 const ts=require("typescript"),React=require("react"),{JSDOM}=require("jsdom");
+const originalLoad=Module._load;
+Module._load=function(n,p,main){if(n.startsWith("@/"))n=path.join(process.cwd(),n.slice(2));return originalLoad.call(this,n,p,main)};
+require.extensions[".ts"]=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2017}}).outputText,f);
 const dom=new JSDOM("<div id='root'></div>",{url:"https://fictional.invalid/campaign-platform-preview",pretendToBeVisual:true});
 for(const k of ["window","document","navigator","HTMLElement","HTMLInputElement","HTMLSelectElement","Node","NodeFilter","DocumentFragment","Event","CustomEvent","MouseEvent","KeyboardEvent","FormData","MutationObserver"])Object.defineProperty(globalThis,k,{value:dom.window[k],configurable:true});
 globalThis.getComputedStyle=dom.window.getComputedStyle.bind(dom.window);
@@ -9,7 +12,14 @@ const {createRoot}=require("react-dom/client"),act=React.act,h=React.createEleme
 const file=path.join(process.cwd(),"components/campaign-services.tsx"),m=new Module(file,module);m.filename=file;m.paths=module.paths;
 // Only the decorative icon is stubbed: installed lucide has CJS .js under type:module.
 // Radix portal, focus scope, dismissable layer and modal semantics are real.
-m.require=function(name){return name==="lucide-react"?{X:props=>h("svg",props)}:Module.prototype.require.call(this,name)};
+m.require=function(name){
+ if(name==="@/components/campaign-test-checkout"){
+  const f=path.join(process.cwd(),"components/campaign-test-checkout.tsx"),child=new Module(f,module);child.filename=f;child.paths=module.paths;
+  child._compile(ts.transpileModule(fs.readFileSync(f,"utf8"),{fileName:f,compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2017,esModuleInterop:true}}).outputText,f);
+  return child.exports;
+ }
+ return name==="lucide-react"?{X:props=>h("svg",props)}:Module.prototype.require.call(this,name);
+};
 m._compile(ts.transpileModule(fs.readFileSync(file,"utf8"),{fileName:file,compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2017,esModuleInterop:true}}).outputText,file);
 const Panel=m.exports.CampaignServicesPanel;
 const campaign={id:"A",name:"Fictional campaign",goal:5000000,info:{survey:{questions:[{id:"q1",text:"Fictional saved question?",options:["Yes","No"],multi:false}]}},gifts:[],access:{tenantId:"fictional-owner",role:"staff",owner:false},notes:{a:[{date:"2026-11-29",kind:"Call",by:"Fictional staff",note:"Identity supplied by client."}]},constituents:[

@@ -3,10 +3,11 @@ import { AccessError, type CampaignRef, type Principal } from "./access-model";
 import { CampaignServices } from "./services-model";
 import { SURVEY_QUOTE_RECIPIENT, SURVEY_QUOTE_SENDER, type SurveyEmailDraft } from "./survey-email";
 export interface SurveyEmailTransport { sendOnce(key: string, draft: SurveyEmailDraft): Promise<{ providerId: string }>; }
+export type SurveyEmailService = Pick<CampaignServices, "surveyEmailContext" | "claimSurveyEmail" | "finishSurveyEmail">;
 /** No route, default key lookup, scheduler or environment switch installs/activates mail. */
 export class SurveyEmailCoordinator {
-  constructor(private service: CampaignServices, private runtime: {
-    enabled?: boolean; transport?: SurveyEmailTransport; currentSession?: () => Promise<Principal | null>;
+  constructor(private service: SurveyEmailService, private runtime: {
+    enabled?: boolean; transport?: SurveyEmailTransport; currentSession?: () => Promise<Principal | null>; beforeWire?: () => void;
   } = {}) {}
   async dispatch(actor: Principal, ref: CampaignRef, id: string) {
     const { enabled, transport, currentSession } = this.runtime;
@@ -23,15 +24,22 @@ export class SurveyEmailCoordinator {
     if (JSON.stringify(current) !== JSON.stringify(claim)) throw new AccessError("conflict", "Email claim changed. NOT SENT; reconcile before any further action.");
     let result: { providerId: string };
     try {
+      this.runtime.beforeWire?.(); // Absolute approval window after awaited authoritative validation.
       result = await transport.sendOnce(claim.mail.key, claim.draft);
       if (!/^[A-Za-z0-9_-]{1,200}$/.test(result.providerId)) throw Error("invalid-mail-receipt");
     } catch {
       try { await revalidate(); await this.service.finishSurveyEmail(actor, ref, id, claim.mail.key, null); } catch { /* Retain durable sending claim. */ }
       throw new AccessError("unavailable", "Email outcome unconfirmed. Reconcile this request; do not resend.");
     }
-    await revalidate();
-    await this.service.finishSurveyEmail(actor, ref, id, claim.mail.key, result.providerId);
-    await revalidate();
+    try {
+      await revalidate();
+      await this.service.finishSurveyEmail(actor, ref, id, claim.mail.key, result.providerId);
+      await revalidate();
+    } catch (error) {
+      // Provider acceptance already happened. Expiry/denial must never imply no dispatch.
+      throw new AccessError(error instanceof AccessError ? error.code : "unavailable",
+        "The email provider returned acceptance, but the saved receipt could not be confirmed. Reconcile the original request; do not resend.");
+    }
     return { status: "accepted", message: "Email provider accepted the quote inquiry. Inbox delivery, a quote and service work are not confirmed." };
   }
 }
@@ -41,7 +49,7 @@ export class ResendSurveyEmailTransport implements SurveyEmailTransport {
   async sendOnce(key: string, draft: SurveyEmailDraft) {
     if (!this.apiKey || !/^[a-f0-9]{64}$/.test(key) || draft.to !== SURVEY_QUOTE_RECIPIENT || draft.from !== SURVEY_QUOTE_SENDER ||
         !/^[^\s@<>\r\n]+@[^\s@<>\r\n]+\.[^\s@<>\r\n]+$/.test(draft.replyTo)) throw Error("invalid-survey-mail");
-    const r = await this.wire("https://api.resend.com/emails", { method: "POST", cache: "no-store", signal: AbortSignal.timeout(8000),
+    const r = await this.wire("https://api.resend.com/emails", { method: "POST", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8000),
       headers: { Authorization: `Bearer ${this.apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `launch-survey-${key}` },
       body: JSON.stringify({ from: SURVEY_QUOTE_SENDER, to: [SURVEY_QUOTE_RECIPIENT], reply_to: draft.replyTo,
         subject: draft.subject, text: draft.text, html: draft.html }) });
