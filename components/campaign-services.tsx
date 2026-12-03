@@ -4,9 +4,11 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import type { TenantRecord } from "@/lib/campaign-platform/tenant";
 import type { ServiceRequest } from "@/lib/campaign-platform/services-model";
-type ListedRequest = Omit<ServiceRequest, "binding" | "dispatch" | "result" | "externalOrderId" | "eventIds"> & {
+type ListedRequest = Omit<ServiceRequest, "binding" | "dispatch" | "result" | "externalOrderId" | "eventIds" | "surveyEmail"> & {
   sourceCurrent: boolean; quoteDigest: string | null; binding: null | { service: string; verified: boolean };
   result: null | { summary: string; survey: NonNullable<ServiceRequest["result"]>["survey"]; reviewedAt: number; bytes: number };
+  surveyEmail?: null | { status: "prepared" | "sending" | "unconfirmed" | "accepted"; preparedBy: string; preparedAt: number; acceptedAt: number | null;
+    draft: { to: string; from: string; replyTo: string; subject: string; text: string } };
 };
 const button = "rounded border px-3 py-2 text-sm disabled:opacity-40";
 const input = "mt-1 block w-full min-w-0 max-w-full rounded border p-2";
@@ -86,6 +88,7 @@ export function CampaignServicesPanel({ campaign, onDenied, pirTarget }: { campa
       const response = await call(command); if (!live() || response === null) return;
       const list = command.op === "list" ? response : await call({ op: "list" }); if (!live() || list === null) return;
       setRequests(list.requests); setMessage(command.op === "list" ? "Saved service history loaded." :
+        command.op === "prepareSurveyEmail" ? "Email handoff prepared for info@catapultfr.com · NOT SENT. Review the saved message below. Delivery is not activated." :
         command.op === "authorize" ? "Exact scope and quote approved. No order, payment or credit spend was dispatched." :
         command.op === "cancel" ? "Prepared intake cancelled. No refund or external cancellation was assumed." :
         "Intake saved to your campaign account, not sent. No order, credits, payment or service work was dispatched.");
@@ -161,7 +164,7 @@ export function CampaignServicesPanel({ campaign, onDenied, pirTarget }: { campa
       </>}
       {requests && !requests.some(q => q.intake.kind === drawer) && <p>No saved {drawer === "pir" ? "PIR intake" : "survey quote request"} for this campaign.</p>}
       {requests?.filter(q => q.intake.kind === drawer).map(q => <article key={q.id} className="space-y-2 border-t py-4">
-        <h3 className="font-semibold">{q.intake.kind === "pir" ? `PIR: ${q.intake.person.name}` : "Survey quote request"} · {q.status === "prepared" ? "Saved intake · NOT SENT" : q.status}</h3>
+        <h3 className="font-semibold">{q.intake.kind === "pir" ? `PIR: ${q.intake.person.name}` : "Survey quote request"} · {q.status === "prepared" ? q.surveyEmail && q.surveyEmail.status !== "prepared" ? "Saved quote inquiry" : "Saved intake · NOT SENT" : q.status}</h3>
         <p>Request {q.id} · prepared by {q.createdBy} · {new Date(q.createdAt).toLocaleDateString("en-US")}.</p>
         {!q.sourceCurrent && <p role="alert" className="text-amber-900">Source identity, campaign goal or questions changed. Original intake retained; prepare a fresh one before service approval or result attachment.</p>}
         <details><summary className="cursor-pointer underline">Review saved identity / scope snapshot</summary>
@@ -174,7 +177,25 @@ export function CampaignServicesPanel({ campaign, onDenied, pirTarget }: { campa
             <p>Notes: {q.intake.details.notes || "Not supplied"}</p>
           </div>
         </details>
-        <p>{q.binding ? "Service organization mapping verified by the service team." : q.intake.kind === "pir" ? "No verified service organization mapping or current quote. No credit eligibility has been established." : "No verified Catapult handoff or current survey quote. This saved request has not been sent."}</p>
+        <p>{q.binding ? "Service organization mapping verified by the service team." : q.intake.kind === "pir" ? "No verified service organization mapping or current quote. No credit eligibility has been established." : "No survey quote or service start is implied. The quote inquiry recipient is info@catapultfr.com."}</p>
+        {q.intake.kind === "survey" && <>
+          {!q.surveyEmail && q.status === "prepared" && administrator && <button className={button} disabled={busy || !q.sourceCurrent} onClick={() => {
+            if (window.confirm("Prepare an email handoff to info@catapultfr.com containing this exact saved survey scope, contact details, notes and questions? This only saves a reviewed email draft. It does not send email or authorize work."))
+              void run({ op: "prepareSurveyEmail", id: q.id, scopeDigest: q.scopeDigest, confirmed: true });
+          }}>Prepare email handoff · NOT SENT</button>}
+          {q.surveyEmail && <section className="min-w-0 space-y-2 rounded border bg-white p-3">
+            <h4 className="font-semibold">{q.surveyEmail.status === "prepared" ? "Email handoff ready for review · NOT SENT" :
+              q.surveyEmail.status === "accepted" ? "Email provider accepted inquiry · inbox delivery unconfirmed" :
+              "Email outcome unconfirmed · do not resend"}</h4>
+            <p>Prepared by {q.surveyEmail.preparedBy}. This is not a survey quote, payment receipt or authorization to start calling.</p>
+            <p>To: {q.surveyEmail.draft.to} · Reply to: {q.surveyEmail.draft.replyTo}</p>
+            <details><summary className="cursor-pointer underline">Review exact email handoff</summary>
+              <p className="my-2 font-semibold">{q.surveyEmail.draft.subject}</p>
+              <div className="whitespace-pre-wrap break-words">{q.surveyEmail.draft.text}</div>
+            </details>
+            {q.surveyEmail.status === "prepared" && <p>Delivery is not activated. No email has been sent by Launch. Donor files, individual responses and supporting attachments are not included.</p>}
+          </section>}
+        </>}
         {q.quote && <p>Verified quote: ${(q.quote.amountCents / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })}{q.quote.credits !== null ? `, or ${q.quote.credits} eligible existing-service credit(s), subject to the service quote` : ""}. Expires {new Date(q.quote.expiresAt).toLocaleString("en-US")}. No payment has been collected here.</p>}
         {q.status === "quoted" && administrator && <button className={button} disabled={busy || !q.sourceCurrent || !q.quoteDigest} onClick={() => {
           if (window.confirm("Approve this exact saved scope and current quote? This records approval only; it does not send an order, payment or credit spend.")) void run({

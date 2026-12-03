@@ -99,7 +99,8 @@ const saved={id:"fictional-id",intake:{kind:"pir",person:{name:"Fictional Anne"}
  await reply(5,200,{requests:[saved,survey]});
  assert.match(dialog().textContent,/Survey quote request · Saved intake · NOT SENT/);
  assert.match(dialog().textContent,/Fictional saved question\? \(Yes; No\)/,"saved exact question snapshot stays reviewable");
- assert.match(dialog().textContent,/No verified Catapult handoff or current survey quote/);
+ assert.match(dialog().textContent,/No survey quote or service start is implied/);
+ assert.match(dialog().textContent,/info@catapultfr.com/);
  assert.doesNotMatch(dialog().textContent,/PIR: Fictional Anne/);
  // Radix dispatches close autofocus after unmount; await the actual focus event, not a timer.
  const returned=new Promise(resolve=>button("Request survey quote").addEventListener("focus",resolve,{once:true}));

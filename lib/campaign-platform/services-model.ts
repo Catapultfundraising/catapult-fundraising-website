@@ -2,6 +2,7 @@
 import { randomBytes } from "node:crypto";
 import { AccessError, CampaignAccess, parseAccess, type AccessPort, type CampaignRef, type Principal } from "./access-model";
 import { pirSource, surveySource, serviceDigest, serviceSourceCurrent, validServiceIntake, type ServiceIntake } from "./services-source";
+import { surveyEmailDraft, surveyEmailIdentity, validSurveyEmail, type SurveyEmail } from "./survey-email";
 export type ServiceStatus = "prepared" | "quoted" | "authorized" | "sending" | "recovery-required" | "processing" | "in-review" | "delivered" | "cancelled";
 export type ServiceBinding = { service: "prospect-intelligence" | "catapult-surveys"; organizationId: string; verifiedBy: string; verifiedAt: number; proofRef: string };
 export type ServiceQuote = { id: string; catalogRevision: string; amountCents: number; credits: number | null; currency: "USD"; scopeDigest: string; expiresAt: number };
@@ -15,6 +16,8 @@ export type ServiceRequest = {
   approval: null | { by: string; at: number; quoteDigest: string; scopeDigest: string };
   dispatch: null | { by: string; at: number; key: string }; externalOrderId: string | null; eventIds: { id: string; digest: string }[];
   result: ServiceResult | null; cancelledBy: string | null;
+  // Optional for byte-compatible legacy sidecars. Mail acceptance is not a quote or service result.
+  surveyEmail?: SurveyEmail;
 };
 type Registry = { kind: "launch-services-v1"; version: 1; tenantId: string; campaignId: string; revision: number; requests: ServiceRequest[] };
 export type ServicesCommand =
@@ -22,6 +25,7 @@ export type ServicesCommand =
   | { op: "preparePir"; ref: CampaignRef; cptid: number; details: import("./services-source").PirDetails }
   | { op: "prepareSurvey"; ref: CampaignRef; details: import("./services-source").SurveyDetails }
   | { op: "cancel"; ref: CampaignRef; id: string }
+  | { op: "prepareSurveyEmail"; ref: CampaignRef; id: string; scopeDigest: string; confirmed: boolean }
   | { op: "authorize"; ref: CampaignRef; id: string; quoteDigest: string; scopeDigest: string; confirmed: boolean };
 function fail(code: ConstructorParameters<typeof AccessError>[0], message: string): never { throw new AccessError(code, message); }
 const exact = (v: object, keys: string[]) => Object.keys(v).sort().join("|") === keys.slice().sort().join("|");
@@ -65,7 +69,7 @@ function parse(raw: string | null, ref: CampaignRef): Registry {
         r.tenantId !== ref.tenantId || r.campaignId !== ref.id || !integer(r.revision) || !Array.isArray(r.requests) || r.requests.length > 5000) throw 0;
     const ids = new Set<string>();
     for (const q of r.requests) {
-      if (!q || !exact(q, ["id", "intake", "sourceDigest", "scopeDigest", "createdAt", "createdBy", "status", "binding", "quote", "approval", "dispatch", "externalOrderId", "eventIds", "result", "cancelledBy"]) ||
+      if (!q || !exact(q, ["id", "intake", "sourceDigest", "scopeDigest", "createdAt", "createdBy", "status", "binding", "quote", "approval", "dispatch", "externalOrderId", "eventIds", "result", "cancelledBy", ...(Object.prototype.hasOwnProperty.call(q, "surveyEmail") ? ["surveyEmail"] : [])]) ||
           !hex(q.id, 20) || ids.has(q.id) || !hex(q.sourceDigest) || !hex(q.scopeDigest) || serviceDigest(q.intake) !== q.scopeDigest ||
           !epoch(q.createdAt) || !text(q.createdBy) || !["prepared", "quoted", "authorized", "sending", "recovery-required", "processing", "in-review", "delivered", "cancelled"].includes(q.status) ||
           !validServiceIntake(q.intake) ||
@@ -83,6 +87,7 @@ function parse(raw: string | null, ref: CampaignRef): Registry {
           ["processing", "in-review", "delivered"].includes(q.status) && !q.externalOrderId ||
           q.status === "delivered" && !q.result || q.status !== "delivered" && q.result !== null ||
           q.status === "cancelled" && !q.cancelledBy) throw 0;
+      if (q.surveyEmail !== undefined && (q.intake.kind !== "survey" || !validSurveyEmail(q.surveyEmail, ref, q.id, q.intake))) throw 0;
       ids.add(q.id);
     }
     return r;
@@ -121,6 +126,9 @@ export class CampaignServices {
       binding: q.binding ? { service: q.binding.service, verified: true } : null,
       dispatch: q.dispatch ? { at: q.dispatch.at } : null, externalOrderId: undefined, eventIds: undefined,
       result: q.result ? { summary: q.result.summary, survey: q.result.survey, reviewedAt: q.result.reviewedAt, bytes: q.result.bytes } : null,
+      // Never expose provider IDs or internal dispatch keys.
+      surveyEmail: q.surveyEmail ? { status: q.surveyEmail.status, preparedBy: q.surveyEmail.preparedBy,
+        preparedAt: q.surveyEmail.preparedAt, acceptedAt: q.surveyEmail.acceptedAt, draft: surveyEmailDraft(q.id, q.intake) } : null,
     })) };
   }
   async prepare(s: Principal, ref: CampaignRef, kind: "pir" | "survey", details: unknown, cptid?: number) {
@@ -138,9 +146,40 @@ export class CampaignServices {
   }
   async cancel(s: Principal, ref: CampaignRef, id: string) {
     const x = await this.snapshot(s, ref, "edit"), q = this.request(x, id);
-    if (!["prepared", "quoted", "cancelled"].includes(q.status)) fail("conflict", "This request has an approval or external history. Cancellation needs service-team review; no refund was assumed.");
+    if (!["prepared", "quoted", "cancelled"].includes(q.status) || q.surveyEmail && q.surveyEmail.status !== "prepared") fail("conflict", "This request has an approval or external history. Cancellation needs service-team review; no refund was assumed.");
     if (q.status === "cancelled") return { id, status: q.status };
     q.status = "cancelled"; q.cancelledBy = x.actor.email; await this.commit(x, ref); return { id, status: q.status };
+  }
+  async prepareSurveyEmail(s: Principal, ref: CampaignRef, id: string, scopeDigest: string, confirmed: boolean) {
+    const x = await this.snapshot(s, ref, "admin"), q = this.request(x, id); this.current(x, q);
+    if (confirmed !== true || q.intake.kind !== "survey" || q.status !== "prepared" || scopeDigest !== q.scopeDigest)
+      fail("conflict", "Review the exact saved survey scope and fixed recipient before preparing its email handoff.");
+    if (q.surveyEmail) return { id, existing: true, status: q.surveyEmail.status };
+    q.surveyEmail = { ...surveyEmailIdentity(ref, id, q.intake), preparedBy: x.actor.email, preparedAt: this.now(),
+      status: "prepared", claimedAt: null, acceptedAt: null, providerId: null };
+    await this.commit(x, ref); return { id, existing: false, status: "prepared" };
+  }
+  // TRUSTED SOURCE-ONLY MAIL CONTRACT. None of these methods is in runServices.
+  async surveyEmailContext(s: Principal, ref: CampaignRef, id: string) {
+    const x = await this.snapshot(s, ref, "admin"), q = this.request(x, id); this.current(x, q);
+    if (q.intake.kind !== "survey" || q.status !== "prepared" || !q.surveyEmail)
+      fail("conflict", "A current administrator-reviewed survey email is required.");
+    return { mail: q.surveyEmail, draft: surveyEmailDraft(q.id, q.intake) };
+  }
+  async claimSurveyEmail(s: Principal, ref: CampaignRef, id: string) {
+    const x = await this.snapshot(s, ref, "admin"), q = this.request(x, id); this.current(x, q);
+    if (q.intake.kind !== "survey" || q.status !== "prepared" || !q.surveyEmail || q.surveyEmail.status !== "prepared")
+      fail("conflict", "Email already claimed or not ready. Reconcile the original request; do not send again.");
+    q.surveyEmail.status = "sending"; q.surveyEmail.claimedAt = this.now();
+    await this.commit(x, ref); return { mail: q.surveyEmail, draft: surveyEmailDraft(q.id, q.intake) };
+  }
+  async finishSurveyEmail(s: Principal, ref: CampaignRef, id: string, key: string, providerId: string | null) {
+    const x = await this.snapshot(s, ref, "admin"), q = this.request(x, id); this.current(x, q);
+    if (!q.surveyEmail || q.surveyEmail.key !== key || q.surveyEmail.status !== "sending")
+      fail("conflict", "Email claim changed. Reconcile the original request; do not send again.");
+    q.surveyEmail.status = providerId === null ? "unconfirmed" : "accepted";
+    q.surveyEmail.providerId = providerId; q.surveyEmail.acceptedAt = providerId === null ? null : this.now();
+    await this.commit(x, ref);
   }
   async authorize(s: Principal, ref: CampaignRef, id: string, quoteDigest: string, scopeDigest: string, confirmed: boolean) {
     const x = await this.snapshot(s, ref, "admin"), q = this.request(x, id); this.current(x, q);
@@ -217,13 +256,14 @@ export class CampaignServices {
 export async function runServices(service: CampaignServices, s: Principal, c: ServicesCommand): Promise<unknown> {
   if (!c || typeof c !== "object") fail("invalid", "Invalid service request.");
   const fields = { list: ["op", "ref"], preparePir: ["op", "ref", "cptid", "details"], prepareSurvey: ["op", "ref", "details"],
-    cancel: ["op", "ref", "id"], authorize: ["op", "ref", "id", "quoteDigest", "scopeDigest", "confirmed"] };
+    cancel: ["op", "ref", "id"], prepareSurveyEmail: ["op", "ref", "id", "scopeDigest", "confirmed"], authorize: ["op", "ref", "id", "quoteDigest", "scopeDigest", "confirmed"] };
   if (!Object.prototype.hasOwnProperty.call(fields, c.op) || !exact(c, fields[c.op as keyof typeof fields])) fail("invalid", "Invalid service operation or fields.");
   switch (c.op) {
     case "list": return service.list(s, c.ref);
     case "preparePir": return service.prepare(s, c.ref, "pir", c.details, c.cptid);
     case "prepareSurvey": return service.prepare(s, c.ref, "survey", c.details);
     case "cancel": return service.cancel(s, c.ref, c.id);
+    case "prepareSurveyEmail": return service.prepareSurveyEmail(s, c.ref, c.id, c.scopeDigest, c.confirmed === true);
     case "authorize": return service.authorize(s, c.ref, c.id, c.quoteDigest, c.scopeDigest, c.confirmed === true);
   }
 }
