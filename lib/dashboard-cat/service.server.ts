@@ -11,11 +11,12 @@ import { buildDashboardExportModel, tableExportPayload, type CurrentExportPayloa
 import { topicsFor } from "@/lib/dashboard-help";
 import { buildAssistantPrompt, retrieve, fallbackAnswer } from "./knowledge.server";
 import { retrieveWebsite } from "./website-knowledge.server";
+import { retrieveSharedAdvice } from "./shared-advice.server";
 import type { AssistantRequest, ChatMessage } from "./protocol";
 import { executePeriodGiving, renderPeriodGiving, trustedPeriodClock } from "./period-giving";
 import { pvasCanonicalEnabled } from "@/lib/portal-v2/pvas-canonical";
 import { freezeCarriedPlan, isCarriedPlan, type CarriedPlan } from "./followup";
-export type ServerAnswer = { answer:string; limited:boolean; verifiedIntent?:CarriedPlan; sources?:import("./documents").SourceReference[];sourceFence?:()=>Promise<boolean> };
+export type ServerAnswer = { answer:string; limited:boolean; verifiedIntent?:CarriedPlan; sources?:import("./documents").SourceReference[];sourceFence?:()=>Promise<boolean>;adviceTrace?:import("../shared-advice/telemetry.server").AdviceTrace;adviceFence?:()=>Promise<boolean> };
 
 const usd = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
 /** Preserve existing user-only message/count/2000-character transport bounds.
@@ -143,9 +144,19 @@ async function answerKnowledge(client:PortalClient,body:AssistantRequest,questio
   const help = topicsFor(client).map(t => ({ t, score: question.toLowerCase().split(/\W+/).filter(w=>w.length>3 && `${t.title} ${t.summary}`.toLowerCase().includes(w)).length }))
     .filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,3).map(({t})=>`${t.title}\n${t.summary}\n${t.steps.join("\n")}\n${(t.notes??[]).join("\n")}`).join("\n\n").slice(0,4000);
   const topics = retrieve(question);
-  const prompt = buildAssistantPrompt(topics, `Active employee dashboard: ${client.toUpperCase()}. Read-only. Answer ONLY about this client's data, never another client. Never claim to edit anything. Do not compute financial totals, outstanding balances or chart counts from partial records. For financial arithmetic or forecasts not present here, do not calculate or guess: explain that exact current totals require a campaign-progress question and projections need staff review. Use Campaign Progress and Gift Chart controls for exact current totals.\nDashboard feature help:\n${help}`, retrieveWebsite(question), "Knowledge/help request only. No live record query was executed for this intent. Do not claim lack of dashboard access; offer a supported record query for data questions.");
+  const advice = await retrieveSharedAdvice(question);
+  // Missing/withdrawn authority removes shared passages, not general advice.
+  // No client facts are inferred by this knowledge-only path.
+  const prompt = buildAssistantPrompt(topics, `Active employee dashboard: ${client.toUpperCase()}. Read-only. Answer ONLY about this client's data, never another client. Never claim to edit anything. Do not compute financial totals, outstanding balances or chart counts from partial records. For financial arithmetic or forecasts not present here, do not calculate or guess: explain that exact current totals require a campaign-progress question and projections need staff review. Use Campaign Progress and Gift Chart controls for exact current totals.\nDashboard feature help:\n${help}`, retrieveWebsite(question), "Knowledge/help request only. No live record query was executed for this intent. Do not claim lack of dashboard access; offer a supported record query for data questions.", advice.passages);
+  // Keep advice separate from client facts. Neither data nor document modes
+  // call this owner. Reuse the existing bounded prompt and completion transport.
+  const used = prompt.adviceUsed.length > 0;
+  if (used && !await advice.recheck()) throw Error("Shared advice changed");
   const text = await complete(client, prompt.system, body.messages.filter(m=>m.role === "user"), undefined, deadline);
-  return { answer: text ?? `CAT’s AI connection is not available in this preview. I cannot yet interpret your question about saved records.\n\n${help || fallbackAnswer(topics)}`, limited: !text };
+  if (used && !await advice.recheck()) throw Error("Shared advice changed");
+  const adviceTrace = { state: advice.state, revision: advice.revision, approvedCount: advice.approvedCount, used: prompt.adviceUsed.length, ai: !!text };
+  if (text && used) return { answer: text, limited: false, adviceFence: advice.recheck, adviceTrace };
+  return { answer: text ?? `CAT’s AI connection is not available in this preview. I cannot yet interpret your question about saved records.\n\n${help || fallbackAnswer(topics)}`, limited: !text, adviceTrace };
 }
 
 /** Routes allow120s; retain the tighter50s service budget and one fresh read.
