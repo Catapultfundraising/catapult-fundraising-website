@@ -9,7 +9,7 @@ Module._load=function(n,p,main){
  if(n==="@/lib/campaign-platform/server")return {currentSession:async()=>session,getStore:async()=>store};
  if(n==="@/lib/campaign-platform/ai-complete")return {complete:async()=>{ai++;afterComplete();return "Offline answer.";}};
  if(n==="@/lib/campaign-platform/website-knowledge.server")return {retrieveWebsite:()=>[]};
- if(n==="@/lib/campaign-platform/approved-knowledge.server")return {retrieveApprovedKnowledge:async()=>{knowledge++;return {passages:usedPassages,state:"disabled",revision:null,approvedCount:0,recheck:async()=>{afterKnowledge();return true;}};}};
+ if(n==="@/lib/campaign-platform/approved-knowledge.server")return {retrieveApprovedKnowledge:async()=>{knowledge++;return {passages:usedPassages,state:"inactive",revision:null,approvedCount:0,recheck:async()=>{afterKnowledge();return true;}};}};
  if(n.startsWith("@/"))n=path.join(root,n.slice(2));
  return original.call(this,n,p,main);
 };
@@ -130,7 +130,7 @@ test("actual route retains pre/post-model and post-knowledge access fences (prov
  deny=false;checks=0;afterComplete=()=>{};
  usedPassages=[{id:"offline-fictional",url:"",title:"Fictional offline guidance",text:"Fictional offline advice."}];
  afterKnowledge=()=>{deny=true;};
- r=await POST(req(body("How should we recruit a campaign chair?")));assert.equal(r.status,403);assert.equal(checks,4);
+ r=await POST(req(body("How should we recruit a campaign chair?")));assert.equal(r.status,403);assert.equal(checks,3);
  usedPassages=[];afterKnowledge=()=>{};
 });
 

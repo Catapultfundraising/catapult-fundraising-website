@@ -40,9 +40,11 @@ const body = campaignId => ({ campaignId, messages: [{ role: "user", content: "H
     assert.match(system, /Own Fictional Org/); assert.doesNotMatch(system, /Other Private Fictional Org/);
     assert.match(system, /\$465,000/); assert.match(system, /\$165,000/); assert.match(system, /\$300,000/);
     assert.ok(system.length <= 39000);
-    assert.ok(logs[0].cpAssistant.website.length > 0, "website evidence actually reaches composed route");
-    assert.ok(logs[0].cpAssistant.website.every(c => c.id && c.url && Object.keys(c).length === 2));
-    assert.ok(logs[0].cpAssistant.website.some(c => /annual.fund|annual.giving/.test(c.url)));
+    assert.match(system, /annual.fund|annual.giving/, "website evidence reaches the provider prompt");
+    assert.equal(logs[0].catAdvice.audience,"catapult-launch");
+    assert.equal(logs[0].catAdvice.requestId,r.headers.get("x-cat-advice-request-id"));
+    for(const privateValue of ["synthetic-a","Own Fictional Org","Own Fictional Prospect","website","sourceVersion"])
+      assert.ok(!JSON.stringify(logs[0]).includes(privateValue));
 
 
     const exact = await POST(req({ campaignId: "own-campaign", messages: [{ role: "user", content: "How many prospects are in the $250k gift chart level and who are they?" }] }));
@@ -63,5 +65,5 @@ const body = campaignId => ({ campaignId, messages: [{ role: "user", content: "H
     assert.equal((await POST(req({ campaignId: "own-campaign", messages: [] }))).status, 400);
     assert.equal(requests.length, 2);
   } finally { console.log = oldLog; }
-  console.log("PASS Edge composed route: real website retrieval, broad persona, bounded prompt, received/committed distinction, private session scope, pre-upload, no visible sources, internal id/url trace, signed-out refusal");
+  console.log("PASS Edge composed route: real website retrieval, broad persona, bounded prompt, received/committed distinction, private session scope, pre-upload, no visible sources, private-safe response correlation, signed-out refusal");
 })().catch(e => { console.error(e); process.exitCode = 1; });

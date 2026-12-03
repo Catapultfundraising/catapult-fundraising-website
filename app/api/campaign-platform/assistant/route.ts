@@ -1,3 +1,4 @@
+import { recordAdviceSelection } from "@/lib/shared-advice/telemetry.server";
 import { launchMoneyText } from "@/lib/campaign-platform/us-currency";
 import { accessFailure, sameOriginJson } from "@/lib/campaign-platform/access-http";
 import { AccessError, validCampaignId } from "@/lib/campaign-platform/access-model";
@@ -42,13 +43,20 @@ export async function POST(req: Request) {
   const knowledge = await retrieveApprovedKnowledge(question);
   const prompt = buildAssistantPrompt(topics, campaignContext(campaign), retrieveWebsite(question), prospectContext(campaign, question), knowledge.passages);
   try{if(ref)await store.access(s,{op:"check",ref});}catch(e){return accessFailure(e);}
+  if (prompt.knowledgeUsed.length) {
+    if (!await knowledge.recheck())
+      return NextResponse.json({ error: "I couldn’t confirm the information for that answer. Please try again.", limited: true }, { status: 503, headers: { "cache-control": "no-store" } });
+    try{if(ref)await store.access(s,{op:"check",ref});}catch(e){return accessFailure(e);}
+  }
   let text: string | null = null;
   try { text = await complete(prompt.system, messages,s,ref); } catch { text = null; }
   try{if(ref)await store.access(s,{op:"check",ref});}catch(e){return accessFailure(e);}
   if (prompt.knowledgeUsed.length && !await knowledge.recheck())
     return NextResponse.json({ error: "I couldn’t confirm the information for that answer. Please try again.", limited: true }, { status: 503, headers: { "cache-control": "no-store" } });
   try{if(ref)await store.access(s,{op:"check",ref});}catch(e){return accessFailure(e);}
-  // Internal trace only (server log): which guidance topics were used. Never returned to the subscriber.
-  console.log(JSON.stringify({ cpAssistant: { tenant: s.tenantId, topics: topics.map((t) => t.topic), website: prompt.websiteUsed.map((c) => ({ id: c.id, url: c.url })), approvedKnowledge: { state: knowledge.state, revision: knowledge.revision, eligible: knowledge.approvedCount, used: prompt.knowledgeUsed.map(c => c.id) }, ai: !!text } }));
-  return NextResponse.json({ answer: launchMoneyText(text ?? fallbackAnswer(topics)), limited: !text },{headers:{"cache-control":"no-store"}});
+  const requestId = recordAdviceSelection("catapult-launch", {
+    state: knowledge.state, revision: knowledge.revision, approvedCount: knowledge.approvedCount,
+    used: prompt.knowledgeUsed.length, ai: !!text,
+  });
+  return NextResponse.json({ answer: launchMoneyText(text ?? fallbackAnswer(topics)), limited: !text },{headers:{"cache-control":"no-store","x-cat-advice-request-id":requestId}});
 }

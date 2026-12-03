@@ -64,7 +64,8 @@ test("website corpus has a server-only owner and never appears in the browser as
   const ui = readFileSync("components/campaign-assistant.tsx", "utf8");
   assert.doesNotMatch(ui, /website-knowledge|website-retrieval|guidance\.json/);
   const route = readFileSync("app/api/campaign-platform/assistant/route.ts", "utf8");
-  assert.match(route, /website: prompt\.websiteUsed\.map/);
-  assert.match(route, /id: c\.id, url: c\.url/);
+  assert.match(route, /recordAdviceSelection\("catapult-launch"/);
+  assert.match(route, /"x-cat-advice-request-id"/);
+  assert.doesNotMatch(route, /used: prompt\.knowledgeUsed\.map/);
   assert.match(route, /return NextResponse\.json\(\{ answer:.*limited:/);
 });

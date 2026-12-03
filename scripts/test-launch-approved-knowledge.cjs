@@ -18,7 +18,7 @@ const server=require("../lib/campaign-platform/approved-knowledge.server.ts");
 const {buildAssistantPrompt,TOPICS}=require("../lib/campaign-platform/assistant.ts");
 const {MemoryStore}=require("../lib/campaign-platform/store.ts");
 const route=require("../app/api/campaign-platform/assistant/route.ts");
-const base=fs.mkdtempSync(path.join(os.tmpdir(),"launch-knowledge-proof-")),release="a".repeat(40),prefix="launch-knowledge/preview/v1/";
+const base=fs.mkdtempSync(path.join(os.tmpdir(),"launch-knowledge-proof-")),release="a".repeat(40),prefix="launch-advice/reviewed/v1/";
 const clone=v=>JSON.parse(JSON.stringify(v)),encode=v=>Buffer.from(JSON.stringify(v));
 const source=K.knowledgeHash("fictional approved training"),version=K.knowledgeHash("fictional source version");
 const candidates=["orchard","marigold","tamarind","kingfisher","waterlily","cormorant"].map((word,i)=>({
@@ -27,9 +27,9 @@ const candidates=["orchard","marigold","tamarind","kingfisher","waterlily","corm
  text:`For ${word} volunteer preparation, practice a short opening and a listening question. Review a clear next step before the conversation ends.`,
  textHash:K.knowledgeHash(`For ${word} volunteer preparation, practice a short opening and a listening question. Review a clear next step before the conversation ends.`)
 }));
-const review=(candidate,kind="passages",extras={})=>({kind:"launch-publication-review-v1",artifactKind:kind,policy:K.REUSE_POLICY,audience:K.REUSE_AUDIENCE,candidateHash:K.knowledgeHash(candidate),sourceVersions:[version],approved:true,redactionsResolved:true,revoked:false,expiresAt:Date.now()+600000,...extras});
+const review=(candidate,kind="passages",extras={})=>({kind:"launch-advice-review-v1",artifactKind:kind,policy:K.REUSE_POLICY,audience:K.REUSE_AUDIENCE,candidateHash:K.knowledgeHash(candidate),sourceVersions:[version],approved:true,redactionsResolved:true,revoked:false,expiresAt:Date.now()+600000,...extras});
 function manifest(artifactBytes,extras={}){
- const body={kind:"launch-knowledge-manifest-v1",policy:K.REUSE_POLICY,audience:K.REUSE_AUDIENCE,issuedAt:Date.now()-1000,expiresAt:Date.now()+600000,releases:[release],artifacts:[{hash:K.bytesHash(artifactBytes),bytes:artifactBytes.length,count:candidates.length}],revokedSources:[],...extras};
+ const body={kind:"launch-advice-manifest-v1",policy:K.REUSE_POLICY,audience:K.REUSE_AUDIENCE,issuedAt:Date.now()-1000,expiresAt:Date.now()+600000,releases:[release],artifacts:[{hash:K.bytesHash(artifactBytes),bytes:artifactBytes.length,count:candidates.length}],revokedSources:[],...extras};
  return{...body,revision:K.knowledgeHash(body)};
 }
 let artifacts=new Map(),active,artifactBytes,selection,passed=0;
@@ -78,7 +78,7 @@ const request=(q,extra={})=>new Request("https://fictional.invalid/api/campaign-
   }
  });
  const previewEnv={VERCEL_ENV:"preview",VERCEL_GIT_COMMIT_REF:"campaign-platform-slice",VERCEL_GIT_COMMIT_SHA:release,BLOB_STORE_ID:"fictional-not-an-actual-store",BLOB_READ_WRITE_TOKEN:""};
- const inactiveCases=[{VERCEL_ENV:"production"},{VERCEL_ENV:"development"},{VERCEL_GIT_COMMIT_REF:"main"},{VERCEL_GIT_COMMIT_REF:"another-preview"},{VERCEL_GIT_COMMIT_SHA:""},{VERCEL_GIT_COMMIT_SHA:"g".repeat(40)},{BLOB_STORE_ID:""}];
+ const inactiveCases=[{VERCEL_GIT_COMMIT_SHA:""},{VERCEL_GIT_COMMIT_SHA:"g".repeat(40)},{BLOB_STORE_ID:""}];
  async function assertInactiveCases(){
   for(const extra of inactiveCases){
    const before=blobCalls;Object.assign(process.env,previewEnv,extra);
@@ -86,10 +86,10 @@ const request=(q,extra={})=>new Request("https://fictional.invalid/api/campaign-
   }
   Object.assign(process.env,previewEnv);
  }
- await test("production/other-branch/missing-auth/invalid-release runtime guards make zero Blob calls",async()=>{
+ await test("missing storage/invalid-release runtime guards make zero Blob calls",async()=>{
   await assertInactiveCases();
  });
- await test("authorized Preview runtime uses private reader only for a manifest-allowed current release",async()=>{
+ await test("authorized runtime uses private reader only for a manifest-allowed current release",async()=>{
   const before=blobCalls,r=await server.retrieveApprovedKnowledge("orchard");
   assert.equal(r.state,"available");assert.equal(r.approvedCount,6);assert.ok(r.passages.some(p=>p.id===candidates[0].id));assert.ok(blobCalls>before);
   active=manifest(artifactBytes,{releases:["b".repeat(40)]});
@@ -161,7 +161,7 @@ const request=(q,extra={})=>new Request("https://fictional.invalid/api/campaign-
  retrieve=K.createApprovedKnowledge(server.privateKnowledgeReader,release);
  await test("actual authenticated route composes approved retrieval and bounded prompt",async()=>{
   session=owner;transport=async(system)=>{assert.match(system,/orchard volunteer preparation/);assert.ok(system.length<=39000);return"Practice a listening question."};
-  const r=await route.POST(request("How should orchard volunteers prepare?"));assert.equal(r.status,200);const b=await r.json();assert.equal(b.answer,"Practice a listening question.");assert.equal(b.limited,false);assert.doesNotMatch(JSON.stringify(b),/revision|sourceVersion|approved:/);
+  const r=await route.POST(request("How should orchard volunteers prepare?"));assert.equal(r.status,200);const b=await r.json();assert.equal(b.answer,"Practice a listening question.");assert.equal(b.limited,false);assert.doesNotMatch(JSON.stringify(b),/revision|sourceVersion|approved:/);assert.match(r.headers.get("x-cat-advice-request-id"),/^[a-f0-9-]{36}$/);
  });
  await test("unauthenticated/cross-campaign requests denied before knowledge/provider",async()=>{
   const saved=retrieve;let calls=0;retrieve=async()=>{calls++;throw Error("Must not retrieve")};session=null;assert.equal((await route.POST(request("orchard"))).status,401);
@@ -176,6 +176,19 @@ const request=(q,extra={})=>new Request("https://fictional.invalid/api/campaign-
  await test("revocation during AI completion suppresses generated answer with truthful no-store503",async()=>{
   transport=async()=>{active=manifest(artifactBytes,{revokedSources:[candidates[0].source]});return"STALE ANSWER MUST NOT ESCAPE"};
   const r=await route.POST(request("orchard volunteer preparation"));assert.equal(r.status,503);assert.equal(r.headers.get("cache-control"),"no-store");const body=await r.json();assert.deepEqual(body,{error:"I couldn’t confirm the information for that answer. Please try again.",limited:true});assert.doesNotMatch(JSON.stringify(body),/STALE ANSWER/);active=manifest(artifactBytes);
+ });
+ await test("missing authority allows general advice but never supplies missing client facts",async()=>{
+  const saved=retrieve;retrieve=async()=>({state:"unavailable",revision:null,passages:[],approvedCount:0,recheck:async()=>false});
+  transport=async(system)=>{assert.match(system,/must never supply missing client case information/);assert.doesNotMatch(system,/For orchard volunteer preparation/);return"General best practice: thank supporters promptly."};
+  const r=await route.POST(request("What are good stewardship practices?"));assert.equal(r.status,200);assert.match((await r.json()).answer,/General best practice/);retrieve=saved;
+ });
+ await test("authority withdrawal before inference prevents the provider call",async()=>{
+  const saved=retrieve;retrieve=async()=>({state:"available",revision:"a".repeat(64),approvedCount:6,passages:selection.passages,recheck:async()=>false});
+  let calls=0;transport=async()=>{calls++;return"MUST NOT RUN"};
+  const r=await route.POST(request("orchard volunteer preparation"));assert.equal(r.status,503);assert.equal(calls,0);retrieve=saved;
+ });
+ await test("old preview pilot path is denied by the real reader",async()=>{
+  await assert.rejects(()=>server.privateKnowledgeReader("launch-knowledge/preview/v1/active.json",100));
  });
  await test("existing exact chart answers bypass expanded knowledge/provider",async()=>{
   retrieve=async()=>{throw Error("Exact answer must not retrieve")};transport=async()=>{throw Error("Exact answer must not call provider")};
