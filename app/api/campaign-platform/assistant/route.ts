@@ -3,6 +3,7 @@ import { accessFailure, sameOriginJson } from "@/lib/campaign-platform/access-ht
 import { AccessError, validCampaignId } from "@/lib/campaign-platform/access-model";
 import { boundedJson, parseAssistantRequest } from "@/lib/campaign-platform/assistant-protocol";
 import { portfolioAnswer } from "@/lib/campaign-platform/portfolio-answers";
+import { progressAnswer } from "@/lib/campaign-platform/progress-answers";
 import { chartAnswer, prospectContext } from "@/lib/campaign-platform/prospect-answers";
 import { NextResponse } from "next/server";
 import { getStore, currentSession } from "@/lib/campaign-platform/server";
@@ -34,7 +35,8 @@ export async function POST(req: Request) {
   try{if(ref){campaign=await store.getCampaign(s,ref.id,ref.tenantId);if(!campaign)throw new AccessError("denied","Campaign access denied.");}}catch(e){return accessFailure(e);}
   // Loading the saved projection is awaited: access may have changed meanwhile.
   try{if(ref)await store.access(s,{op:"check",ref});}catch(e){return accessFailure(e);}
-  const exact = portfolioAnswer(campaign, question) ?? chartAnswer(campaign, messages);
+  // Preserve complete existing chart questions before the progress owner's broad refinement guard.
+  const exact = portfolioAnswer(campaign, question) ?? chartAnswer(campaign, messages) ?? progressAnswer(campaign, question);
   if (exact !== null) return NextResponse.json({ answer: launchMoneyText(exact), limited: false },{headers:{"cache-control":"no-store"}});
   const topics = retrieve(question);
   const knowledge = await retrieveApprovedKnowledge(question);

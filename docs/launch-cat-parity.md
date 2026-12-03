@@ -4,6 +4,21 @@ Review-only source candidate based on Launch407ea2f190c5f7fa1ff3a94e1d70b93fea1f
 
 ## Included
 
+- A later small standalone progress slice uses Launch's unchanged `ledgerTotals`
+  for “What is our campaign progress?”, “How much cash have we received?” and
+  “What is our outstanding pledge balance?” (plus exact documented aliases in
+  `progress-answers.ts`). “How much have we raised?” explicitly explains total
+  commitments as cash plus outstanding, never conflating them. It uses the
+  complete saved campaign, not planning funding estimates, annual history,
+  capacity or proposed asks. Empty saved ledgers return zero; no campaign asks
+  the person to open one. Malformed/nonfinite money cannot become a total.
+- Progress-like dated, filtered, compound, comparative or forecast questions
+  clarify instead of dropping conditions or reaching AI with an invented
+  narrowed result. Only the latest complete question selects these totals.
+  Unsupported short carried/date refinements ask for a complete question;
+  chat prose is not an authorization or query token. General advice retains
+  the existing path. This is not a general typed current-record executor.
+
 - Pure `namedPortfolioRequest` grammar and supported roster recognizers extracted from main's `lib/dashboard-cat/committee.ts`, with the named grammar unchanged. The structural plan type is local; no employee semantic executor is imported.
 - The main pure Portfolio owner, importing only extracted pure assignment membership helpers. No employee record/SQL/overlay loader, client selector, sealed source inventory or document store is included. Array.from replaces the membership helper's equivalent iterator spread for Launch's unchanged default target.
 - Launch's authorized saved `tenantToDonors` projection is the only source. Complete named primary-or-secondary queries and roster/workload queries bypass AI. Distinct stable records count once per solicitor, even when both fields match; all saved stages are included. Planning leadership is not assignment evidence. Labels are not a verified committee headcount; unknown/case-colliding names and unsupported qualifiers explicitly decline.
