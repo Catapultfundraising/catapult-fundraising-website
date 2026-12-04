@@ -6,13 +6,16 @@ The separately reviewed execution continuation is documented in
 [`launch-delivery-checkout.md`](./launch-delivery-checkout.md). It adds a
 campaign administrator's request-test-delivery control, a dedicated
 default-disabled authenticated route and closed backend receipt protocol.
-Both exact approval getters remain literal null. No mail is authorized or
-sent; the fixed info@ recipient and existing prepared/sending/unconfirmed/
+The newer strict package reader/secure console installation contract is in
+[`launch-operation-approval.md`](./launch-operation-approval.md). No package
+is installed by this work; missing/invalid/expired authority stays null.
+Immediate operator withdrawal remains HELD across all authority-bearing
+deployments; expiry is not revocation. No mail is authorized or sent; the fixed info@ recipient and existing prepared/sending/unconfirmed/
 provider-accepted distinctions remain. The historical handoff milestone below
 describes the original preparation-only installation, not a claim that the
 new source lacks an execution route.
 
-## Available in this source slice
+## Historical original preparation-only milestone
 
 Staff can save the existing private survey quote intake. A campaign
 administrator can then confirm preparation of an email handoff to
@@ -32,7 +35,7 @@ payment, or calling-service integration. Existing service statuses and sidecars
 retain their meanings. Old sidecars without `surveyEmail` remain valid; no
 migration/reset or new table is required.
 
-## Inert delivery source
+## Historical inert delivery source
 
 The server-only coordinator and Resend transport follow the website's existing
 `website@catapultfr.com` sender/provider pattern, not PI's separate Outlook
@@ -55,7 +58,7 @@ work. Provider IDs and internal claim keys are excluded from browser history.
 An unknown outcome or a lost post-send receipt retains the claim permanently.
 This deliberately favors avoiding duplicate mail over automatic recovery.
 
-## Remaining activation work / limitations
+## Historical activation limits / still-unapproved operations
 
 No email or test email is authorized/sent. No keys, provider settings, PI
 transport, production release, or request-mail runtime is enabled.

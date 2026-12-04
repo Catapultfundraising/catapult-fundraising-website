@@ -4,14 +4,14 @@ import { CampaignServices } from "./services-model";
 import { SURVEY_QUOTE_RECIPIENT, SURVEY_QUOTE_SENDER, type SurveyEmailDraft } from "./survey-email";
 export interface SurveyEmailTransport { sendOnce(key: string, draft: SurveyEmailDraft): Promise<{ providerId: string }>; }
 export type SurveyEmailService = Pick<CampaignServices, "surveyEmailContext" | "claimSurveyEmail" | "finishSurveyEmail">;
-/** No route, default key lookup, scheduler or environment switch installs/activates mail. */
+/** Transport remains subject to the separately approved exact server authority. */
 export class SurveyEmailCoordinator {
   constructor(private service: SurveyEmailService, private runtime: {
     enabled?: boolean; transport?: SurveyEmailTransport; currentSession?: () => Promise<Principal | null>; beforeWire?: () => void;
   } = {}) {}
   async dispatch(actor: Principal, ref: CampaignRef, id: string) {
     const { enabled, transport, currentSession } = this.runtime;
-    if (!enabled || !transport || !currentSession) throw new AccessError("unavailable", "Survey email delivery is not activated. NOT SENT.");
+    if (!enabled || !transport || !currentSession) throw new AccessError("unavailable", "Survey email delivery is unavailable. Check the saved original request; an earlier dispatch may be unconfirmed. Do not resend.");
     const revalidate = async () => {
       const s = await currentSession();
       if (!s || s.tenantId !== actor.tenantId || s.email !== actor.email) throw new AccessError("denied", "Sign in again.");
@@ -21,7 +21,7 @@ export class SurveyEmailCoordinator {
     const claim = await this.service.claimSurveyEmail(actor, ref, id);
     // A failed or stale pre-wire check retains the claim. It must never become sendable again.
     const current = await revalidate();
-    if (JSON.stringify(current) !== JSON.stringify(claim)) throw new AccessError("conflict", "Email claim changed. NOT SENT; reconcile before any further action.");
+    if (JSON.stringify(current) !== JSON.stringify(claim)) throw new AccessError("conflict", "Email claim changed. Reconcile the original request; do not resend.");
     let result: { providerId: string };
     try {
       this.runtime.beforeWire?.(); // Absolute approval window after awaited authoritative validation.

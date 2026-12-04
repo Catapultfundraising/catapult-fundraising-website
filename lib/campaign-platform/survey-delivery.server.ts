@@ -39,7 +39,7 @@ export async function dispatchReviewedSurvey(actor: Principal, ref: CampaignRef,
   };
   const apiKey = (options.key ?? (() => process.env.RESEND_API_KEY))();
   gate();
-  if (!apiKey) throw new AccessError("unavailable", "The approved survey sender is unavailable. NOT SENT.");
+  if (!apiKey) throw new AccessError("unavailable", "The approved survey sender is unavailable. Check the saved original request; an earlier dispatch may be unconfirmed. Do not resend.");
   return new SurveyEmailCoordinator(service, { enabled: true, currentSession: options.currentSession ?? currentSession,
     beforeWire: gate, transport: new ResendSurveyEmailTransport(apiKey, wire) }).dispatch(actor, ref, id);
 }

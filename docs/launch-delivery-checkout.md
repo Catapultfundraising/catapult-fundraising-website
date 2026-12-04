@@ -1,8 +1,10 @@
 # Launch survey execution and hosted TEST checkout — source only
 
-Both reviewed approval getters are literal `null`. No environment switch,
-deployment, browser field, webhook, signed return URL, bearer alone or draft
-selection enables them. No mail or payment operation was run in this build.
+Approval getters now use the strict server-only package reader documented in
+[`launch-operation-approval.md`](./launch-operation-approval.md). No operation
+package is installed by this source work. Absent, malformed, expired or foreign-
+runtime packages remain null. No generic environment flag, browser field,
+webhook, signed return URL, bearer alone or draft selection enables them. No mail or payment operation was run in this build.
 The six-path accepted hosting checker remains separate, uncommitted and
 unpublished. Nothing here enables hosting, PIRs, screening or recurring billing.
 
@@ -42,7 +44,7 @@ An administrator-only campaign panel connects to the same-origin
 `campaignTestCheckout` action. It accepts only a boolean optional two-session
 remote training selection, a 64-hex request reference, confirmation and exact
 campaign. It accepts no browser amount, price, entitlement or session override.
-The fixed source approval permits one exact new request reference and one
+The separately approved finite package permits one exact new request reference and one
 fictional actor/campaign in a maximum ten-minute preview window.
 
 Only guided setup $4,999, optionally remote training $1,299, is included in this
@@ -93,12 +95,14 @@ server-only setting names `LAUNCH_STRIPE_TEST_SECRET_KEY` and
 contract, **not existing configuration**. No value was inspected/copied.
 
 Both lanes still require separately approved source installation, paired exact
-preview release identification, a supported non-self-referential server-owned
-approval installer/disable, approved operator/session, and secure runtime
-credential placement. This build does not add an installer or infer authority
-from self-echoed runtime metadata. The proposed sealed approval is not yet
-operationally installable. Leave getters null; do not edit a future SHA into
-its own commit or enable generic environment flags as a shortcut.
+preview release identification, exact secure package placement, approved
+operator/session and secure runtime credentials. The new reader/console
+installation contract is source preparation only, not runtime activation. It
+never infers approval from self-echoed runtime metadata. Immediate operator
+withdrawal remains HELD until all authority-bearing deployment generations,
+exact deletion/alias safety and in-flight reconciliation are reviewed. Expiry
+is not revocation; env removal/redeploy does not disable old deployments. Do
+not install a package or use a future self-SHA/generic flag as a shortcut.
 
 ## Bounded survey test-send approval package (HELD; not executable)
 
@@ -108,7 +112,8 @@ saved reviewed survey request ID and mail key, and exact message digest.
 The operator sees the existing saved message including reply-to, questions and
 notes; recipient remains info@. Confirm the existing Resend sender credential
 is supported server-side without exposing its value. Resolve the independent
-approval installation/withdrawal path first; none is implemented here.
+approval installation and complete all-generation withdrawal/alias safety
+package first; source validation alone does not establish either runtime action.
 
 The eventual explicit ask is: “May we send this one reviewed fictional survey
 quote inquiry to info@catapultfr.com through the website sender, once, during

@@ -10,7 +10,7 @@ export const maxDuration = 60;
 export async function POST(req: Request) {
   const headers = { "cache-control": "no-store" };
   // Intentionally default disabled before session/store/config/provider access.
-  if (!reviewedSurveyDeliveryApproval()) return NextResponse.json({ error: "Survey delivery is not approved. NOT SENT." }, { status: 503, headers });
+  if (!reviewedSurveyDeliveryApproval()) return NextResponse.json({ error: "Survey delivery is not currently approved. Check the saved request; an earlier dispatch may be unconfirmed. Do not resend." }, { status: 503, headers });
   if (!sameOriginJson(req) || Number(req.headers.get("content-length")) > 2048) return NextResponse.json({ error: "Invalid request" }, { status: 400, headers });
   let b; try { b = JSON.parse(await boundedBody(req, 2048)); } catch { return NextResponse.json({ error: "Invalid request" }, { status: 400, headers }); }
   if (!b || Object.keys(b).sort().join("|") !== "confirmed|id|ref" || b.confirmed !== true)

@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 export async function POST(req: Request) {
   const headers = { "cache-control": "no-store" }, source = reviewedCheckoutApproval(), a = source ? structuredClone(source) : null;
-  if (!a) return NextResponse.json({ error: "An isolated test checkout runtime is not approved. No payment or paid access." }, { status: 503, headers });
+  if (!a) return NextResponse.json({ error: "Test checkout is currently unavailable. Check the original saved request; an earlier test session or payment may be unconfirmed. No live paid access is granted." }, { status: 503, headers });
   if (!sameOriginJson(req)) return NextResponse.json({ error: "Same-origin JSON required" }, { status: 400, headers });
   let command;
   try { command = JSON.parse(await boundedBody(req, 2048)); } catch { return NextResponse.json({ error: "Invalid test checkout request" }, { status: 400, headers }); }

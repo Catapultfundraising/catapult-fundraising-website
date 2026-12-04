@@ -1,6 +1,7 @@
 // Offline composed actual exports only. All identities/settings/providers are fictional.
 const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict"),ts=require("typescript"),Module=require("node:module"),crypto=require("node:crypto");
 const web=process.cwd(),backend=process.env.CP_BACKEND_FIXTURE_ROOT;if(!backend)throw Error("exact backend fixture required");
+let packagePolicies=false;
 let session=null,store,surveyApproval=null,checkoutApproval=null,clock=1900000000000;
 const load=Module._load;
 for(const ext of [".ts",".tsx"])require.extensions[ext]=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,"utf8"),{fileName:f,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2017,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,f);
@@ -10,9 +11,9 @@ Module._load=function(n,p,main){
  if(b&&n==="next/server")n=require.resolve(n,{paths:[web]});
  if(b&&n==="@/lib/db")return {getDb:()=>({kind:"memory"})};
  if(b&&n==="@/lib/db/mssql")return {q:()=>{throw Error("SQL forbidden")},qOnce:()=>{throw Error("SQL forbidden")}};
- if(n==="@/lib/campaign-platform/server")return {getStore:async()=>store,currentSession:async()=>session};
- if(n.endsWith("survey-delivery-policy.server"))return {reviewedSurveyDeliveryApproval:()=>surveyApproval};
- if(n.endsWith("checkout-policy.server"))return {reviewedCheckoutApproval:()=>checkoutApproval};
+ if(n==="@/lib/campaign-platform/server"||(n==="./server"&&p?.filename.startsWith(path.join(web,"lib/campaign-platform"))))return {getStore:async()=>store,currentSession:async()=>session};
+ if(n.endsWith("survey-delivery-policy.server")){const actual=load.call(this,path.join(b?backend:web,"lib/campaign-platform/survey-delivery-policy.server.ts"),p,main);return {...actual,reviewedSurveyDeliveryApproval:()=>packagePolicies?actual.reviewedSurveyDeliveryApproval():surveyApproval};}
+ if(n.endsWith("checkout-policy.server")){const actual=load.call(this,path.join(b?backend:web,"lib/campaign-platform/checkout-policy.server.ts"),p,main);return {...actual,reviewedCheckoutApproval:()=>packagePolicies?actual.reviewedCheckoutApproval():checkoutApproval};}
  if(n.startsWith("@/"))n=path.join(b?backend:web,n.slice(2));
  return load.call(this,n,p,main);
 };
@@ -207,5 +208,111 @@ const send=id=>dispatchReviewedSurvey(owner,ref,id,{approval:()=>surveyApproval,
  assert.equal(await cp.accessPort.read(ref),before);
  const campaigns=await store.listCampaigns(owner);assert.equal(campaigns.length,1);assert.equal(campaigns[0].id,ref.id);assert.doesNotMatch(JSON.stringify(campaigns),/evt_fictional|cs_test|testCheckouts/);
  pass("legacy compatibility, corrupted TEST entitlement fails closed, source bytes unchanged, sidecar excluded from campaigns/AI");
+
+ // Real policy readers now execute against only fictional, process-local settings.
+ const pkg=require(path.join(web,"lib/campaign-platform/operation-approval-package.server.ts"));
+ const backendPkg=require(path.join(backend,"lib/campaign-platform/operation-approval-package.server.ts"));
+ const pinned={...base,websiteOrigin:pkg.WEBSITE_OPERATION_ORIGIN,backendOrigin:pkg.BACKEND_OPERATION_ORIGIN};
+ const rt=side=>({environment:"preview",branch:side==="website"?"campaign-platform-slice":"feat/campaign-platform-store",
+  release:side==="website"?pinned.websiteRelease:pinned.backendRelease,origin:side==="website"?pinned.websiteOrigin:pinned.backendOrigin});
+ const sample={...pinned,purpose:"survey-test-send",requestId:"a".repeat(20),mailKey:"d".repeat(64)};
+ const sealed=pkg.sealOperationApproval(sample);
+ assert.equal(backendPkg.sealOperationApproval(sample),sealed);
+ for(const side of ["website","backend"]){
+  assert.deepEqual(pkg.readOperationApproval(sealed,"survey-test-send",side,rt(side),clock),sample);
+  for(const raw of [null,undefined,[],[sealed],"",sealed+" ",sealed.replace('"kind":','"kind":"duplicate","kind":'),"\ufeff"+sealed,"x".repeat(4097)]){
+   assert.equal(pkg.readOperationApproval(raw,"survey-test-send",side,rt(side),clock),null);
+  }
+  const wrongDigest=JSON.parse(sealed);wrongDigest.digest="0".repeat(64);
+  assert.equal(pkg.readOperationApproval(JSON.stringify(wrongDigest),"survey-test-send",side,rt(side),clock),null);
+  assert.equal(pkg.readOperationApproval(sealed,"checkout-test",side,rt(side),clock),null);
+  for(const patch of [{environment:"production"},{branch:"main"},{release:"c".repeat(40)},{origin:"https://foreign.vercel.app"}]){
+   assert.equal(pkg.readOperationApproval(sealed,"survey-test-send",side,{...rt(side),...patch},clock),null);
+  }
+  for(const t of [sample.issuedAt-1,sample.expiresAt,sample.expiresAt+1,NaN,Infinity,"1900000000000"]){
+   assert.equal(pkg.readOperationApproval(sealed,"survey-test-send",side,rt(side),t),null);
+  }
+ }
+ for(const field of ["purpose","requestId","mailKey","websiteRelease","backendRelease","websiteOrigin","backendOrigin"]){
+  const bad=structuredClone(sample);bad[field]=[bad[field]];assert.throws(()=>pkg.sealOperationApproval(bad));
+ }
+ for(const field of ["email","tenantId"]){const bad=structuredClone(sample);bad.actor[field]=[bad.actor[field]];assert.throws(()=>pkg.sealOperationApproval(bad));}
+ for(const field of ["id","tenantId"]){const bad=structuredClone(sample);bad.ref[field]=[bad.ref[field]];assert.throws(()=>pkg.sealOperationApproval(bad));}
+ for(const patch of [{extra:true},{issuedAt:String(clock)},{expiresAt:sample.issuedAt+600001},{issuedAt:-1},{websiteOrigin:"https://foreign.vercel.app"},
+  {actor:{...owner,email:owner.email.toUpperCase()}},{actor:{...owner,extra:true}},{ref:{...ref,extra:true}}]){
+  assert.throws(()=>pkg.sealOperationApproval({...sample,...patch}));
+ }
+ const checkoutPackage={...pinned,purpose:"checkout-test",requestId:"e".repeat(64),account:"acct_fictional",setupPrice:"price_setup",remoteTrainingPrice:"price_training"};
+ assert.ok(pkg.readOperationApproval(pkg.sealOperationApproval(checkoutPackage),"checkout-test","backend",rt("backend"),clock));
+ for(const field of ["account","setupPrice","remoteTrainingPrice"]){const bad={...checkoutPackage,[field]:[checkoutPackage[field]]};assert.throws(()=>pkg.sealOperationApproval(bad));}
+ assert.throws(()=>pkg.sealOperationApproval({...checkoutPackage,remoteTrainingPrice:checkoutPackage.setupPrice}));
+ for(const code of [0,1,8,11,31,127]){
+  assert.throws(()=>pkg.sealOperationApproval({...sample,actor:{...owner,email:"name"+String.fromCharCode(code)+"@example.invalid"}}));
+ }
+ pass("actual shared sealed-package readers reject malformed/corrupt/coerced/duplicate/foreign-runtime/wrong-purpose/expired authority");
+ const runtimeKeys=["VERCEL_ENV","VERCEL_GIT_COMMIT_REF","VERCEL_GIT_COMMIT_SHA","VERCEL_BRANCH_URL"];
+ async function sideRun(side,fn){
+  const saved=runtimeKeys.map(k=>process.env[k]),r=rt(side);
+  Object.assign(process.env,{VERCEL_ENV:r.environment,VERCEL_GIT_COMMIT_REF:r.branch,VERCEL_GIT_COMMIT_SHA:r.release,VERCEL_BRANCH_URL:new URL(r.origin).host});
+  try{return await fn();}finally{runtimeKeys.forEach((k,i)=>saved[i]===undefined?delete process.env[k]:process.env[k]=saved[i]);}
+ }
+ const existingWire=global.fetch;let expireAfterAcceptance=false;
+ global.fetch=async(url,init)=>{
+  if(url===pinned.backendOrigin+"/api/campaign-platform"){
+   storageWires++;return sideRun("backend",()=>post(new Request(url,init)));
+  }
+  const result=await existingWire(url,init);
+  if(url==="https://api.resend.com/emails"&&expireAfterAcceptance)clock=sample.expiresAt;
+  return result;
+ };
+ // Relative session import is also replaced by the same fictional session seam.
+ packagePolicies=true;
+ process.env.RESEND_API_KEY="fictional-approved-resend-only";
+ delete process.env.LAUNCH_PREVIEW_OPERATION_PACKAGE;
+ const noAuthorityBefore=storageWires,wireBefore=mailWires+providerWires;
+ await sideRun("website",async()=>{
+  assert.equal((await offMail.POST(new Request(pinned.websiteOrigin+"/api/campaign-platform/survey-delivery",{method:"POST",body:"bad"}))).status,503);
+  assert.equal((await offPay.POST(new Request(pinned.websiteOrigin+"/api/campaign-platform/checkout",{method:"POST",body:"bad"}))).status,503);
+ });
+ assert.equal(storageWires,noAuthorityBefore);assert.equal(mailWires+providerWires,wireBefore);
+ pass("real installed getters absent-package route denial before session/store/provider, no null-to-active fallback");
+ const actualRouteRequest=()=>new Request(pinned.websiteOrigin+"/api/campaign-platform/survey-delivery",{method:"POST",
+  headers:{"content-type":"application/json",origin:pinned.websiteOrigin},
+  body:JSON.stringify({id:sample.requestId,ref,confirmed:true})});
+ packagePolicies=false;
+ const actualMail=await prepareMail("Actual policy package fictional route receipt");
+ sample.requestId=actualMail;sample.mailKey=surveyApproval.mailKey;
+ process.env.LAUNCH_PREVIEW_OPERATION_PACKAGE=pkg.sealOperationApproval(sample);packagePolicies=true;
+ let response=await sideRun("website",()=>offMail.POST(actualRouteRequest()));
+ assert.equal(response.status,200,JSON.stringify(await response.clone().json()));
+ assert.equal((await response.json()).status,"accepted");
+ packagePolicies=false;
+ assert.equal((await store.services(owner,{op:"list",ref})).requests.find(q=>q.id===actualMail).surveyEmail.status,"accepted");
+ const acceptedRaw=await cp.accessPort.read({tenantId:ref.tenantId,id:servicesId(ref.id)}),acceptedWires=mailWires,acceptedStorage=storageWires;
+ packagePolicies=true;clock=sample.expiresAt;
+ response=await sideRun("website",()=>offMail.POST(actualRouteRequest()));
+ assert.equal(response.status,503);const expiredMessage=JSON.stringify(await response.json());
+ assert.match(expiredMessage,/earlier dispatch may be unconfirmed/);assert.match(expiredMessage,/Do not resend/);
+ assert.doesNotMatch(expiredMessage,/NOT SENT|Nothing new was dispatched/);
+ assert.equal(mailWires,acceptedWires);assert.equal(storageWires,acceptedStorage);
+ assert.equal(await cp.accessPort.read({tenantId:ref.tenantId,id:servicesId(ref.id)}),acceptedRaw);
+ clock=savedClock;delete process.env.LAUNCH_PREVIEW_OPERATION_PACKAGE;
+ response=await sideRun("website",()=>offMail.POST(actualRouteRequest()));
+ assert.equal(response.status,503);assert.doesNotMatch(JSON.stringify(await response.json()),/NOT SENT|Nothing new was dispatched/);
+ assert.equal(mailWires,acceptedWires);assert.equal(storageWires,acceptedStorage);
+ pass("actual route + real getter sends once fictionally, expiry/removal retry truthfully reconciles prior acceptance with no store read/reset/resend");
+ packagePolicies=false;
+ const postWireId=await prepareMail("Real package post-wire expiry");
+ sample.requestId=postWireId;sample.mailKey=surveyApproval.mailKey;
+ process.env.LAUNCH_PREVIEW_OPERATION_PACKAGE=pkg.sealOperationApproval(sample);packagePolicies=true;expireAfterAcceptance=true;
+ response=await sideRun("website",()=>offMail.POST(actualRouteRequest()));
+ assert.equal(response.status,503);const postWireMessage=JSON.stringify(await response.json());
+ assert.match(postWireMessage,/provider returned acceptance/);assert.match(postWireMessage,/do not resend/);
+ assert.doesNotMatch(postWireMessage,/NOT SENT|Nothing new was dispatched/);
+ assert.equal(mailWires,acceptedWires+1);clock=savedClock;expireAfterAcceptance=false;packagePolicies=false;
+ assert.equal((await store.services(owner,{op:"list",ref})).requests.find(q=>q.id===postWireId).surveyEmail.status,"sending");
+ pass("real package reader expiry after fictional provider acceptance retains original sending claim and truthful receipt-unknown route response");
+ global.fetch=existingWire;delete process.env.LAUNCH_PREVIEW_OPERATION_PACKAGE;delete process.env.RESEND_API_KEY;
+
  console.log(JSON.stringify({checks,mailWires,providerWires,createWires,storageWires,actualExternalCalls:0,sqlCalls:0,mode:"fictional composed source proof"}));
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>Date.now=realNow);
