@@ -6,9 +6,9 @@ export type HelpClient = "jag" | "csnf" | "pvas" | "wcbhc" | "baq" | "imas";
 
 /** Tabs exactly as each dashboard renders them (its TABS constant plus Prospect Ratings). Tested against the source. */
 export const DASHBOARD_TABS: Record<HelpClient, readonly string[]> = {
-  jag: ["Donor Lookup", "Overview", "Gift Pyramid", "Gift Chart + GC2P", "Prospects", "Reports", "Board", "Calling", "Feasibility", "Database Health", "Campaign Donors", "Add + Upload", "Prospect Ratings"],
-  csnf: ["Donor Lookup", "Overview", "Gift Pyramid", "Gift Chart + GC2P", "Prospects", "Reports", "Board", "Calling", "Database Health", "Alumni", "Campaign Donors", "Add + Upload", "Prospect Ratings"],
-  pvas: ["Donor Lookup", "Overview", "Gift Pyramid", "Gift Chart + GC2P", "Prospects", "Reports", "Board", "Portfolio", "Recent Givebutter Activity", "Database Health", "Campaign Donors", "Add + Upload", "Prospect Ratings"],
+  jag: ["Donor Lookup", "Overview", "Gift Pyramid", "Gift Chart + GC2P", "Prospects", "Reports", "Board", "Calling", "Feasibility", "Database Health", "Campaign Gifts", "Campaign Donors", "Add + Upload", "Prospect Ratings"],
+  csnf: ["Donor Lookup", "Overview", "Gift Pyramid", "Gift Chart + GC2P", "Prospects", "Reports", "Board", "Calling", "Database Health", "Alumni", "Campaign Gifts", "Campaign Donors", "Add + Upload", "Prospect Ratings"],
+  pvas: ["Donor Lookup", "Overview", "Gift Pyramid", "Gift Chart + GC2P", "Prospects", "Reports", "Board", "Portfolio", "Recent Givebutter Activity", "Database Health", "Campaign Gifts", "Campaign Donors", "Add + Upload", "Prospect Ratings"],
   wcbhc: ["Donor Lookup", "Overview", "Gift Pyramid", "Gift Chart + GC2P", "Prospects", "Reports", "Committee", "Campaign Prospects", "Campaign Gifts", "Database Health", "Campaign Donors", "Add + Upload", "Prospect Ratings"],
   baq: ["Donor Lookup", "Overview", "Gift Pyramid", "Gift Chart + GC2P", "Prospects", "Reports", "Committee", "Campaign Prospects", "Campaign Gifts", "Database Health", "Campaign Donors", "Add + Upload", "Prospect Ratings"],
   imas: ["Donor Lookup", "Overview", "Gift Pyramid", "Gift Chart + GC2P", "Prospects", "Reports", "Committee", "Campaign Prospects", "Campaign Gifts", "Database Health", "Campaign Donors", "Add + Upload", "Prospect Ratings"],
@@ -163,11 +163,11 @@ const ALL_TOPICS: HelpTopic[] = [
     related: ["gifts-pledges"],
   },
   {
-    id: "campaign-gifts", kind: "section", tab: "Campaign Gifts", title: "Campaign Gifts", clients: ["wcbhc", "baq", "imas"],
-    summary: "Campaign gifts by payment type, committee pledges and every campaign gift.",
+    id: "campaign-gifts", kind: "section", tab: "Campaign Gifts", title: "Campaign Gifts", clients: ["jag", "csnf", "pvas", "wcbhc", "baq", "imas"],
+    summary: "Effective campaign gifts and pledges, including current corrections, Stewardship commitments and portal entries.",
     steps: [
-      "Review Gifts by type.",
-      "Check Pledges for committee pledges and verbal commitments, largest first.",
+      "Review Gifts by source.",
+      "Check Pledges for current commitments, largest first.",
       "Use Gifts for every campaign gift, newest first.",
     ],
     related: ["gifts-pledges"],
@@ -280,6 +280,19 @@ const ALL_TOPICS: HelpTopic[] = [
     ],
     notes: ["Contact changes are kept when the data is refreshed each Monday."],
     related: ["gifts-pledges", "documents", "merge-delete"],
+  },
+  {
+    id: "assign-solicitors", kind: "task", title: "Assign primary and secondary solicitors",
+    summary: "How to set both solicitor assignments on a prospect in this dashboard's donor record.",
+    steps: [
+      "Open Donor Lookup, search by the prospect's name or CPTID, and click the name to open the record.",
+      "Find Campaign tracking, then Committee update. Enter Your name (required to save).",
+      "Enter the lead person's name in Primary solicitor / connection, and the supporting person's name in Secondary solicitor.",
+      "Review the other fields, then click Save update. Wait for Saved before leaving the record.",
+      "Check the Primary solicitor and Secondary solicitor labels on the record to confirm the saved assignments.",
+    ],
+    notes: ["CAT can explain these existing controls but cannot make or save assignments for you.", "If the dashboard says the change was saved but refresh is unconfirmed, do not resubmit it; reload and check the record."],
+    related: ["record"],
   },
   {
     id: "gifts-pledges", kind: "task", title: "Gifts versus pledges",

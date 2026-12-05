@@ -51,7 +51,7 @@ export interface CampaignLevel { level: number; gifts: number; value: number; se
  * and the payments against it are not counted twice (outright gifts with no pledge still count).
  * Each donor sits at the largest chart level their credit reaches; below the smallest level = "below chart".
  */
-export function campaignByLevel(chart: GiftChart, gifts: PortalGift[]) {
+export function campaignByLevel(chart: Pick<GiftChart, "rows">, gifts: PortalGift[]) {
   const byDonor = new Map<string, CampaignDonor>();
   const exact=gifts.some(g=>g.amountExact!==undefined),balances=new Map<string,{gifts:bigint;pledges:bigint;credit:bigint}>();
   if(exact&&!gifts.every(g=>typeof g.amountExact==="string"))throw new Error("Incomplete exact campaign amounts");
@@ -82,5 +82,11 @@ export function campaignByLevel(chart: GiftChart, gifts: PortalGift[]) {
   const totalGifts = total(donors,"gifts");
   const totalPledges = total(donors,"pledges");
   const raised = total(donors,"credit");
-  return { levels: out, below, belowValue:total(below,"credit"), donors, totalGifts, totalPledges, raised };
+  // Same credit owner as CampaignProgress: pledge face value already includes
+  // payments. The unreceived portion is credit minus received, never additive
+  // face-value pledges. Preserve exact cents for the canonical ledger.
+  const outstandingPledges = exact
+    ? displayMoney(centsMoney(donors.reduce((sum,d) => sum + balances.get(d.key)!.credit - balances.get(d.key)!.gifts, BigInt(0))))
+    : donors.reduce((sum,d) => sum + d.credit - d.gifts, 0);
+  return { levels: out, below, belowValue:total(below,"credit"), donors, totalGifts, totalPledges, outstandingPledges, raised };
 }

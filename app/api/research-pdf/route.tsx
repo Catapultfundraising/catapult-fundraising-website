@@ -176,9 +176,9 @@ function metaText(data: any): string {
   return [data.dateCreated, data.clientProfiler].filter(Boolean).join("   •   ");
 }
 
-// Maps DonorSearch (DS) wealth ratings to a 1-5 star "at a glance" score for
-// the PDF, while the raw rating text (e.g. "1-1") is always kept visible
-// alongside it -- per DS Ratings Guide: 1-1/1-2/1-3 are DS's own top-tier
+// Maps DonorSearch (DS) wealth ratings to the existing stars-only PDF score.
+// Raw codes remain in staff-editable data, never in client-facing rating output.
+// Per DS Ratings Guide: 1-1/1-2/1-3 are DS's own top-tier
 // "capable of major gifts" bracket, 1-4/1-5 are lesser-but-real wealth
 // markers, DS 2 is a narrower exact-match marker, and DS 3 means no
 // noteworthy matches at all.
@@ -194,8 +194,8 @@ const DS_RATING_STARS: Record<string, number> = {
 
 // Accepts common variants profilers might type: "DS 1-1", "ds1-1", "1-1",
 // extra spaces, etc. Returns null (not 0 stars) when the text doesn't match
-// a known DS tier, so we fall back to showing the raw text with no stars
-// rather than guessing.
+// a known DS tier. Unrecognized values are omitted rather than guessed or
+// exposed as raw text in client-facing output.
 function dsRatingToStars(raw?: string): number | null {
   if (!raw) return null;
   const normalized = raw.trim().toUpperCase().replace(/^DS\s*/, "").replace(/\s+/g, "");
@@ -357,7 +357,6 @@ const styles = StyleSheet.create({
   propertyPhoto: { width: 88, height: 64, borderRadius: 6, marginRight: 10, objectFit: "cover" },
   italicNote: { fontSize: 7.4, color: MUTED, fontStyle: "italic", marginBottom: 10 },
   starRow: { flexDirection: "row", alignItems: "center", marginTop: 2 },
-  ratingRawText: { fontSize: 7, color: MUTED, marginTop: 2 },
   gaugeCompactLabel: { fontSize: 7, fontFamily: "Helvetica-Bold", color: NAVY, marginTop: 2 },
   chartRow: { flexDirection: "row", alignItems: "center" },
   legendRow: { flexDirection: "row", alignItems: "center", marginBottom: 3 },
@@ -614,15 +613,13 @@ function StarIcon({ filled }: { filled: boolean }) {
   );
 }
 
-// Shows the raw wealth rating text exactly as entered, with a 1-5 star
-// "at a glance" score layered underneath when it matches a known DS
-// Ratings Guide tier (see DS_RATING_STARS above). Unrecognized values fall
-// back to plain text, same as before this feature existed.
+// Render only stars using the unchanged mapping above. Unknown/blank values
+// have no rating output; a known zero-star tier still shows five outlined stars.
 function StarRating({ rawValue }: { rawValue?: string }) {
   if (!rawValue) return null;
   const stars = dsRatingToStars(rawValue);
   if (stars === null) {
-    return <Text style={styles.statBoxValue}>{rawValue}</Text>;
+    return null;
   }
   return (
     <View>
@@ -633,7 +630,6 @@ function StarRating({ rawValue }: { rawValue?: string }) {
           </View>
         ))}
       </View>
-      <Text style={styles.ratingRawText}>{rawValue}</Text>
     </View>
   );
 }

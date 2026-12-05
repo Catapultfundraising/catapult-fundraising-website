@@ -4,12 +4,15 @@ import {buildDashboardExportModel,type TableSource} from "@/lib/portal-v2/dashbo
 
 import { dashboardDateLabels } from "@/lib/dashboard-dates";
 
-import { filterAssignments, isUnassigned, assignmentMembers, belongsToSolicitor } from "@/lib/portal-v2/effective-assignment";
+import { filterAssignments, isUnassigned } from "@/lib/portal-v2/effective-assignment";
 import { campaignAskAmount } from "@/lib/portal-v2/effective-ask";
 
 import { useMemo, useState } from "react";
 import { useUrlState } from "@/lib/use-url-state";
 import { SafeBoundary, NameLink, useRecordNav, cmpValues } from "@/components/dashboard-shared";
+import { Portfolio } from "@/components/portfolio";
+import { CampaignProspects } from "@/components/campaign-prospects";
+import { CampaignGifts } from "@/components/campaign-gifts";
 import { PortalV2Provider, useCampaignAskSnapshot, useCampaignDataStatus, CampaignProgress, CampaignDonors, AddAndUpload } from "@/components/portal-v2";
 import {
   Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Legend,
@@ -19,8 +22,9 @@ import { formatDollars } from "@/lib/gift-chart";
 import { extrasFromIndex, seatGc2p } from "@/lib/pvas-gc2p";
 import { BoardReviewAdmin } from "@/components/board-review/admin";
 import { useBoardReviewStaff, StaffSignIn } from "@/components/board-review/staff-tab";
-import { CrmProvider, DonorSearch, DownloadButtons, PeopleTable, downloadExport, downloadUrl, useCrm, type ExportKind } from "@/components/pvas-data-crm";
+import { CrmProvider, DonorSearch, DownloadButtons, PeopleTable, indexPayload, downloadExport, downloadUrl, useCrm, type ExportKind } from "@/components/pvas-data-crm";
 import { ReportBuilder } from "@/components/report-builder";
+import { DashboardCat } from "@/components/dashboard-cat";
 import { DashboardHelp } from "@/components/dashboard-help";
 import type { IndexRow } from "@/lib/pvas-data-store";
 
@@ -34,7 +38,7 @@ const short = (n: number) =>
 const num = (n: number) => n.toLocaleString("en-US");
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "0%");
 
-const TABS = ["Donor Lookup", "Overview", "Gift Pyramid", "Gift Chart + GC2P", "Prospects", "Reports", "Board", "Portfolio", "Recent Givebutter Activity", "Database Health", "Campaign Donors", "Add + Upload"] as const;
+const TABS = ["Donor Lookup", "Overview", "Gift Pyramid", "Gift Chart + GC2P", "Prospects", "Campaign Prospects", "Portfolio", "Reports", "Board", "Recent Givebutter Activity", "Database Health", "Campaign Gifts", "Campaign Donors", "Add + Upload"] as const;
 type Tab = (typeof TABS)[number];
 
 function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
@@ -610,34 +614,6 @@ function Health({ d }: { d: PvasSnapshot }) {
   );
 }
 
-function Portfolio({ d }: { d: PvasSnapshot }) {
-  const withAsk = d.portfolio.filter((p) => p.ask > 0);
-  const bySol = Array.from(new Set(d.portfolio.flatMap((p) => assignmentMembers(p)))).sort().map((s) => {
-    const ps = d.portfolio.filter((p) => belongsToSolicitor(p, s));
-    return { solicitor: s, prospects: ps.length, asks: ps.filter((p) => p.ask > 0).length, ask: ps.reduce((a, p) => a + p.ask, 0) };
-  }).sort((a, b) => b.ask - a.ask);
-  const ids = useIds();
-  const { tracking } = useCrm();
-  return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="Portfolio prospects" value={num(d.portfolio.length)} onClick={() => ids('Campaign prospects', "", d.portfolio)} />
-        <Stat label="With a Campaign Ask" value={num(withAsk.length)} onClick={() => ids('Prospects with a Campaign Ask', "", withAsk)} />
-        <Stat label="Total Campaign Asks" value={short(withAsk.reduce((a, p) => a + p.ask, 0))} onClick={() => ids('Prospects with a Campaign Ask', "", withAsk)} />
-        <Stat label="Committed (Stewardship)" value={num(d.committed.length)} note={short(d.committed.reduce((a, p) => a + p.ask, 0))} onClick={() => ids('Committed', "", d.committed)} />
-      </div>
-      <Card>
-        <H sub="Campaign portfolio by primary or secondary solicitor (a prospect may appear in both)">Solicitor assignments</H>
-        <Table exportSource={{table:"Portfolio.0",snapshot:d,parameters:{}}} rowClick={(r: { solicitor: string }) => ids(`Solicitor: ${r.solicitor}`, "Prospects assigned to this solicitor", d.portfolio.filter((p) => belongsToSolicitor(p, r.solicitor)))} csvName="Portfolio by Solicitor"   />
-      </Card>
-      <Card>
-        <H sub="Every prospect in the campaign portfolio, largest Campaign Ask first. Click a name to open the record.">Campaign portfolio</H>
-        <Table exportSource={{table:"Portfolio.1",snapshot:d,parameters:{}}} csvName="Campaign Portfolio"   />
-      </Card>
-    </div>
-  );
-}
-
 function Givebutter({ d }: { d: PvasSnapshot }) {
   const g = d.givebutter;
   const ids = useIds();
@@ -646,7 +622,7 @@ function Givebutter({ d }: { d: PvasSnapshot }) {
       <CampaignProgress />
       <Card className="border-[rgb(var(--brass))]/50 bg-[rgb(var(--brass))]/5">
         <p className="text-sm text-[rgb(var(--ink))]/75">
-          Online gifts and pledges recorded in Givebutter{g.from ? ` from ${g.from} to ${g.to}` : ""}. One Shelter. One Future. gifts and pledges count in the campaign total above, with Stewardship commitments taking precedence. Other Givebutter campaigns remain separate; lifetime giving is unchanged.
+          Online gifts and pledges recorded in Givebutter{g.from ? ` from ${g.from} to ${g.to}` : ""}. This provider activity is separate from the effective Campaign Gifts ledger. Use Campaign Gifts for current campaign totals, gifts and pledges; lifetime giving is unchanged.
         </p>
       </Card>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -686,6 +662,7 @@ function PvasDashboardBody({ data: snapshot }: { data: PvasSnapshot }) {
   return (
 
     <main className="min-h-screen bg-[rgb(var(--paper))]">
+      <DashboardCat client="pvas" />
       <header className="bg-[rgb(var(--navy))] px-6 py-8 text-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-end justify-between gap-4">
           <div>
@@ -725,14 +702,16 @@ function PvasDashboardBody({ data: snapshot }: { data: PvasSnapshot }) {
         {tab === "Donor Lookup" && <Lookup d={data} />}
         {tab === "Prospect Ratings" && (staff ? <BoardReviewAdmin client="pvas" /> : <StaffSignIn client="pvas" />)}
         {tab === "Overview" && <><CampaignProgress /><Overview d={data} /></>}
+        {tab === "Campaign Gifts" && <CampaignGifts snapshot={data} Table={Table} />}
         {tab === "Campaign Donors" && <CampaignDonors />}
         {tab === "Add + Upload" && <AddAndUpload />}
         {tab === "Gift Pyramid" && <Pyramid d={data} />}
         {tab === "Gift Chart + GC2P" && <GiftChartTab d={data} />}
         {tab === "Prospects" && <Prospects d={data} />}
+        {tab === "Campaign Prospects" && <CampaignProspects index={index} PeopleTable={PeopleTable} DownloadButtons={DownloadButtons} indexPayload={indexPayload} />}
+        {tab === "Portfolio" && <Portfolio index={index} committedCount={data.committed.length} PeopleTable={PeopleTable} DownloadButtons={DownloadButtons} indexPayload={indexPayload} />}
         {tab === "Reports" && <ReportsTab clientLabel={data.client} />}
         {tab === "Board" && <Board d={data} />}
-        {tab === "Portfolio" && <Portfolio d={data} />}
         {tab === "Database Health" && <Health d={data} />}
         {tab === "Recent Givebutter Activity" && <Givebutter d={data} />}
         </SafeBoundary>

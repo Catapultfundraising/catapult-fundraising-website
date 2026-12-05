@@ -1,0 +1,35 @@
+{
+  "backend": "a09d26ba4c9413d9719ec3ef514d76b36c519ec0",
+  "cases": [
+    {
+      "case": "native coverage planner",
+      "status": 200,
+      "text": "{\"operation\":\"coverage\"}",
+      "seconds": 1.12
+    },
+    {
+      "case": "native coverage verifier",
+      "status": 200,
+      "text": "{\"operation\":\"coverage\"}",
+      "seconds": 0.76
+    },
+    {
+      "case": "assignment help planner",
+      "status": 200,
+      "text": "{\"operation\":\"knowledge\"}",
+      "seconds": 0.84
+    },
+    {
+      "case": "assignment help answer",
+      "status": 200,
+      "text": "To assign a primary and secondary solicitor to a prospect in your dashboard, follow these steps:\n\n1. Open the Donor Lookup and search for the prospect by name or CPTID.\n2. Click on the prospect's name to open their record.\n3. Locate the Campaign tracking section, then find the Committee update area.\n4. Enter your name in the required field to save.\n5. Input the primary solicitor's name in the \"Primary solicitor / connection\" field and the secondary solicitor's name in the \"Secondary solicitor\" field.\n6. Review the other fields, then click \"Save update.\" Wait for confirmation that the change was saved before leaving the record.\n7. Check the Primary and Secondary solicitor labels on the record to confirm the assignments.\n\nMake sure to refresh the page if you don't see the changes immediately.",
+      "seconds": 3.49
+    },
+    {
+      "case": "restricted coverage verifier",
+      "status": 200,
+      "text": "{\"operation\":\"unsupported\",\"reason\":\"Request for coverage restricted to 'Active' prospects is unsupported.\"}",
+      "seconds": 0.99
+    }
+  ]
+}

@@ -1,0 +1,171 @@
+{
+  "schema": "employee-cat-reviewed-sharepoint/v1",
+  "activationId": "ca8cca25-837a-47fe-aa4b-1d23f898c72a",
+  "allowlistSha256": "fa9d52e3ecd977874ec25243eb9195a7a5543c8470c4c6b58acf0acde3f72765",
+  "sources": [
+    {
+      "client": "jag",
+      "generation": "587f066d-4779-4fe7-a170-b891b79326af",
+      "manifestSha256": "4c9759419d02fb3f13f9a505b85ac51773bb83d01dfa731c9efe52ca80a83d31",
+      "sourceId": "jag-case",
+      "sourceBindingSha256": "dda5df00116173a82b89b63d38838552ed382a093c6ba01eabcc674cbd406306",
+      "sourceSha256": "3f447f2456000b2ab8fafd8aa15d6518180761873c71fb371d67f2fb23fc4500",
+      "payloadSha256": "1be6c0a0bf2073de932a3790801a163863783bdb7c70e2d8363b231a65cdb866",
+      "version": "\"{6B7524F2-51AE-4CB9-9869-67B67729A535},4\"",
+      "identity": {
+        "origin": "sharepoint",
+        "driveId": "b!_z7tHbV0skaIz7xtBzvkt_2J8iRGi4NMrh2_-DZu6Q-EArO8O4ZLQoGQVhz97tMh",
+        "itemId": "01AY5622HSER2WXLSRXFGJQ2LHWZ3STJJV",
+        "ancestry": [
+          "01AY5622AJUPM2X2QF6JELCZRER6MFUUO2",
+          "01AY5622AMRZF4DY3TC5BLS2M2L3RNKKGP"
+        ],
+        "modifiedAt": "2026-09-01T00:05:11.000Z"
+      },
+      "baseline": {
+        "eTag": "\"{6B7524F2-51AE-4CB9-9869-67B67729A535},4\"",
+        "cTag": "\"c:{6B7524F2-51AE-4CB9-9869-67B67729A535},7\"",
+        "size": 502598,
+        "lastModifiedDateTime": "2026-09-01T00:05:11Z",
+        "quickXorHash": "OJXxWF/YqZq8EhnlCXLubgQDwtQ="
+      }
+    },
+    {
+      "client": "csnf",
+      "generation": "f4a3ed45-b806-4078-bb66-970c4d1a0994",
+      "manifestSha256": "20eaafed06c9397b9274c344b38b3e7d4a1bb4eefbdad2c03582bdb5276f108c",
+      "sourceId": "csnf-case",
+      "sourceBindingSha256": "f658fc18bd05bb4713b5432ac9ba2c926e3dcdddce4f4c81c76e8c3f22f5395d",
+      "sourceSha256": "074e1e30c2a1f8088486f48e1c9207b2a04951ffe39cece76f5715fdb57f0486",
+      "payloadSha256": "59f163f4256e1ed053c57ebd39c90e532a487c6412205cfa76f481e37f9ba5b2",
+      "version": "\"{2919D36F-077B-46D2-8769-4D5325908A0C},11\"",
+      "identity": {
+        "origin": "sharepoint",
+        "driveId": "b!_z7tHbV0skaIz7xtBzvkt_2J8iRGi4NMrh2_-DZu6Q-EArO8O4ZLQoGQVhz97tMh",
+        "itemId": "01AY5622DP2MMSS6YH2JDIO2KNKMSZBCQM",
+        "ancestry": [
+          "01AY5622E42CLSXKOKXRDKHJBJJMVOXAPU",
+          "01AY5622AH5773VGTULNFYMEVZ3ZUCSFJ7"
+        ],
+        "modifiedAt": "2026-09-15T22:38:43.000Z"
+      },
+      "baseline": {
+        "eTag": "\"{2919D36F-077B-46D2-8769-4D5325908A0C},11\"",
+        "cTag": "\"c:{2919D36F-077B-46D2-8769-4D5325908A0C},10\"",
+        "size": 2289773,
+        "lastModifiedDateTime": "2026-09-15T22:38:43Z",
+        "quickXorHash": "20XWMBZ7yzsq6Twz40gd0Sw+GpM="
+      }
+    },
+    {
+      "client": "pvas",
+      "generation": "d198d29b-8b62-4e6a-aa54-a40862742a99",
+      "manifestSha256": "4066dfe7df9a127e9e83b70c9088408a527736d820a4762dfbb3098c17617e7c",
+      "sourceId": "pvas-case",
+      "sourceBindingSha256": "2d7a5d6b6f83f14f3b7fb087638389e3415330d90f875528337b8a7ff87dc7e5",
+      "sourceSha256": "e59e88b0861bca695173a81810059d8c07e035456ed1a6f74f1168746d62c9d4",
+      "payloadSha256": "8904f642fe2f9f90f4d097b87454368414660c4f3bfc444eb57665baec652b63",
+      "version": "\"{ABFC1B4A-C735-40B2-BC1C-91292B70AAF9},1\"",
+      "identity": {
+        "origin": "sharepoint",
+        "driveId": "b!_z7tHbV0skaIz7xtBzvkt_2J8iRGi4NMrh2_-DZu6Q-EArO8O4ZLQoGQVhz97tMh",
+        "itemId": "01AY5622CKDP6KWNOHWJALYHERFEVXBKXZ",
+        "ancestry": [
+          "01AY5622HFUQGG5XR5RRDIUTZRERENKE2A",
+          "01AY5622CWNMGWDOSLNNHY3PIHOS5QGJD3",
+          "01AY5622BMDNQ3Q2FOCBDYRIW32JUSQWWL"
+        ],
+        "modifiedAt": "2026-10-07T13:29:24.000Z"
+      },
+      "baseline": {
+        "eTag": "\"{ABFC1B4A-C735-40B2-BC1C-91292B70AAF9},1\"",
+        "cTag": "\"c:{ABFC1B4A-C735-40B2-BC1C-91292B70AAF9},1\"",
+        "size": 13692839,
+        "lastModifiedDateTime": "2026-10-07T13:29:24Z",
+        "quickXorHash": "mtpZb+YxS74Rs9WOA1f7j6sU7G8="
+      }
+    },
+    {
+      "client": "wcbhc",
+      "generation": "88354198-7bc3-43d9-a72c-61186972f50a",
+      "manifestSha256": "77142cef4c8fad4477736129575f427404bcb3fa8a57d084e57128caa8ebe770",
+      "sourceId": "wcbhc-case",
+      "sourceBindingSha256": "cde3ffe13aba8adb4f34e356a30711ae268d2390b41239d823fb946fc3d8f87c",
+      "sourceSha256": "a8baa8051a2757c847e1bcfec48656ad2e41f07ab5b2d0d531931d60e8d3270b",
+      "payloadSha256": "9cafc0242501fc1099b149fbe91a7606c0574bcfe31c9ba163858dba5bfbca4e",
+      "version": "\"{6B19EA31-9BCC-40B8-841F-DE90B7E92643},2\"",
+      "identity": {
+        "origin": "sharepoint",
+        "driveId": "b!_z7tHbV0skaIz7xtBzvkt_2J8iRGi4NMrh2_-DZu6Q-EArO8O4ZLQoGQVhz97tMh",
+        "itemId": "01AY5622BR5IMWXTE3XBAIIH66SC36SJSD",
+        "ancestry": [
+          "01AY5622CSNVN57GMTXJALVTYBR56S5QMN",
+          "01AY5622HHILQSZAVHSZFKMWJBPZAN7VAU"
+        ],
+        "modifiedAt": "2026-03-06T16:38:44.000Z"
+      },
+      "baseline": {
+        "eTag": "\"{6B19EA31-9BCC-40B8-841F-DE90B7E92643},2\"",
+        "cTag": "\"c:{6B19EA31-9BCC-40B8-841F-DE90B7E92643},3\"",
+        "size": 72556,
+        "lastModifiedDateTime": "2026-03-06T16:38:44Z",
+        "quickXorHash": "aoeB8bOr+6SHgicpN85eR/46E+8="
+      }
+    },
+    {
+      "client": "baq",
+      "generation": "8c40817c-c25d-41ef-8576-40a54e90e7ec",
+      "manifestSha256": "2d59d07b71a32fcabba165a4d47d98c7d3fb2ffe6678ab6589ea940f64bbf8db",
+      "sourceId": "baq-case",
+      "sourceBindingSha256": "4875fd635b9d5a9b837b1f880c3700b501db1b08dd61e19347c63a22e2836216",
+      "sourceSha256": "e38d99eee4ddc631e30dbd4681569d6d853f92c73773f82ad2d8e822cce9038d",
+      "payloadSha256": "70f4297907068ff4a5fad54dbba104328d3e57fdb1a8d5d9dbdfc082fca7a947",
+      "version": "\"{D6BB5810-A196-480F-A38F-7C12A5A3B0AE},3\"",
+      "identity": {
+        "origin": "sharepoint",
+        "driveId": "b!_z7tHbV0skaIz7xtBzvkt_2J8iRGi4NMrh2_-DZu6Q-EArO8O4ZLQoGQVhz97tMh",
+        "itemId": "01AY5622AQLC55NFVBB5EKHD34CKS2HMFO",
+        "ancestry": [
+          "01AY5622BV2LWHEMY72VBIU7GD55ODCJ4Z",
+          "01AY5622FSLAVAL57MAZE3M4J5SCAS4ZM6"
+        ],
+        "modifiedAt": "2026-06-22T19:38:57.000Z"
+      },
+      "baseline": {
+        "eTag": "\"{D6BB5810-A196-480F-A38F-7C12A5A3B0AE},3\"",
+        "cTag": "\"c:{D6BB5810-A196-480F-A38F-7C12A5A3B0AE},6\"",
+        "size": 2535387,
+        "lastModifiedDateTime": "2026-06-22T19:38:57Z",
+        "quickXorHash": "56UxFRxDRsZxg3+VmleVqBl4P/k="
+      }
+    },
+    {
+      "client": "imas",
+      "generation": "797f384e-0417-4067-b1de-99584ffdf716",
+      "manifestSha256": "7f5e1fc8cbd3c359858766fe9985b532d25e6be4ca69070df14020f53dedf781",
+      "sourceId": "imas-case",
+      "sourceBindingSha256": "86b1b76fb74c45f6fe1de6ee442f3c47a4a25eba740ee215f84331a1353be9e5",
+      "sourceSha256": "5cf061f0935947d2f647f7de11c3330fca79649b581c82bcf6578e7ea080342b",
+      "payloadSha256": "fac0b7cd78d26215bbc136d34b3c5a603d6616cdd5308a75c231c36a697c540a",
+      "version": "\"{637BF75C-F933-4FE1-8D14-9C15DCA4902D},1\"",
+      "identity": {
+        "origin": "sharepoint",
+        "driveId": "b!_z7tHbV0skaIz7xtBzvkt_2J8iRGi4NMrh2_-DZu6Q-EArO8O4ZLQoGQVhz97tMh",
+        "itemId": "01AY5622C4655WGM7Z4FHY2FE4CXOKJEBN",
+        "ancestry": [
+          "01AY5622B4MJGDGZAN3NELNGUJNN4ZNUSN",
+          "01AY5622AWRVG4WVNCHREZHBH3M3ASJ6DI",
+          "01AY5622COLNXA72YAQFD3UKAPWUOTTIGK"
+        ],
+        "modifiedAt": "2026-11-23T17:22:33.000Z"
+      },
+      "baseline": {
+        "eTag": "\"{637BF75C-F933-4FE1-8D14-9C15DCA4902D},1\"",
+        "cTag": "\"c:{637BF75C-F933-4FE1-8D14-9C15DCA4902D},1\"",
+        "size": 97392734,
+        "lastModifiedDateTime": "2026-11-23T17:22:33Z",
+        "quickXorHash": "75Og5Vn0S0px8iI5c0cI6KtdyYo="
+      }
+    }
+  ]
+}

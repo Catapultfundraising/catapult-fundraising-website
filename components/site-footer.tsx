@@ -67,7 +67,7 @@ export function SiteFooter({ privatePortal = false }: { privatePortal?: boolean 
           </h3>
           <ul className="mt-4 space-y-3 text-sm text-[rgb(var(--paper))]/70">
             <li><FooterLink href="/insights" className="hover:text-[rgb(var(--paper))]">All Insights</FooterLink></li>
-            {privatePortal && <li><FooterLink href="/webinars" className="hover:text-[rgb(var(--paper))]">2027 Webinars</FooterLink></li>}
+            <li><FooterLink href="/webinars" className="hover:text-[rgb(var(--paper))]">2027 Webinars</FooterLink></li>
             <li><FooterLink href="/blog" className="hover:text-[rgb(var(--paper))]">Articles</FooterLink></li>
             <li><FooterLink href="/answers" className="hover:text-[rgb(var(--paper))]">Fundraising Questions, Answered</FooterLink></li>
             <li><FooterLink href="/insights/case-studies" className="hover:text-[rgb(var(--paper))]">Case Studies</FooterLink></li>

@@ -17,6 +17,7 @@ Use synthetic examples only. Do not put passwords, internal systems or donor nam
 | Campaign Donors, Gifts versus pledges | `components/portal-v2.tsx` (`CampaignProgress`, `GiftForm`, `AllGifts` Edit/Void); `record-tools.tsx` `GiftsByYear` (grey amounts excluded); `report-fields.ts` (Lifetime excludes campaign pledges) |
 | Add + Upload | `components/portal-v2.tsx` (`AddProspect` incl. automatic screening request, `UploadClientFile` Preview → Confirm and save, `DuplicatesPanel`, `AuditLog` undo); `lib/portal-v2/server.ts` (screening queued for new individuals with name + state) |
 | Merge, delete and restore | `record-tools.tsx` (`MergeDeleteButtons`, `RecordBanners` Restore record, `DuplicatesPanel` merge and delete history) |
+| Assign primary and secondary solicitors | All six `components/*-data-crm.tsx`: Campaign tracking / Committee update, Your name, Primary solicitor / connection, Secondary solicitor, Save update and Saved/refresh-unconfirmed notices. Instructions only; CAT never performs the save. |
 | PDF notes | `components/prospect-documents.tsx` (20 MB each, delete confirmation) |
 | Prospect Ratings | `components/board-review/admin.tsx`, `staff-tab.tsx`, `app/api/board-review/staff/route.ts` (employee dashboard login). One review list per dashboard; separate from saved report lists. |
 

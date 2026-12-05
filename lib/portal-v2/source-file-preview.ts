@@ -36,8 +36,10 @@ function boundedXlsx(raw: Buffer) {
     names.add(name);
     const localN = raw.readUInt16LE(local + 26), localExtra = raw.readUInt16LE(local + 28), data = local + 30 + localN + localExtra, finish = data + compressed;
     // SheetJS trusts LOCAL allocation sizes before checking the directory. Validate both copies first.
-    // This milestone rejects descriptors entirely (bit3), allowing only the UTF8 flag. ZIP64 is refused.
-    if ((flags & ~0x0800) || ![0, 8].includes(method) || raw.readUInt16LE(local + 6) !== flags || raw.readUInt16LE(local + 8) !== method || raw.readUInt16LE(local + 4) > 20 || raw.readUInt16LE(p + 6) > 20 || raw.readUInt16LE(p + 34) !== 0 ||
+    // DEFLATE bits1/2 are compression-level hints used by Excel, not encryption or descriptors.
+    // Stored entries permit UTF8 only; descriptors (bit3), encryption, ZIP64 and other flags stay refused.
+    const allowedFlags = method === 8 ? 0x0806 : 0x0800;
+    if ((flags & ~allowedFlags) || ![0, 8].includes(method) || raw.readUInt16LE(local + 6) !== flags || raw.readUInt16LE(local + 8) !== method || raw.readUInt16LE(local + 4) > 20 || raw.readUInt16LE(p + 6) > 20 || raw.readUInt16LE(p + 34) !== 0 ||
       raw.readUInt32LE(local + 18) !== compressed || raw.readUInt32LE(local + 22) !== expanded || raw.readUInt32LE(local + 14) !== raw.readUInt32LE(p + 16) ||
       raw.subarray(local + 30, local + 30 + localN).toString("utf8") !== name || data > start || finish > start || expanded > 8 * 1024 * 1024 || (total += expanded) > 24 * 1024 * 1024 || ranges.some(([a, b]) => local < b && finish > a)) fail("XLSX exceeds safe expansion limits, has mismatched local sizes, unsupported flags or overlapping entries");
     for (const [offset, length] of [[p + 46 + n, extra], [local + 30 + localN, localExtra]]) {

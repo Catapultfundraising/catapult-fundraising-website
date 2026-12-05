@@ -11,13 +11,14 @@ function crc32(bytes: Buffer) {
   for (const byte of bytes) { crc ^= byte; for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0); }
   return (crc ^ -1) >>> 0;
 }
-export function zipParts(parts: Record<string, string | Buffer>): Buffer {
+export function zipParts(parts: Record<string, string | Buffer>, options: { method?: 0 | 8; flags?: number } = {}): Buffer {
+  const method = options.method ?? 8, flags = options.flags ?? 0;
   const records: Buffer[] = [], directory: Buffer[] = []; let offset = 0;
   for (const [path, value] of Object.entries(parts)) {
-    const name = Buffer.from(path), raw = Buffer.isBuffer(value) ? value : Buffer.from(value), packed = deflateRawSync(raw), crc = crc32(raw);
+    const name = Buffer.from(path), raw = Buffer.isBuffer(value) ? value : Buffer.from(value), packed = method === 8 ? deflateRawSync(raw) : raw, crc = crc32(raw);
     const local = Buffer.alloc(30), central = Buffer.alloc(46);
-    local.writeUInt32LE(0x04034b50); local.writeUInt16LE(20, 4); local.writeUInt16LE(8, 8); local.writeUInt32LE(crc, 14); local.writeUInt32LE(packed.length, 18); local.writeUInt32LE(raw.length, 22); local.writeUInt16LE(name.length, 26);
-    central.writeUInt32LE(0x02014b50); central.writeUInt16LE(20, 6); central.writeUInt16LE(8, 10); central.writeUInt32LE(crc, 16); central.writeUInt32LE(packed.length, 20); central.writeUInt32LE(raw.length, 24); central.writeUInt16LE(name.length, 28); central.writeUInt32LE(offset, 42);
+    local.writeUInt32LE(0x04034b50); local.writeUInt16LE(20, 4); local.writeUInt16LE(flags, 6); local.writeUInt16LE(method, 8); local.writeUInt32LE(crc, 14); local.writeUInt32LE(packed.length, 18); local.writeUInt32LE(raw.length, 22); local.writeUInt16LE(name.length, 26);
+    central.writeUInt32LE(0x02014b50); central.writeUInt16LE(20, 6); central.writeUInt16LE(flags, 8); central.writeUInt16LE(method, 10); central.writeUInt32LE(crc, 16); central.writeUInt32LE(packed.length, 20); central.writeUInt32LE(raw.length, 24); central.writeUInt16LE(name.length, 28); central.writeUInt32LE(offset, 42);
     records.push(local, name, packed); directory.push(central, name); offset += local.length + name.length + packed.length;
   }
   const central = Buffer.concat(directory), end = Buffer.alloc(22), count = Object.keys(parts).length;

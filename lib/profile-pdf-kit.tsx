@@ -205,7 +205,6 @@ export const pdfStyles = StyleSheet.create({
   sectionHeadingRow: { flexDirection: "row", alignItems: "center" },
   italicNote: { fontSize: 7.4, color: MUTED, fontStyle: "italic", marginBottom: 10 },
   starRow: { flexDirection: "row", alignItems: "center", marginTop: 2 },
-  ratingRawText: { fontSize: 7, color: MUTED, marginTop: 2 },
   personCard: { flexDirection: "row", alignItems: "flex-start", marginBottom: 8, backgroundColor: CREAM, borderWidth: 1, borderColor: LINE, borderRadius: 10, padding: 9 },
   personCardHeader: { flexDirection: "row", alignItems: "flex-start", backgroundColor: CREAM, borderWidth: 1, borderColor: LINE, borderRadius: 10, padding: 9 },
   personBioIndented: { marginLeft: 74, marginTop: 6, marginBottom: 8, fontSize: 8.6, color: INK, lineHeight: 1.35 },
@@ -429,7 +428,7 @@ export function StarRating({ rawValue }: { rawValue?: string }) {
   if (!rawValue) return null;
   const stars = dsRatingToStars(rawValue);
   if (stars === null) {
-    return <Text style={pdfStyles.statBoxValue}>{rawValue}</Text>;
+    return null;
   }
   return (
     <View>
@@ -440,7 +439,6 @@ export function StarRating({ rawValue }: { rawValue?: string }) {
           </View>
         ))}
       </View>
-      <Text style={pdfStyles.ratingRawText}>{rawValue}</Text>
     </View>
   );
 }

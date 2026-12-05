@@ -8,18 +8,25 @@ const DOC_REL = new Set(["http://schemas.openxmlformats.org/officeDocument/2006/
 const PKG_REL = "http://schemas.openxmlformats.org/package/2006/relationships";
 const SHEET_TYPES = new Set([...DOC_REL].map(uri => `${uri}/worksheet`));
 type XmlHandlers = { open: (tag: SaxesTagNS, stack: SaxesTagNS[]) => void; close?: (tag: SaxesTagNS, stack: SaxesTagNS[]) => void; text?: (text: string, stack: SaxesTagNS[]) => void };
-function xml(bytes: Buffer | undefined, handlers: XmlHandlers) {
+function xml(bytes: Buffer | undefined, handlers: XmlHandlers, allowSharePointMarker = false) {
   if (!bytes) refuse("Selected OOXML part is missing");
   let text: string;
   try { text = new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { return refuse("OOXML parts must be valid UTF-8"); }
   const parser = new SaxesParser({ xmlns: true }), stack: SaxesTagNS[] = [];
-  let nodes = 0, attributes = 0;
+  let nodes = 0, attributes = 0, sharePointMarkerSeen = false;
   parser.on("error", () => refuse("Malformed OOXML XML"));
   parser.on("doctype", () => refuse("OOXML doctypes and custom entities are not supported"));
-  parser.on("processinginstruction", () => refuse("OOXML processing instructions are not supported"));
+  // SharePoint adds this empty, inert metadata marker to customXml/itemN.xml.
+  // It is never interpreted, and every other PI/DTD remains unsupported.
+  parser.on("processinginstruction", instruction => {
+    if (allowSharePointMarker && !sharePointMarkerSeen && !nodes && !stack.length &&
+      instruction.target === "mso-contentType" && instruction.body === "") { sharePointMarkerSeen = true; return; }
+    refuse("OOXML processing instructions are not supported");
+  });
   parser.on("opentagstart", () => { attributes = 0; });
   parser.on("attribute", () => { if (++attributes > 32) refuse("OOXML attribute quota exceeded"); });
-  parser.on("opentag", tag => { stack.push(tag); if (stack.length > 40 || ++nodes > 500_000) refuse("OOXML nesting or element quota exceeded"); handlers.open(tag, stack); });
+  parser.on("opentag", tag => { stack.push(tag); if (stack.length > 40 || ++nodes > 500_000) refuse("OOXML nesting or element quota exceeded"); if (sharePointMarkerSeen && stack.length === 1 && (tag.local !== "FormTemplates" || tag.uri !== "http://schemas.microsoft.com/sharepoint/v3/contenttype/forms")) refuse("Unsupported SharePoint content-type metadata");
+    handlers.open(tag, stack); });
   parser.on("closetag", tag => { handlers.close?.(tag, stack); stack.pop(); });
   parser.on("text", value => handlers.text?.(value, stack));
   parser.on("cdata", value => handlers.text?.(value, stack));
@@ -33,7 +40,7 @@ function attr(tag: SaxesTagNS, name: string, uris?: Set<string>) {
   return value?.value;
 }
 export function validateOriginalXmlParts(entries: ReadonlyMap<string, Buffer>) {
-  for (const [name, bytes] of entries) if (name.endsWith(".xml") || name.endsWith(".rels")) xml(bytes, { open() {} });
+  for (const [name, bytes] of entries) if (name.endsWith(".xml") || name.endsWith(".rels")) xml(bytes, { open() {} }, /^customXml\/item[1-9][0-9]*\.xml$/.test(name));
 }
 export type OriginalSheet = { name: string; relationship: string };
 export function originalWorkbookSheets(entries: ReadonlyMap<string, Buffer>): OriginalSheet[] {

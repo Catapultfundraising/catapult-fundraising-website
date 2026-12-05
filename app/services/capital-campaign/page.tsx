@@ -99,7 +99,7 @@ const SECTIONS = [
   {
     title: "Quiet Phase: Major Gift Solicitation",
     description:
-      "Over a typical 24-36 month runway, we work alongside your Campaign Chair and Steering Committee to identify and solicit major gifts from individuals, foundations, and corporations, securing the majority of the campaign goal before the public announcement.",
+      "Over a typical 24-36 month runway, Catapult helps prioritize major gift prospects, plan solicitation strategy and prepare your Campaign Chair, Steering Committee and staff for donor conversations. Your leaders make the major gift asks; we provide the coaching and campaign discipline to work toward the goal before the public announcement.",
   },
   {
     title: "Campaign Connect: Public or Community Phase",
@@ -207,6 +207,22 @@ export default function CapitalCampaignPage() {
         description="Catapult helps nonprofits plan and carry out capital campaigns, from feasibility studies and case development through quiet-phase counsel and professionally staffed public-phase calling. We prepare your staff and volunteers to make major gift asks and keep the work coordinated across each phase."
         backgroundImage="https://galaxy-prod.tlcdn.com/gen/user_35qqBV71YqPhG02PJcVxttmFcLs/62ebe036-cc54-4a61-8952-61060ecd662c.jpeg"
       />
+      <section aria-labelledby="campaign-scope" className="border-b border-[rgb(var(--line))] bg-white">
+        <div className="mx-auto max-w-4xl px-6 py-8 lg:px-10">
+          <h2 id="campaign-scope" className="font-display text-2xl text-[rgb(var(--navy))]">
+            Hire capital campaign counsel for the work ahead
+          </h2>
+          <p className="mt-3 text-lg leading-relaxed text-[rgb(var(--ink))]/75">
+            Your engagement can begin with a feasibility study and continue through campaign
+            planning, major gift coaching and staffed public-phase calling. We define
+            Catapult’s responsibilities, your team’s role and the fee in a customized proposal
+            based on your goal, timeline and in-house capacity.{" "}
+            <Link href="/contact" className="font-semibold text-[rgb(var(--navy))] underline decoration-[rgb(var(--brass))] underline-offset-4">
+              Discuss your capital campaign consulting scope
+            </Link>.
+          </p>
+        </div>
+      </section>
       <ServiceDetail
         heroImage="https://galaxy-prod.tlcdn.com/gen/user_35qqBV71YqPhG02PJcVxttmFcLs/33f18c92-43f1-43f8-b1a2-1a94aeb188e6.png"
         heroImageAlt="Illustration of the five stages of a capital campaign, from feasibility study through public phase calling"

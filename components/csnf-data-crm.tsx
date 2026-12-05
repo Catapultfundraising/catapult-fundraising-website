@@ -1,10 +1,12 @@
 "use client";
+import { pvasActionFetch } from "@/lib/portal-v2/pvas-action.client";
 import { noteDashboardRefreshResponse } from "@/lib/dashboard-ready.client";
 import { fetchDashboardRecord, dashboardGeneration } from "@/lib/dashboard-ready.client";
 import {indexPayload as currentIndexPayload,recordPayload as currentRecordPayload} from "@/lib/portal-v2/csnf-export-model";
 import type {ExportIntent} from "@/lib/portal-v2/dashboard-export-types";
 
 import { viewAssignment } from "@/lib/portal-v2/effective-assignment";
+import { CampaignProspectTag } from "@/components/campaign-prospect-tag";
 import { useCurrentCrmRead, currentAssignmentIndex } from "@/components/use-current-crm-read";
 import { DirectSourceNotes } from "@/components/direct-source-notes";
 import { manualAssignmentPatch } from "@/lib/portal-v2/manual-assignment-patch";
@@ -286,6 +288,7 @@ function RecordModal({ cptid, onClose }: { cptid: number; onClose: () => void })
             <FileText className="h-3.5 w-3.5" />View PIR
           </a>
         )}
+        <CampaignProspectTag row={{ cptid: r.cptid, ...r.assignment }} index={index} tracking={tracking} />
         {(["solicitor", "solicitor2"] as const).map((key) => {
           const a = viewAssignment({ cptid: r.cptid, ...r.assignment }, index, tracking);
           return <span key={key} className="rounded-full bg-[rgb(var(--paper))] px-2.5 py-0.5 text-xs">{key === "solicitor" ? "Primary solicitor" : "Secondary solicitor"}: {a[key] || "Unassigned"}</span>;
@@ -366,7 +369,7 @@ function TrackingPanel({ cptid, assignment }: { cptid: number; assignment?: { so
   const post = async (body: Record<string, unknown>, which: string) => {
     setBusy(which); setMsg("");
     try {
-      const res = await fetch("/api/csnf-data-tracking", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, cptid, by }) });
+      const res = await pvasActionFetch("csnf", "/api/csnf-data-tracking", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, cptid, by }) });
       const j = await res.json().catch(() => ({ error: `Could not save (error ${res.status})` }));
       if (!res.ok) { setMsg(j.error ?? "Could not save"); return false; }
       if (noteDashboardRefreshResponse("csnf", res)) { setMsg("Saved to SQL. Dashboard refresh unconfirmed; do not resubmit."); return true; }
