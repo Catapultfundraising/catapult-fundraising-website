@@ -1,3 +1,4 @@
+import { LAUNCH_PRIVACY_BOOTSTRAP } from "@/lib/campaign-platform/preview-privacy";
 import type { Metadata } from "next";
 import { Manrope } from "next/font/google";
 import fraunces from "@/lib/fonts/fraunces-latin";
@@ -486,6 +487,7 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
+        <script id="launch-privacy-boundary" dangerouslySetInnerHTML={{__html:LAUNCH_PRIVACY_BOOTSTRAP}} />
         {/* Apollo.io website visitor tracking. Deliberately a plain <script> tag
             (not next/script's <Script> component) so it is server-rendered as a
             literal <script> element in the initial HTML response -- Apollo's own
@@ -495,7 +497,7 @@ export default function RootLayout({
         <script
           id="apollo-tracker"
           dangerouslySetInnerHTML={{
-            __html: `function initApollo(){var n=Math.random().toString(36).substring(7),o=document.createElement("script");
+            __html: `function initApollo(){if(window.location.pathname==="/campaign-platform-preview"||window.location.pathname.indexOf("/campaign-platform-preview/")===0)return;var n=Math.random().toString(36).substring(7),o=document.createElement("script");
 o.src="https://assets.apollo.io/micro/website-tracker/tracker.iife.js?nocache="+n,o.async=!0,o.defer=!0,
 o.onload=function(){window.trackingFunctions.onLoad({appId:"6a7b2ca6343a240014fd522e"})},
 document.head.appendChild(o)}initApollo();`,

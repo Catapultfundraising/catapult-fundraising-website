@@ -1,0 +1,28 @@
+// Actual built UI controls; fictional local memory store only. No provider calls.
+const {chromium}=require("/workspace/qa/node_modules/playwright");
+const {spawn}=require("node:child_process"),fs=require("node:fs"),https=require("node:https"),http=require("node:http"),assert=require("node:assert/strict");
+const dir="/workspace/phase-1-ledger-ui-evidence";fs.mkdirSync(dir,{recursive:true});
+const app=spawn(process.execPath,["node_modules/next/dist/bin/next","start","-p","3200"],{env:{...process.env,CP_STORE:"memory",PORTAL_WRITE_SECRET:"fictional-local-parity-signing-secret-only"},stdio:["ignore","pipe","pipe"]});
+let browser,proxy;
+(async()=>{
+ await new Promise((resolve,reject)=>{app.stdout.on("data",d=>{if(String(d).includes("Ready"))resolve()});app.stderr.on("data",d=>fs.appendFileSync(dir+"/server.log",d));app.on("exit",c=>reject(Error("server exit "+c)))});
+ proxy=https.createServer({key:fs.readFileSync("/workspace/access-tls/key.pem"),cert:fs.readFileSync("/workspace/access-tls/cert.pem")},(req,res)=>{const up=http.request({hostname:"127.0.0.1",port:3200,path:req.url,method:req.method,headers:{...req.headers,"x-forwarded-proto":"https"}},r=>{res.writeHead(r.statusCode,r.headers);r.pipe(res)});up.on("error",()=>{res.writeHead(502);res.end()});req.pipe(up)});
+ await new Promise(r=>proxy.listen(3443,r));
+ browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:1000}}),page=await context.newPage();page.setDefaultTimeout(20000);
+ const errors=[];page.on("pageerror",e=>errors.push(e.message));
+ await page.goto("https://localhost:3443/campaign-platform-preview");
+ await page.getByLabel("Account email").fill("phase1-ledger@example.invalid");await page.getByPlaceholder("Password",{exact:true}).fill("fictional-ledger-password");await page.getByRole("button",{name:"Create account",exact:true}).click();await page.getByText("Signed in as",{exact:false}).waitFor();
+ await page.getByLabel("Organization",{exact:true}).fill("Fictional Mixed Ledger");await page.getByLabel("Campaign goal ($100,000 to $500,000,000)",{exact:true}).fill("1000000");await page.getByRole("button",{name:"Create campaign & start setup (no donor file yet)",exact:true}).click();await page.getByRole("button",{name:"Hide setup",exact:true}).click();
+ await page.getByRole("button",{name:"Add + Upload",exact:true}).click();
+ async function person(name){await page.getByRole("textbox",{name:"Name",exact:true}).fill(name);await page.getByRole("button",{name:"Add prospect",exact:true}).click();await page.getByLabel("Donor",{exact:true}).selectOption({label:name});}
+ async function gift(amount,kind){await page.getByLabel("Amount",{exact:true}).fill(String(amount));await page.getByLabel("Gift or pledge",{exact:true}).selectOption(kind);await page.getByRole("button",{name:"Add "+kind,exact:true}).click();await page.getByLabel("Amount",{exact:true}).filter({hasText:""}).waitFor();}
+ await person("Fictional One");await gift(165000,"gift");await gift(300000,"pledge");await person("Fictional Two");await gift(50000,"gift");
+ await page.getByRole("button",{name:"Settings & account",exact:true}).click();await page.getByRole("button",{name:"Save campaign",exact:true}).click();await page.getByText("Saved to your account",{exact:true}).first().waitFor();await page.getByRole("button",{name:"Close settings",exact:true}).click();
+ await page.getByRole("button",{name:"Overview",exact:true}).click();await page.getByText(/\$515,000.*committed of/).first().waitFor();await page.screenshot({path:dir+"/overview-fe87250.png",fullPage:true});
+ await page.getByRole("button",{name:"Campaign Donors",exact:true}).click();await page.getByRole("cell",{name:"$465,000",exact:true}).waitFor();await page.getByRole("cell",{name:"$165,000",exact:true}).waitFor();await page.getByRole("cell",{name:"$300,000",exact:true}).waitFor();await page.screenshot({path:dir+"/donors-fe87250.png",fullPage:true});
+ for(const [label,ext]of [["PDF","pdf"],["Excel","xlsx"]]){const dl=page.waitForEvent("download");await page.getByRole("button",{name:label,exact:true}).click();await(await dl).saveAs(dir+"/actual-campaign-donors-fe87250."+ext);}
+ await page.getByRole("button",{name:"Website",exact:true}).click();const frame=page.frameLocator('iframe[title="Website preview"]');await frame.getByText("committed toward",{exact:false}).waitFor();assert.match(await frame.locator("body").innerText(),/\$515,000.*committed toward/);await page.locator('iframe[title="Website preview"]').screenshot({path:dir+"/website-fe87250.png"});const dl=page.waitForEvent("download");await page.getByRole("button",{name:"Download page",exact:true}).click();await(await dl).saveAs(dir+"/actual-page-fe87250.html");
+ await page.reload();await page.getByRole("button",{name:"Hide setup",exact:true}).click();await page.getByRole("button",{name:"Campaign Donors",exact:true}).click();await page.getByRole("cell",{name:"$465,000",exact:true}).waitFor();assert.deepEqual(errors,[]);
+ fs.writeFileSync(dir+"/result.json",JSON.stringify({passed:true,mode:"actual built local HTTPS, fictional signup and manual person/gift/pledge product controls; not deployed proof",committed:515000,cash:215000,outstanding:300000,sameDonorCommitted:465000,savedAndReloaded:true,downloads:["actual-campaign-donors-fe87250.pdf","actual-campaign-donors-fe87250.xlsx","actual-page-fe87250.html"],pageErrors:errors},null,2));console.log("PASS actual local HTTPS signup/create/manual gifts+outstanding/overview/donors/PDF+XLSX/websiteHTML/save/reload");
+})().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{if(browser)await browser.close();if(proxy)proxy.close();app.kill()});

@@ -11,12 +11,17 @@ import { DashboardHelp } from "@/components/dashboard-help";
 import { useUrlState } from "@/lib/use-url-state";
 import {
   DEMO_DONORS, DEMO_ORG_LABEL, DEMO_AS_OF, DEMO_CAMPAIGN, STAGES, SOLICITORS, PYRAMID_BANDS,
-  campaignTotals, givingByYear, lifetime, paid, outstanding, lastGift, lifetimeWithCampaign, bandOf, sum,
+  campaignTotals, givingByYear, lifetime, paid, outstanding, lastGift, lifetimeWithCampaign, bandOf, sum, isOpenAsk,
   type Donor, type Note,
 } from "@/lib/demo-dashboard/data";
 import { DEMO_TABS, DEMO_HELP_TOPICS, demoSearch, demoTopicForTab, type DemoTab } from "@/lib/demo-dashboard/help";
-import { downloadTable, type Cell } from "@/lib/demo-dashboard/export";
+import { downloadTable, type Cell, type ExportBrand } from "@/lib/demo-dashboard/export";
 import { exampleRatings, RATING_DONE, RATING_MEMBERS } from "@/lib/demo-dashboard/ratings";
+import { campaignCoverage } from "@/lib/campaign-platform/campaign-kit";
+import { CampaignKitPanel } from "@/components/campaign-kit-panel";
+import { CampaignInfoPanel, CaseFaqPanel, SurveyPanel, WebsitePanel } from "@/components/campaign-planning";
+import { clientBrand } from "@/lib/campaign-platform/onboarding";
+import type { CampaignInfo } from "@/lib/campaign-platform/campaign-info";
 import { FIELDS, DEFAULT_SETUP, runReport, seatGiftChart, type FieldKey, type ReportSetup } from "@/lib/demo-dashboard/logic";
 
 const NAVY = "#15212e";
@@ -26,7 +31,23 @@ export const SETUPS_KEY = `${STORE_KEY}:report-setups`;
 const usd = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const short = (n: number) => (n >= 1e6 ? `$${(n / 1e6).toFixed(n % 1e6 ? 2 : 0)}M` : n >= 1e3 ? `$${Math.round(n / 1e3)}K` : `$${Math.round(n)}`);
 const num = (n: number) => n.toLocaleString("en-US");
-const BY_ID = new Map(DEMO_DONORS.map((d) => [d.cptid, d]));
+
+// ---------- data source: the fictional demo by default, or one client's tenant data via the adapter ----------
+export interface DashboardData {
+  org: string; campaign: string; asOf: string; goal: number; donors: Donor[];
+  /** Present only for real client dashboards (tenant-scoped, persisted by the host page). */
+  tenant?: { websiteAdministrator?: boolean; websiteScope?: string; websiteSource?: object; onWebsiteDenied?: () => void; readOnly?: boolean; onAssign: (cptid: number, patch: { solicitor?: string; solicitor2?: string; ask?: number; stage?: string }) => void; onNotes: (cptid: number, notes: Note[]) => void;
+    info?: CampaignInfo; onInfo?: (i: CampaignInfo) => void; onGoal?: (g: number) => void; raised?: number;
+    onAddPerson: (name: string, extra: { city?: string; email?: string; ask?: number; solicitor?: string }) => void; onAddGift: (donor: string, amount: number, kind: "gift" | "pledge", date: string | null) => void;
+    /** Campaign Studio assistant: the saved campaign id and whether the user is signed in. */
+    campaignId?: string; ownerTenant?: string; signedIn?: boolean; onRequestPir?: (cptid: number) => void };
+}
+const DEFAULT_DATA: DashboardData = { org: DEMO_ORG_LABEL, campaign: DEMO_CAMPAIGN, asOf: DEMO_AS_OF, goal: 5_000_000, donors: DEMO_DONORS };
+const DataC = createContext<DashboardData>(DEFAULT_DATA);
+const useData = () => useContext(DataC);
+const solicitorList = (d: DashboardData) => (d.tenant ? [...new Set(d.donors.flatMap((x) => [x.solicitor, x.solicitor2 ?? ""]).filter(Boolean))].sort() : [...SOLICITORS]);
+const brandOf = (d: DashboardData): ExportBrand | undefined => (d.tenant ? clientBrand(d.tenant.info, d.org) : undefined);
+const isMine = (d: Donor, s: string) => d.solicitor === s || d.solicitor2 === s;
 
 // ---------- session-only edits ----------
 interface DemoCtx { notesOf: (d: Donor) => Note[]; post: (cptid: number, body: Record<string, unknown>) => boolean; reset: () => void; edited: boolean; open: (id: number) => void }
@@ -60,12 +81,13 @@ function PreviewNote({ children }: { children: ReactNode }) {
 type Col<T> = { key: string; label: string; get: (r: T) => Cell; money?: boolean; name?: boolean };
 function Downloads({ title, cols, rows, subtitle }: { title: string; cols: { label: string; money?: boolean }[]; rows: Cell[][]; subtitle?: string }) {
   const [busy, setBusy] = useState<string | null>(null);
-  const go = async (f: "xlsx" | "pdf") => { setBusy(f); try { await downloadTable({ title, subtitle, cols, rows }, f); } finally { setBusy(null); } };
+  const DD = useData();
+  const go = async (f: "xlsx" | "pdf" | "docx") => { setBusy(f); try { await downloadTable({ brand: brandOf(DD), title, subtitle, cols, rows }, f); } catch { window.alert("Download blocked: could not confirm campaign permission. Reload before retrying."); } finally { setBusy(null); } };
   return (
     <span className="flex gap-1.5">
-      {(["xlsx", "pdf"] as const).map((f) => (
+      {(DD.tenant ? ["xlsx", "pdf", "docx"] as const : ["xlsx", "pdf"] as const).map((f) => (
         <button key={f} type="button" disabled={!!busy || !rows.length || !cols.length} onClick={() => go(f)} className="rounded-md border border-[rgb(var(--navy))] px-2.5 py-1 text-xs font-medium text-[rgb(var(--navy))] hover:bg-[rgb(var(--navy))] hover:text-white disabled:opacity-50">
-          {busy === f ? "Preparing..." : f === "xlsx" ? "Excel" : "PDF"}
+          {busy === f ? "Preparing..." : f === "xlsx" ? "Excel" : f === "docx" ? "Word" : "PDF"}
         </button>
       ))}
     </span>
@@ -131,13 +153,14 @@ const byId = (d: Donor) => d.cptid;
 
 // ---------- tabs ----------
 function CampaignBar() {
-  const t = campaignTotals();
+  const DD = useData(); const DEMO_DONORS = DD.donors;
+  const t = campaignTotals(DEMO_DONORS, DD.goal);
   const pct = Math.round(t.pct * 100);
   return (
     <Card className="mb-6">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <p className="text-[11px] uppercase tracking-wider text-[rgb(var(--brass))]">{DEMO_CAMPAIGN}</p>
+          <p className="text-[11px] uppercase tracking-wider text-[rgb(var(--brass))]">{DD.campaign}</p>
           <p className="font-display text-3xl text-[rgb(var(--navy))]">{usd(t.committed)} <span className="text-lg text-[rgb(var(--ink))]/60">committed of {usd(t.goal)}</span></p>
         </div>
         <p className="font-display text-4xl text-[rgb(var(--brass))]" data-testid="campaign-pct">{pct}%</p>
@@ -158,9 +181,10 @@ function CampaignBar() {
 }
 
 function Overview() {
+  const DD = useData(); const DEMO_DONORS = DD.donors;
   const nav = useContext(RecordNav)!;
-  const t = campaignTotals();
-  const years = givingByYear();
+  const t = campaignTotals(DEMO_DONORS, DD.goal);
+  const years = givingByYear(DEMO_DONORS);
   const recent = years.slice(-10);
   const pledged = DEMO_DONORS.filter((d) => d.pledge);
   const yr = (y: unknown) => nav.drillQuery(`Donors who gave in ${y}`, "Historical giving in this year", "year", String(y));
@@ -171,11 +195,11 @@ function Overview() {
         <Stat label="Committed to campaign" value={short(t.committed)} note={`${t.commitments} commitments`} onClick={() => nav.drillIds("Campaign commitments", "Every pledge or gift to the campaign", pledged.map(byId))} />
         <Stat label="Received (paid)" value={short(t.received)} note="Pledge payments and outright gifts received" />
         <Stat label="Outstanding pledges" value={short(t.outstanding)} note="Pledged, not yet paid" onClick={() => nav.drillIds("Outstanding pledge balances", "Commitments with a balance still due", pledged.filter((d) => outstanding(d) > 0).map(byId))} />
-        <Stat label="Remaining to raise" value={short(t.remaining)} note={`Open asks in progress: ${short(t.openAsks)}`} onClick={() => nav.drillIds("Open campaign asks", "Prospects with a proposed ask and no commitment yet", DEMO_DONORS.filter((d) => !d.pledge && d.ask && d.stage !== "Declined").map(byId))} />
+        <Stat label="Remaining to raise" value={short(t.remaining)} note={`Open asks in progress: ${short(t.openAsks)}`} onClick={() => nav.drillIds("Open campaign asks", DD.tenant ? "Uncommitted prospects and reviewed additional asks" : "Prospects with a proposed ask and no commitment yet", DEMO_DONORS.filter(isOpenAsk).map(byId))} />
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Historical giving" value={short(sum(DEMO_DONORS.map(lifetime)))} note="Annual fund, galas and events. Not counted in the campaign." />
-        <Stat label="Constituents" value={num(DEMO_DONORS.length)} onClick={() => nav.drillIds("All constituents", "Every fictional record", DEMO_DONORS.map(byId))} />
+        <Stat label="Constituents" value={num(DEMO_DONORS.length)} onClick={() => nav.drillIds("All constituents", "Every record", DEMO_DONORS.map(byId))} />
         <Stat label="Gifts on file" value={num(sum(DEMO_DONORS.map((d) => d.gifts.length)))} />
         <Stat label="Committee members" value={num(DEMO_DONORS.filter((d) => d.committee).length)} onClick={() => nav.drillIds("Campaign committee", "Volunteer leadership", DEMO_DONORS.filter((d) => d.committee).map(byId))} />
       </div>
@@ -204,18 +228,20 @@ function Overview() {
 }
 
 function Lookup() {
+  const DD = useData(); const DEMO_DONORS = DD.donors;
   const [q, setQ] = useState("");
   const rows = q ? DEMO_DONORS.filter((d) => `${d.name} ${d.city} ${d.cptid}`.toLowerCase().includes(q.toLowerCase())) : DEMO_DONORS;
   return (
     <Card>
       <H sub="Search by name, city or ID. Click a name to open the record.">Donor lookup</H>
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search fictional records..." aria-label="Search donors" className="mb-3 w-full rounded-md border border-[rgb(var(--line))] px-3 py-2 text-sm" />
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search records..." aria-label="Search donors" className="mb-3 w-full rounded-md border border-[rgb(var(--line))] px-3 py-2 text-sm" />
       <Table title="Donor Lookup" rows={rows} id={byId} cols={[{ key: "id", label: "ID", get: (d) => String(d.cptid) }, nameCol, { key: "city", label: "City", get: (d) => d.city }, ...donorCols.slice(1, 5)]} />
     </Card>
   );
 }
 
 function Pyramid() {
+  const DD = useData(); const DEMO_DONORS = DD.donors;
   const nav = useContext(RecordNav)!;
   const bands = PYRAMID_BANDS.map((b) => ({ ...b, rows: DEMO_DONORS.filter((d) => bandOf(lifetimeWithCampaign(d)) === b.band) }));
   const max = Math.max(...bands.map((b) => b.rows.length));
@@ -244,30 +270,40 @@ function Pyramid() {
 }
 
 function GiftChartTab() {
+  const DD = useData(); const DEMO_DONORS = DD.donors;
   const nav = useContext(RecordNav)!;
-  const seated = seatGiftChart(5_000_000);
+  const seated = seatGiftChart(DD.goal, DEMO_DONORS);
+  const launchCoverage = DD.tenant ? campaignCoverage(DD.goal, DEMO_DONORS) : null;
   return (
     <Card>
-      <H sub="Standard Catapult gift chart for a $5,000,000 goal. Commitments are seated at the highest level they meet; prospects by proposed ask.">Gift chart + GC2P</H>
+      <H sub={`Standard Catapult gift chart for a ${usd(DD.goal)} goal. Commitments are seated at the highest level they meet; prospects by proposed ask.`}>Gift chart + GC2P</H>
       <Table title="Gift Chart and Prospects" rows={seated} cols={[
         { key: "lvl", label: "Gift level", get: (s) => (s.row.level ? usd(s.row.level) : `Under ${usd(s.row.under ?? 0)}`) },
         { key: "need", label: "Gifts needed", get: (s) => s.row.gifts ?? "Many" },
+        { key: "pn", label: "Prospects needed", get: (s) => s.row.prospects ?? "" },
         { key: "val", label: "Level total", get: (s) => s.row.value, money: true },
         { key: "com", label: "Committed (#)", get: (s) => s.committed.length },
         { key: "comv", label: "Committed ($)", get: (s) => sum(s.committed.map((d) => d.pledge!.amount)), money: true },
         { key: "pro", label: "Open prospects", get: (s) => s.prospects.length },
+        ...(launchCoverage ? [
+          { key: "unfilled", label: "Unfilled gifts", get: (s: typeof seated[number]) => launchCoverage[seated.indexOf(s)].giftsRemaining ?? "Not set" },
+          { key: "remainingTarget", label: "Remaining prospect target", get: (s: typeof seated[number]) => launchCoverage[seated.indexOf(s)].remainingTarget ?? "Not set" },
+        ] : []),
+        { key: "gap", label: launchCoverage ? "Remaining prospect gap" : "Prospect gap", get: (s) => launchCoverage ? launchCoverage[seated.indexOf(s)].remainingGap ?? "Not set" : (s.row.prospects == null ? "" : Math.max(s.row.prospects - s.prospects.length - s.committed.length, 0)) },
       ]} rowClick={(s) => nav.drillIds(s.row.level ? `Gift level ${usd(s.row.level)}` : "Smaller gifts", "Committed donors, then open prospects", [...s.committed, ...s.prospects].map(byId))} />
+      {launchCoverage && <p className="mt-3 text-xs">Full targets are unchanged. Remaining target = unfilled gifts × the chart row's prospects-per-gift ratio, rounded up; remaining gap subtracts open prospects once and clamps at zero. Commitments fill only their assigned level. See Board Kit for full and remaining coverage together. Asks are not money raised.</p>}
     </Card>
   );
 }
 
 function Prospects() {
+  const DD = useData(); const DEMO_DONORS = DD.donors;
   const [stage, setStage] = useState<string>("All open");
-  const open = DEMO_DONORS.filter((d) => !d.pledge && d.ask);
+  const open = DEMO_DONORS.filter((d) => (!d.pledge || (DD.tenant && d.additionalAsk)) && d.ask);
   const rows = stage === "All open" ? open.filter((d) => d.stage !== "Declined") : open.filter((d) => d.stage === stage);
   return (
     <Card>
-      <H sub="Campaign prospects without a commitment yet. Asks are proposals, not money raised.">Prospects</H>
+      <H sub={DD.tenant ? "Open proposals, including explicitly reviewed additional asks. Existing commitments stay separate; asks are not money raised." : "Campaign prospects without a commitment yet. Asks are proposals, not money raised."}>Prospects</H>
       <div className="mb-3 flex flex-wrap gap-1.5">
         {["All open", "Identified", "Qualified", "Cultivation", "Solicitation", "Declined"].map((s) => (
           <button key={s} type="button" onClick={() => setStage(s)} aria-pressed={stage === s} className={`rounded-full border px-3 py-1 text-xs ${stage === s ? "border-[rgb(var(--navy))] bg-[rgb(var(--navy))] text-white" : "border-[rgb(var(--line))] bg-white"}`}>{s}</button>
@@ -281,12 +317,13 @@ function Prospects() {
 // ---------- Reports (local report builder) ----------
 
 function Reports() {
+  const DD = useData(); const DEMO_DONORS = DD.donors;
   const [s, setS] = useState<ReportSetup>(DEFAULT_SETUP);
   const [saved, setSaved] = useState<Record<string, ReportSetup>>({});
   const [name, setName] = useState("");
   useEffect(() => { try { setSaved(JSON.parse(sessionStorage.getItem(SETUPS_KEY) || "{}")); } catch { /* ignore */ } }, []);
   const persist = (o: Record<string, ReportSetup>) => { setSaved(o); try { sessionStorage.setItem(SETUPS_KEY, JSON.stringify(o)); } catch { /* ignore */ } };
-  const rows = useMemo(() => runReport(s), [s]);
+  const rows = useMemo(() => runReport(s, DEMO_DONORS), [s, DEMO_DONORS]);
   const set = <K extends keyof ReportSetup>(k: K, v: ReportSetup[K]) => setS((x) => ({ ...x, [k]: v }));
   const move = (i: number, d: -1 | 1) => setS((x) => { const f = [...x.fields]; const j = i + d; if (j < 0 || j >= f.length) return x; [f[i], f[j]] = [f[j], f[i]]; return { ...x, fields: f }; });
   const toggle = (k: FieldKey) => setS((x) => ({ ...x, fields: x.fields.includes(k) ? x.fields.filter((f) => f !== k) : [...x.fields, k] }));
@@ -321,7 +358,7 @@ function Reports() {
               <option value="all">All records</option><option value="committed">Committed</option><option value="outstanding">Outstanding balance</option><option value="open">Open asks</option></select></label>
             <label className="text-xs">Stage<select className={sel} value={s.stage} onChange={(e) => set("stage", e.target.value)}><option value="">Any</option>{STAGES.map((x) => <option key={x}>{x}</option>)}</select></label>
             <label className="text-xs">Donor type<select className={sel} value={s.type} onChange={(e) => set("type", e.target.value)}><option value="">Any</option>{["Individual", "Household", "Foundation", "Corporation"].map((x) => <option key={x}>{x}</option>)}</select></label>
-            <label className="text-xs">Solicitor<select className={sel} value={s.solicitor} onChange={(e) => set("solicitor", e.target.value)}><option value="">Any</option>{SOLICITORS.map((x) => <option key={x}>{x}</option>)}</select></label>
+            <label className="text-xs">Solicitor<select className={sel} value={s.solicitor} onChange={(e) => set("solicitor", e.target.value)}><option value="">Any</option>{solicitorList(DD).map((x) => <option key={x}>{x}</option>)}</select></label>
             <label className="text-xs">Min capacity<select className={sel} value={s.minCapacity} onChange={(e) => set("minCapacity", +e.target.value)}>{[0, 50_000, 100_000, 250_000, 500_000, 1_000_000].map((x) => <option key={x} value={x}>{x ? short(x) + "+" : "Any"}</option>)}</select></label>
             <label className="text-xs">Sort by<select className={sel} value={s.sortBy} onChange={(e) => set("sortBy", e.target.value as FieldKey)}>{(Object.keys(FIELDS) as FieldKey[]).map((k) => <option key={k} value={k}>{FIELDS[k].label}</option>)}</select></label>
             <label className="text-xs">Direction<select className={sel} value={s.dir} onChange={(e) => set("dir", +e.target.value as 1 | -1)}><option value={-1}>High to low / Z-A</option><option value={1}>Low to high / A-Z</option></select></label>
@@ -361,20 +398,22 @@ function Reports() {
 }
 
 function Committee() {
+  const DD = useData(); const DEMO_DONORS = DD.donors;
   const nav = useContext(RecordNav)!;
-  const rows = SOLICITORS.map((s) => { const r = DEMO_DONORS.filter((d) => d.solicitor === s); return { s, r }; });
+  const rows = solicitorList(DD).map((s) => { const r = DEMO_DONORS.filter((d) => isMine(d, s)); return { s, r }; });
   return (
     <Card><H sub="Fictional volunteer and staff portfolios. Click a row for the assigned records.">Committee portfolios</H>
       <Table title="Committee Portfolios" rows={rows} rowClick={(x) => nav.drillIds(x.s, "Assigned records", x.r.map(byId))} cols={[
         { key: "s", label: "Solicitor", get: (x) => x.s }, { key: "n", label: "Assigned", get: (x) => x.r.length },
         { key: "c", label: "Committed", get: (x) => sum(x.r.map((d) => d.pledge?.amount ?? 0)), money: true },
-        { key: "o", label: "Open asks", get: (x) => sum(x.r.filter((d) => !d.pledge && d.stage !== "Declined").map((d) => d.ask)), money: true }]} />
+        { key: "o", label: "Open asks", get: (x) => sum(x.r.filter(isOpenAsk).map((d) => d.ask)), money: true }]} />
     </Card>
   );
 }
 
 function CampaignGifts() {
-  const t = campaignTotals();
+  const DD = useData(); const DEMO_DONORS = DD.donors;
+  const t = campaignTotals(DEMO_DONORS, DD.goal);
   const rows = DEMO_DONORS.filter((d) => d.pledge).sort((a, b) => b.pledge!.amount - a.pledge!.amount);
   return (
     <div className="space-y-6">
@@ -390,6 +429,7 @@ function CampaignGifts() {
 }
 
 function Health() {
+  const DD = useData(); const DEMO_DONORS = DD.donors;
   const nav = useContext(RecordNav)!;
   const checks = [
     { label: "Missing email", f: (d: Donor) => !d.email }, { label: "Possible duplicate", f: (d: Donor) => d.flags.includes("Possible duplicate") },
@@ -446,6 +486,59 @@ function Ratings() {
   );
 }
 
+// ---------- Campaign Prospects (assigned to a primary or secondary solicitor) ----------
+function CampaignProspects() {
+  const DD = useData(); const DEMO_DONORS = DD.donors;
+  const [sol, setSol] = useState("");
+  const names = solicitorList(DD);
+  const assigned = DEMO_DONORS.filter((d) => (d.solicitor || d.solicitor2) && d.stage !== "Declined");
+  const rows = sol ? assigned.filter((d) => isMine(d, sol)) : assigned;
+  const noteText = (d: Donor) => d.notes.map((n) => `${isoToUs(n.date)} ${n.kind}: ${n.note}`).join(" | ");
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Stat label="Assigned prospects" value={num(assigned.length)} note="Primary or secondary solicitor set" />
+        <Stat label="Unassigned open prospects" value={num(DEMO_DONORS.filter((d) => !d.solicitor && !d.solicitor2 && isOpenAsk(d)).length)} />
+        <Stat label="Open asks assigned" value={short(sum(assigned.filter(isOpenAsk).map((d) => d.ask)))} />
+        <Stat label="Solicitors" value={num(names.length)} />
+      </div>
+      <Card>
+        <H sub="Everyone with a primary or secondary solicitor. Pick a solicitor for one portfolio, or leave on All. Excel and PDF include each prospect's notes.">Campaign prospects</H>
+        <label className="mb-3 block text-xs">Solicitor
+          <select value={sol} onChange={(e) => setSol(e.target.value)} className="ml-2 rounded-md border border-[rgb(var(--line))] px-2 py-1.5 text-sm"><option value="">All solicitors</option>{names.map((n) => <option key={n}>{n}</option>)}</select></label>
+        <Table title={sol ? `Portfolio - ${sol}` : "Campaign Prospects - all portfolios"} rows={rows} id={byId} cols={[nameCol, { key: "stage", label: "Stage", get: (d) => d.stage }, { key: "p", label: "Primary solicitor", get: (d) => d.solicitor },
+          { key: "s", label: "Secondary solicitor", get: (d) => d.solicitor2 ?? "" }, { key: "ask", label: "Ask", get: (d) => d.ask, money: true }, { key: "pl", label: "Committed", get: (d) => d.pledge?.amount ?? 0, money: true },
+          { key: "r", label: "Rating", get: (d) => d.rating }, { key: "n", label: "Notes", get: noteText }]} />
+      </Card>
+    </div>
+  );
+}
+
+// ---------- tenant-only: add people and gifts by hand (kept through re-imports) ----------
+function TenantAdd() {
+  const DD = useData(); const T = DD.tenant!;
+  const [p, setP] = useState({ name: "", city: "", email: "", ask: "", solicitor: "" });
+  const [g, setG] = useState({ donor: "", amount: "", kind: "gift" as "gift" | "pledge", date: todayUs() });
+  const inp = "w-full rounded-md border border-[rgb(var(--line))] px-3 py-1.5 text-sm";
+  return (
+    <div className="grid gap-6 md:grid-cols-2">
+      <Card><H sub="Added by hand. Manual entries are never overwritten.">Add a prospect</H><div className="space-y-2">
+        <input aria-label="Name" placeholder="Name" value={p.name} onChange={(e) => setP({ ...p, name: e.target.value })} className={inp} />
+        <input aria-label="City" placeholder="City" value={p.city} onChange={(e) => setP({ ...p, city: e.target.value })} className={inp} />
+        <input aria-label="Email" placeholder="Email" value={p.email} onChange={(e) => setP({ ...p, email: e.target.value })} className={inp} />
+        <input aria-label="Proposed ask" placeholder="Proposed ask (optional)" inputMode="numeric" value={p.ask} onChange={(e) => setP({ ...p, ask: e.target.value })} className={inp} />
+        <input aria-label="Primary solicitor" placeholder="Primary solicitor (optional)" value={p.solicitor} onChange={(e) => setP({ ...p, solicitor: e.target.value })} className={inp} />
+        <button type="button" disabled={!p.name.trim()} onClick={() => { T.onAddPerson(p.name, { city: p.city, email: p.email, ask: Number(p.ask.replace(/[^0-9.]/g, "")) || undefined, solicitor: p.solicitor.trim() || undefined }); setP({ name: "", city: "", email: "", ask: "", solicitor: "" }); }} className="rounded-md bg-[rgb(var(--navy))] px-3 py-1.5 text-sm text-white disabled:opacity-40">Add prospect</button></div></Card>
+      <Card><H sub="A gift is money received; a pledge is a commitment.">Add a gift or pledge</H><div className="space-y-2">
+        <select aria-label="Donor" value={g.donor} onChange={(e) => setG({ ...g, donor: e.target.value })} className={inp}><option value="">Choose a person...</option>{DD.donors.map((d) => <option key={d.cptid}>{d.name}</option>)}</select>
+        <input aria-label="Amount" placeholder="Amount" inputMode="numeric" value={g.amount} onChange={(e) => setG({ ...g, amount: e.target.value })} className={inp} />
+        <select aria-label="Gift or pledge" value={g.kind} onChange={(e) => setG({ ...g, kind: e.target.value as "gift" | "pledge" })} className={inp}><option value="gift">Gift (received)</option><option value="pledge">Pledge</option></select>
+        <DateInput value={g.date} onChange={(v) => setG({ ...g, date: v })} className={inp} required />
+        <button type="button" disabled={!g.donor || !(Number(g.amount.replace(/[^0-9.]/g, "")) > 0) || !parseUsDateClient(g.date)} onClick={() => { T.onAddGift(g.donor, Number(g.amount.replace(/[^0-9.]/g, "")), g.kind, parseUsDateClient(g.date)); setG({ ...g, amount: "" }); }} className="rounded-md bg-[rgb(var(--navy))] px-3 py-1.5 text-sm text-white disabled:opacity-40">Add {g.kind}</button></div></Card>
+    </div>
+  );
+}
+
 // ---------- record + drill modals ----------
 function Modal({ open, onClose, title, children, testid }: { open: boolean; onClose: () => void; title: string; children: ReactNode; testid?: string }) {
   return (
@@ -466,17 +559,34 @@ function Modal({ open, onClose, title, children, testid }: { open: boolean; onCl
 }
 
 const NOTE_KINDS = ["Visit", "Call", "Email", "Event", "Proposal", "Note"] as const;
-function RecordView({ d }: { d: Donor }) {
+function RecordView({ d, onRequestPir }: { d: Donor; onRequestPir?: () => void }) {
   const demo = useDemo();
   const notes = demo.notesOf(d);
   const [f, setF] = useState({ date: todayUs(), kind: "Note", note: "" });
   const post = async (body: Record<string, unknown>) => demo.post(d.cptid, body);
   const row = (k: string, v: ReactNode) => <div className="flex justify-between gap-3 border-b border-[rgb(var(--line))] py-1.5 text-sm"><span className="text-[rgb(var(--ink))]/60">{k}</span><span className="text-right font-medium">{v}</span></div>;
+  const DD = useData(); const T = DD.tenant;
+  const [as, setAs] = useState({ p: d.solicitor, s: d.solicitor2 ?? "", ask: String(d.ask || ""), stage: d.stage });
+  useEffect(() => { setAs({ p: d.solicitor, s: d.solicitor2 ?? "", ask: String(d.ask || ""), stage: d.stage }); }, [d.cptid, d.solicitor, d.solicitor2, d.ask, d.stage]);
+  const inp = "w-full rounded-md border border-[rgb(var(--line))] px-2 py-1.5 text-sm";
+  const names = solicitorList(DD);
   return (
     <div className="space-y-5">
+      {T && !T.readOnly && onRequestPir && <Card><H sub="Prepare private intake for this saved prospect. No order is sent or credits spent.">Prospect Intelligence Report</H>
+        <button type="button" onClick={onRequestPir} className="rounded-md bg-[rgb(var(--navy))] px-3 py-1.5 text-sm text-white">Request PIR</button>
+      </Card>}
+      {T && !T.readOnly && <Card><H sub="Your changes save to your account and stay through re-imports.">Assignment and ask</H>
+        <datalist id="sol-names">{names.map((n) => <option key={n} value={n} />)}</datalist>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="text-xs">Primary solicitor<input list="sol-names" value={as.p} onChange={(e) => setAs({ ...as, p: e.target.value })} className={inp} /></label>
+          <label className="text-xs">Secondary solicitor<input list="sol-names" value={as.s} onChange={(e) => setAs({ ...as, s: e.target.value })} className={inp} /></label>
+          <label className="text-xs">Proposed ask{d.pledge && <span className="block">Use additional-gift opportunity review for current donors.</span>}<input disabled={!!d.pledge} inputMode="numeric" value={as.ask} onChange={(e) => setAs({ ...as, ask: e.target.value })} className={inp} /></label>
+          <label className="text-xs">Stage<select value={as.stage} onChange={(e) => setAs({ ...as, stage: e.target.value as Donor["stage"] })} className={inp}>{STAGES.map((x) => <option key={x}>{x}</option>)}</select></label>
+          <button type="button" onClick={() => T.onAssign(d.cptid, { solicitor: as.p.trim(), solicitor2: as.s.trim(), ...(!d.pledge ? { ask: Number(as.ask.replace(/[^0-9.]/g, "")) || 0 } : {}), stage: as.stage })} className="col-span-2 justify-self-start rounded-md bg-[rgb(var(--navy))] px-3 py-1.5 text-xs text-white">Save assignment</button>
+        </div></Card>}
       <Card><H>Contact</H>
         {row("ID", d.cptid)}{row("Type", d.type)}{row("City", d.city)}{row("Email (fictional)", d.email || "Missing")}{row("Phone (fictional)", d.phone)}
-        {row("Stage", d.stage)}{row("Solicitor", d.solicitor)}{d.committee && row("Committee role", d.committee)}{row("Capacity (sample)", `${d.capacityLabel} · ${d.rating}`)}
+        {row("Stage", d.stage)}{row("Solicitor", d.solicitor || "Unassigned")}{!!d.solicitor2 && row("Secondary solicitor", d.solicitor2)}{d.committee && row("Committee role", d.committee)}{row("Capacity (sample)", `${d.capacityLabel} · ${d.rating}`)}
       </Card>
       <Card><H sub="Campaign commitment, separate from historical giving.">Campaign</H>
         {d.pledge ? (<>
@@ -488,29 +598,34 @@ function RecordView({ d }: { d: Donor }) {
       <Card><H sub={`Historical giving ${usd(lifetime(d))} across ${d.gifts.length} gifts`}>Giving history</H>
         <ul className="max-h-56 overflow-auto text-sm">{[...d.gifts].reverse().map((g, i) => <li key={i} className="flex justify-between gap-3 border-b border-[rgb(var(--line))] py-1"><span>{isoToUs(g.date)} · {g.kind}</span><span className="tabular-nums">{usd(g.amount)}</span></li>)}</ul>
       </Card>
-      <Card><H sub="In client dashboards your team uploads PDF notes here. In the demo, uploads are disabled; you can download a generated sample notes PDF.">PDF notes</H>
+      <Card><H sub={T ? "Download your saved meeting notes as a report or editable Word document." : "In client dashboards your team uploads PDF notes here. In the demo, uploads are disabled; you can download a generated sample notes PDF."}>{T ? "Meeting notes reports" : "PDF notes"}</H>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => downloadTable({ title: `Meeting notes - ${d.name}`, subtitle: "Generated sample notes", cols: [{ label: "Date" }, { label: "Type" }, { label: "Note" }, { label: "By" }], rows: notes.map((n) => [isoToUs(n.date), n.kind, n.note, n.by]) }, "pdf")} disabled={!notes.length} className="rounded-md border border-[rgb(var(--navy))] px-3 py-1 text-xs font-medium text-[rgb(var(--navy))] disabled:opacity-50">Download sample notes PDF</button>
+          {(T ? ["pdf","docx"] as const : ["pdf"] as const).map(format => <button key={format} type="button" onClick={() => void downloadTable({ brand:brandOf(DD), title: `Meeting notes - ${d.name}`, subtitle: T ? "Saved campaign notes · Internal planning" : "Generated sample notes", cols: [{ label: "Date" }, { label: "Type" }, { label: "Note" }, { label: "By" }], rows: notes.map((n) => [isoToUs(n.date), n.kind, n.note, n.by]) }, format).catch(()=>window.alert("Could not confirm campaign access."))} disabled={!notes.length} className="rounded-md border border-[rgb(var(--navy))] px-3 py-1 text-xs font-medium text-[rgb(var(--navy))] disabled:opacity-50">{T ? `Download notes ${format === "docx" ? "Word" : "PDF"}` : "Download sample notes PDF"}</button>)}
           <button type="button" disabled className="rounded-md bg-[rgb(var(--navy))] px-3 py-1 text-xs text-white opacity-50">Upload PDF (disabled in demo)</button>
         </div>
         {!notes.length && <p className="mt-2 text-xs text-[rgb(var(--ink))]/55">Add a history note first to generate a sample PDF.</p>}
       </Card>
       <Card><H sub="Notes you add stay in this browser tab only.">History notes</H>
-        <div className="mb-3 grid grid-cols-2 gap-2 rounded-md bg-[rgb(var(--paper))] p-2">
+        {!T?.readOnly&&<><div className="mb-3 grid grid-cols-2 gap-2 rounded-md bg-[rgb(var(--paper))] p-2">
           <label className="text-xs">Type<select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })} className="w-full rounded-md border border-[rgb(var(--line))] px-2 py-1.5 text-sm">{NOTE_KINDS.map((k) => <option key={k}>{k}</option>)}</select></label>
           <label className="text-xs">Date<DateInput value={f.date} onChange={(v) => setF({ ...f, date: v })} className="w-full rounded-md border border-[rgb(var(--line))] px-2 py-1.5 text-sm" required /></label>
           <textarea aria-label="New note" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} rows={2} placeholder="Add a note (demo)" className="col-span-2 w-full rounded-md border border-[rgb(var(--line))] px-2 py-1.5 text-sm" />
           <button type="button" disabled={!f.note.trim() || !parseUsDateClient(f.date)} onClick={() => { if (demo.post(d.cptid, { type: "addActivity", ...f })) setF({ ...f, note: "" }); }} className="col-span-2 justify-self-start rounded-md bg-[rgb(var(--navy))] px-3 py-1 text-xs font-medium text-white disabled:opacity-50">Add note</button>
         </div>
-        <HistoryList items={notes as HistoryItem[]} kinds={NOTE_KINDS} post={post} busy={null} />
+        <HistoryList items={notes as HistoryItem[]} kinds={NOTE_KINDS} post={post} busy={null} /></>}
+        {T?.readOnly&&<ul className="space-y-3 text-sm">{notes.map(n=><li key={n.id}><b>{isoToUs(n.date)} · {n.kind}</b><p className="whitespace-pre-wrap">{n.note}</p><span>{n.by}</span></li>)}</ul>}
       </Card>
     </div>
   );
 }
 
 // ---------- page ----------
-export function DemoDataDashboard() {
-  const [tab, setTab] = useUrlState<DemoTab>("tab", "Overview", DEMO_TABS);
+export function DemoDataDashboard({ data = DEFAULT_DATA }: { data?: DashboardData } = {}) {
+  const DEMO_DONORS = data.donors; const tenant = data.tenant;
+  const BY_ID = useMemo(() => new Map(DEMO_DONORS.map((d) => [d.cptid, d])), [DEMO_DONORS]);
+  const DEMO_ORG_LABEL = data.org; const DEMO_AS_OF = data.asOf;
+  const TABS = useMemo(() => (tenant ? [...DEMO_TABS.filter((t) => t !== "Prospect Ratings" && (!tenant.readOnly||t!=="Add + Upload")), ...(tenant.info ? ["Campaign Info", "Case + FAQ", "Board Kit", "Survey Call", "Website"] : [])] : DEMO_TABS) as unknown as readonly DemoTab[], [tenant]);
+  const [tab, setTab] = useUrlState<DemoTab>("tab", "Overview", TABS);
   const [rec, setRec] = useState<number | null>(null);
   const [drill, setDrill] = useState<{ title: string; sub: string; ids: number[] } | null>(null);
   const [pick, setPick] = useState<number[] | null>(null);
@@ -518,17 +633,19 @@ export function DemoDataDashboard() {
   const [rev, setRev] = useState(0);
   const { overlay, save, reset } = useSessionNotes();
 
-  const notesOf = useCallback((d: Donor) => overlay[d.cptid] ?? d.notes, [overlay]);
-  const postNote = (cptid: number, body: Record<string, unknown>) => {
+  const notesOf = useCallback((d: Donor) => (tenant ? d.notes : overlay[d.cptid] ?? d.notes), [overlay, tenant]);
+  const postNote = (cptid: number, body: Record<string, unknown>) => { if(tenant?.readOnly)return false;
     const d = BY_ID.get(cptid); if (!d) return false;
-    const cur = [...(overlay[cptid] ?? d.notes)];
+    const cur = [...(tenant ? d.notes : overlay[cptid] ?? d.notes)];
+    const who = tenant ? "You" : "You (demo)";
     const at = new Date().toISOString();
     if (body.type === "addActivity" || body.type === "editActivity") {
       const date = parseUsDateClient(String(body.date)); if (!date) return false;
-      if (body.type === "addActivity") cur.unshift({ id: `local-${Date.now()}`, cptid, date, kind: String(body.kind), note: String(body.note), by: "You (demo)", at });
-      else { const i = cur.findIndex((n) => n.id === body.id); if (i < 0) return false; cur[i] = { ...cur[i], date, kind: String(body.kind), note: String(body.note), editedBy: "You (demo)", editedAt: at }; }
+      if (body.type === "addActivity") cur.unshift({ id: `local-${Date.now()}`, cptid, date, kind: String(body.kind), note: String(body.note), by: who, at });
+      else { const i = cur.findIndex((n) => n.id === body.id); if (i < 0) return false; cur[i] = { ...cur[i], date, kind: String(body.kind), note: String(body.note), editedBy: who, editedAt: at }; }
     } else if (body.type === "deleteActivity") { const i = cur.findIndex((n) => n.id === body.id); if (i < 0) return false; cur.splice(i, 1); } else return false;
     cur.sort((a, b) => b.date.localeCompare(a.date));
+    if (tenant) { tenant.onNotes(cptid, cur); return true; }
     save({ ...overlay, [cptid]: cur });
     return true;
   };
@@ -544,7 +661,7 @@ export function DemoDataDashboard() {
       const ids = DEMO_DONORS.filter((d) => (kind === "year" ? d.gifts.some((g) => g.date.startsWith(String(value))) : kind === "stage" ? d.stage === value : false)).map(byId);
       setDrill({ title, sub, ids });
     },
-  }), []);
+  }), [DEMO_DONORS, BY_ID]);
   const ctx: DemoCtx = { notesOf, post: postNote, reset: () => { reset(); try { sessionStorage.removeItem(SETUPS_KEY); } catch { /* ignore */ } setRec(null); setDrill(null); setPick(null); setQ(""); setRev((r) => r + 1); }, edited: Object.keys(overlay).length > 0, open: nav.open };
   const hits = q.trim() ? DEMO_DONORS.filter((d) => `${d.name} ${d.city} ${d.cptid}`.toLowerCase().includes(q.toLowerCase())).slice(0, 8) : [];
   const recDonor = rec ? BY_ID.get(rec) : undefined;
@@ -554,6 +671,7 @@ export function DemoDataDashboard() {
   }), []);
 
   return (
+    <DataC.Provider value={data}>
     <Demo.Provider value={ctx}>
     <RecordNav.Provider value={nav}>
     <main className="min-h-screen bg-[rgb(var(--paper))]">
@@ -563,7 +681,7 @@ export function DemoDataDashboard() {
             <p className="text-xs uppercase tracking-[0.2em] text-[rgb(var(--brass-light))]">Prepared by Catapult Fundraising</p>
             <h1 className="font-display mt-1 text-3xl">{DEMO_ORG_LABEL}</h1>
             <p className="mt-1 text-sm text-white/70">Source data as of {DEMO_AS_OF}</p>
-            <p className="text-xs text-white/60">Snapshot refreshed {DEMO_AS_OF}</p>
+            {!tenant && <p className="text-xs text-white/60">Snapshot refreshed {DEMO_AS_OF}</p>}
           </div>
           <div className="relative w-full max-w-md">
             <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-white/60" />
@@ -584,7 +702,7 @@ export function DemoDataDashboard() {
       <nav className="sticky top-0 z-10 border-b border-[rgb(var(--line))] bg-white">
         <div className="mx-auto flex max-w-7xl items-center gap-2 px-6">
           <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
-          {DEMO_TABS.map((t) => (
+          {TABS.map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
@@ -598,10 +716,10 @@ export function DemoDataDashboard() {
         </div>
       </nav>
       <div className="mx-auto max-w-7xl px-6 py-8">
-        <p role="status" data-testid="demo-banner" className="mb-6 flex flex-wrap items-center gap-2 rounded-lg border border-[rgb(var(--brass))]/40 bg-[rgb(var(--brass))]/10 px-3 py-2 text-xs text-[rgb(var(--ink))]/80">
+        {tenant ? <p className="mb-6 rounded-lg border border-[rgb(var(--brass))]/40 bg-[rgb(var(--brass))]/10 px-3 py-2 text-xs text-[rgb(var(--ink))]/80"><strong className="text-[rgb(var(--navy))]">Your campaign dashboard.</strong> {tenant.readOnly?"Read-only access. You can read and download but cannot edit campaign data.":"Edits, notes and assignments save to your account."} Ratings in this preview are samples.</p> : <p role="status" data-testid="demo-banner" className="mb-6 flex flex-wrap items-center gap-2 rounded-lg border border-[rgb(var(--brass))]/40 bg-[rgb(var(--brass))]/10 px-3 py-2 text-xs text-[rgb(var(--ink))]/80">
           <span><strong className="text-[rgb(var(--navy))]">Sample dashboard · fictional data.</strong> {DEMO_ORG_LABEL} is invented; no real donors or organizations. Changes stay in this browser tab only.</span>
           <button type="button" onClick={ctx.reset} className="rounded border border-[rgb(var(--line))] bg-white px-2 py-0.5 font-semibold text-[rgb(var(--navy))] hover:border-[rgb(var(--brass))]">Reset demo</button>
-        </p>
+        </p>}
         <SafeBoundary key={`${tab}-${rev}`} label={`The ${tab} tab`}>
           {tab === "Overview" && <Overview />}
           {tab === "Donor Lookup" && <Lookup />}
@@ -612,10 +730,14 @@ export function DemoDataDashboard() {
           {tab === "Board" && <Committee />}
           {tab === "Campaign Donors" && <CampaignGifts />}
           {tab === "Database Health" && <Health />}
-          {tab === "Add + Upload" && <AddUpload />}
+          {tab === "Add + Upload" && (tenant ? <TenantAdd /> : <AddUpload />)}
           {tab === "Prospect Ratings" && <Ratings />}
+          {tab === "Campaign Prospects" && <CampaignProspects />}
+          {tenant?.info && tenant.onInfo && tenant.onGoal && (() => { const pp = { websiteAdministrator:tenant.websiteAdministrator, websiteScope:tenant.websiteScope, websiteSource:tenant.websiteSource, onWebsiteDenied:tenant.onWebsiteDenied, donors:data.donors, campaignId:tenant.campaignId, ownerTenant:tenant.ownerTenant, readOnly:tenant.readOnly, info: tenant.info, goal: data.goal, raised: tenant.raised ?? 0, onInfo: tenant.onInfo, onGoal: tenant.onGoal }; return <>
+            {(tab as string) === "Board Kit" && <CampaignKitPanel key={`kit:${tenant.ownerTenant}/${tenant.campaignId}`} {...pp} />}
+            {(tab as string) === "Campaign Info" && <CampaignInfoPanel {...pp} />}{(tab as string) === "Case + FAQ" && <CaseFaqPanel {...pp} />}{(tab as string) === "Survey Call" && <SurveyPanel {...pp} />}{(tab as string) === "Website" && <WebsitePanel {...pp} />}</>; })()}
         </SafeBoundary>
-        <p className="mt-10 text-xs text-[rgb(var(--ink))]/50">Sample dashboard for demonstration. All names, figures, emails and phone numbers are fictional. Campaign commitments are shown separately from historical giving.</p>
+        {!tenant && <p className="mt-10 text-xs text-[rgb(var(--ink))]/50">Sample dashboard for demonstration. All names, figures, emails and phone numbers are fictional. Campaign commitments are shown separately from historical giving.</p>}
       </div>
       <Modal open={!!drill} onClose={() => setDrill(null)} title={drill?.title ?? ""} testid="demo-drill">
         {drill && <><p className="mb-3 text-sm text-[rgb(var(--ink))]/60">{drill.sub}</p><Table title={drill.title} rows={drill.ids.map((i) => BY_ID.get(i)!).filter(Boolean)} id={byId} cols={donorCols} /></>}
@@ -624,10 +746,11 @@ export function DemoDataDashboard() {
         <ul className="space-y-1">{pick?.map((i) => <li key={i}><NameLink name={BY_ID.get(i)!.name} cptid={i} /></li>)}</ul>
       </Modal>
       <Modal open={!!recDonor} onClose={() => setRec(null)} title={recDonor?.name ?? ""} testid="demo-record">
-        {recDonor && <SafeBoundary label="This record"><RecordView d={recDonor} /></SafeBoundary>}
+        {recDonor && <SafeBoundary label="This record"><RecordView d={recDonor} onRequestPir={tenant?.onRequestPir && !tenant.readOnly ? () => { tenant.onRequestPir?.(recDonor.cptid); setRec(null); } : undefined} /></SafeBoundary>}
       </Modal>
     </main>
     </RecordNav.Provider>
     </Demo.Provider>
+    </DataC.Provider>
   );
 }
