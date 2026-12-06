@@ -97,7 +97,7 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
   // A newly created signed-in campaign is not editable until the initial save and
   // authoritative owner/access reload finish. Otherwise that reload can replace an early edit.
   const initialOwnershipPending=!!who&&!!tenant&&!tenant.access;
-  const readOnly=tenant?.access?.role==="viewer"||initialOwnershipPending;
+  const readOnly=tenant?.access?.role==="viewer"||tenant?.access?.subscription?.managed===true&&!tenant.access.subscription.service||initialOwnershipPending;
   function showTenant(t:TenantRecord|null){activeTenant.current=t;setTenant(t);}
   function captureScope(){
     const t=activeTenant.current;
@@ -117,15 +117,15 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
     try{localStorage.removeItem(browserKey(scope.current));}catch{}
     setMsg(text);
   }
-  async function checkAccess(expected=activeTenant.current,quiet=false){
+  async function checkAccess(expected=activeTenant.current,quiet=false,operation?:"download"){
     const ticket=captureScope();
     if(!expected||!ticket.email)return !ticket.email;
     const owner=expected.access?.tenantId;
     if(!owner||ticket.id!==expected.id||ticket.owner!==owner)return false;
     try{
-      const j=await accessRequest({op:"check",ref:{tenantId:owner,id:expected.id}});
+      const j=await accessRequest({op:"check",ref:{tenantId:owner,id:expected.id},operation});
       if(!current(ticket))return false;
-      if(j.role!==expected.access?.role){
+      if(j.role!==expected.access?.role||JSON.stringify(j.subscription)!==JSON.stringify(expected.access?.subscription)){
         const response=await fetch("/api/campaign-platform/campaigns",{cache:"no-store"});
         if(!current(ticket))return false;
         const body=await response.json();
@@ -170,7 +170,7 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
   useEffect(()=>{function intake(){const transient=window as Window&{__catapultLaunchInvite?:string};const token=transient.__catapultLaunchInvite??new URLSearchParams(location.hash.slice(1)).get("invite");delete transient.__catapultLaunchInvite;if(token){setInviteToken(token);if(location.hash)history.replaceState(null,"",location.pathname+location.search);}}intake();window.addEventListener("catapult-launch-invite",intake);window.addEventListener("hashchange",intake);window.addEventListener("popstate",intake);return()=>{window.removeEventListener("catapult-launch-invite",intake);window.removeEventListener("hashchange",intake);window.removeEventListener("popstate",intake);};},[]);
   useEffect(()=>{
     const expected=tenant,epoch=generation.current;
-    const remove=installCampaignGuard(async()=>epoch===generation.current&&await checkAccess(expected));
+    const remove=installCampaignGuard(async()=>epoch===generation.current&&await checkAccess(expected,false,"download"));
     const focus=()=>{if(expected&&scope.current)void checkAccess(expected,true);};
     window.addEventListener("focus",focus);document.addEventListener("visibilitychange",focus);
     return()=>{remove();window.removeEventListener("focus",focus);document.removeEventListener("visibilitychange",focus);};
@@ -453,7 +453,7 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
           {who&&tenant.access&&<CampaignScreeningPanel key={`screening:${JSON.stringify([who,tenant.access.tenantId,tenant.id,tenant.access.role])}`} campaign={tenant}
             onDenied={()=>{if(current(renderTicket))denyAccess();}}
             onReviewed={()=>{if(current(renderTicket))void reloadCampaigns({id:tenant.id,tenantId:tenant.access!.tenantId},renderTicket,"Reviewed screening saved. Campaign reloaded.");}} />}
-          {who&&tenant.access&&<CampaignServicesPanel key={`services:${JSON.stringify([who,tenant.access.tenantId,tenant.id,tenant.access.role])}`} campaign={tenant}
+          {who&&tenant.access&&<CampaignServicesPanel key={`services:${JSON.stringify([who,tenant.access.tenantId,tenant.id,tenant.access.role,accessEpoch])}`} campaign={tenant}
             pirTarget={pirTarget}
             onDenied={()=>{if(current(renderTicket))denyAccess();}} />}
           {setupOpen && !readOnly ? <main className="mx-auto max-w-7xl px-6 py-8"><CampaignOnboarding key={tenant.id} tenant={tenant} onChange={commit} onClose={() => setSetupOpen(false)} saveStatus={msg || (who ? "Campaign loaded from your account. Changes save automatically." : "Changes are kept in this browser. Sign in to save to your account.")} onRetry={() => { remember(tenant); void saveRemote(tenant); }} donorUpload={allowRefresh ? <section className="mt-5 border-t pt-4 space-y-3"><h3 className="font-semibold">Donor file (optional)</h3><p className="text-sm">Review matching before applying. Existing IDs, manual edits and notes stay protected. Uploading never counts the setup funding figures as extra gifts.</p><UploadStep title="Upload / map donor file" fields={GIFT_FIELDS} table={rt} setTable={setRefreshTable} map={rm} setMap={setRefreshMap} sample={SAMPLE_GIFTS_CSV} sampleName="sample-constituents.csv" />{refresh?.error && <p role="alert" className="text-red-700">{refresh.error}</p>}{refresh?.review && <div className="text-sm"><p>{refresh.review.matched} matched · {refresh.review.added} new · {refresh.review.retained} absent retained.</p>{profileReview}<CampaignReconciliation review={refresh.review} onChoice={(id, choice) => setReconciliationChoices(x => ({ ...x, [id]: choice }))} /><button disabled={refreshBlocked} className="underline disabled:opacity-40" onClick={applyReviewedRefresh}>Apply reviewed donor file</button></div>}</section> : undefined} /></main> : <DemoDataDashboard key={JSON.stringify([who,tenant.access?.tenantId,tenant.id,tenant.access?.role])} data={data!} />}

@@ -7,7 +7,7 @@ import type { CampaignLevel } from "@/lib/portal-v2/clients";
 import { launchCampaignByLevel } from "./ledger";
 import { annualFields, type AnnualGiving, type SourceImport } from "./import-data";
 
-export type TenantRecord = { sourceImports?: SourceImport[]; opportunities?: Record<string, import("./opportunities").OpportunityDecision>; reconciliation?: { at: string; entries: import("./refresh").ReconciliationEntry[] }; access?: { tenantId: string; role: "administrator" | "staff" | "viewer"; owner: boolean }; id: string; name: string; goal: number; createdAt: string; gifts: Gift[]; prospects: Prospect[]; constituents?: Constituent[];
+export type TenantRecord = { sourceImports?: SourceImport[]; opportunities?: Record<string, import("./opportunities").OpportunityDecision>; reconciliation?: { at: string; entries: import("./refresh").ReconciliationEntry[] }; access?: { tenantId: string; role: "administrator" | "staff" | "viewer"; owner: boolean; subscription?: {managed:false}|{managed:true;service:boolean;download:boolean;state:string} }; id: string; name: string; goal: number; createdAt: string; gifts: Gift[]; prospects: Prospect[]; constituents?: Constituent[];
   /** Manual edits made in the dashboard, keyed by constituent key. They always win over imported values. */
   edits?: Record<string, ConstituentEdit>; notes?: Record<string, TenantNote[]>;
   /** Persisted high-water mark: never reuse a removed person's caller-facing ID. */

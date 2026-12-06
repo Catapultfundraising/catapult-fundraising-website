@@ -1,5 +1,5 @@
 import { CampaignAccess, AccessError, type CampaignRef, type CampaignRole, type Principal } from "./access-model";
-export type AccessCommand = { op: string; ref?: CampaignRef; email?: string; role?: CampaignRole | null; token?: string; invitationId?: string; name?: string; body?: string };
+export type AccessCommand = { op: string; ref?: CampaignRef; email?: string; role?: CampaignRole | null; token?: string; invitationId?: string; name?: string; body?: string; operation?: "read"|"service"|"download"|"hosting" };
 export async function runAccess(service: CampaignAccess,s:Principal,b:AccessCommand):Promise<unknown>{
  if(!b||typeof b.op!=="string")throw new AccessError("invalid","Invalid access request.");
  const ref=b.ref as CampaignRef;

@@ -9,6 +9,7 @@ export async function createNarrativeDraft(store: CampaignStore, actor: Session,
   const kind = body.kind as DraftKind;
   const ref = { id: body.campaignId, tenantId: typeof body.ownerTenant === "string" ? body.ownerTenant : actor.tenantId };
   const read = async () => {
+    await store.access(actor,{op:"check",ref,operation:"service"});
     const campaign = await store.getCampaign(actor, ref.id, ref.tenantId);
     if (!campaign || !campaign.access || !["administrator", "staff"].includes(campaign.access.role)) throw new AccessError("denied", "Only campaign administrators and staff can generate drafts.");
     const info = withInfo(campaign.info);

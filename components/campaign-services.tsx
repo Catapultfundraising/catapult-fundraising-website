@@ -4,6 +4,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import type { TenantRecord } from "@/lib/campaign-platform/tenant";
 import type { ServiceRequest } from "@/lib/campaign-platform/services-model";
+import { CampaignSubscription } from "@/components/campaign-subscription";
 import { CampaignTestCheckout } from "@/components/campaign-test-checkout";
 type ListedRequest = Omit<ServiceRequest, "binding" | "dispatch" | "result" | "externalOrderId" | "eventIds" | "surveyEmail"> & {
   sourceCurrent: boolean; quoteDigest: string | null; binding: null | { service: string; verified: boolean };
@@ -105,6 +106,9 @@ export function CampaignServicesPanel({ campaign, onDenied, pirTarget }: { campa
       <button type="button" ref={surveyEntry} className={button} onClick={() => { returnFocus.current = surveyEntry.current; setMessage("Your survey quote request is saved only when you choose Save. Nothing is sent to Catapult from this preview."); setDrawer("survey"); }}>{writable ? "Request survey quote" : "Survey quote history"}</button>
       <span className="text-[rgb(var(--ink))]/60">Saved intake · not sent</span>
     </nav>
+    {campaign.access.subscription?.managed&&!campaign.access.subscription.service&&<p role="status" className="my-3 border-l-2 border-[rgb(var(--brass))] p-3">
+      {campaign.access.subscription.download?"This campaign is in its download-only window. Editing, CAT and hosting are unavailable.":"Billing-only view. Campaign data is not loaded because service and download access have ended or require billing review."} Administrators can still review billing below.</p>}
+    <CampaignSubscription key={`subscription:${ref.tenantId}/${ref.id}`} campaign={campaign} onDenied={onDenied} />
     <CampaignTestCheckout key={`checkout:${ref.tenantId}/${ref.id}`} campaign={campaign} onDenied={onDenied} />
     <DialogPrimitive.Root open={drawer !== null} onOpenChange={open => { if (!open) setDrawer(null); }}>
       <DialogPrimitive.Portal>

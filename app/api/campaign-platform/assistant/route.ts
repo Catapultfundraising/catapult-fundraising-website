@@ -35,25 +35,25 @@ export async function POST(req: Request) {
   let campaign=null;
   try{if(ref){campaign=await store.getCampaign(s,ref.id,ref.tenantId);if(!campaign)throw new AccessError("denied","Campaign access denied.");}}catch(e){return accessFailure(e);}
   // Loading the saved projection is awaited: access may have changed meanwhile.
-  try{if(ref)await store.access(s,{op:"check",ref});}catch(e){return accessFailure(e);}
+  try{if(ref)await store.access(s,{op:"check",ref,operation:"service"});}catch(e){return accessFailure(e);}
   // Preserve complete existing chart questions before the progress owner's broad refinement guard.
   const exact = portfolioAnswer(campaign, question) ?? chartAnswer(campaign, messages) ?? progressAnswer(campaign, question);
   if (exact !== null) return NextResponse.json({ answer: launchMoneyText(exact), limited: false },{headers:{"cache-control":"no-store"}});
   const topics = retrieve(question);
   const knowledge = await retrieveApprovedKnowledge(question);
   const prompt = buildAssistantPrompt(topics, campaignContext(campaign), retrieveWebsite(question), prospectContext(campaign, question), knowledge.passages);
-  try{if(ref)await store.access(s,{op:"check",ref});}catch(e){return accessFailure(e);}
+  try{if(ref)await store.access(s,{op:"check",ref,operation:"service"});}catch(e){return accessFailure(e);}
   if (prompt.knowledgeUsed.length) {
     if (!await knowledge.recheck())
       return NextResponse.json({ error: "I couldn’t confirm the information for that answer. Please try again.", limited: true }, { status: 503, headers: { "cache-control": "no-store" } });
-    try{if(ref)await store.access(s,{op:"check",ref});}catch(e){return accessFailure(e);}
+    try{if(ref)await store.access(s,{op:"check",ref,operation:"service"});}catch(e){return accessFailure(e);}
   }
   let text: string | null = null;
   try { text = await complete(prompt.system, messages,s,ref); } catch { text = null; }
-  try{if(ref)await store.access(s,{op:"check",ref});}catch(e){return accessFailure(e);}
+  try{if(ref)await store.access(s,{op:"check",ref,operation:"service"});}catch(e){return accessFailure(e);}
   if (prompt.knowledgeUsed.length && !await knowledge.recheck())
     return NextResponse.json({ error: "I couldn’t confirm the information for that answer. Please try again.", limited: true }, { status: 503, headers: { "cache-control": "no-store" } });
-  try{if(ref)await store.access(s,{op:"check",ref});}catch(e){return accessFailure(e);}
+  try{if(ref)await store.access(s,{op:"check",ref,operation:"service"});}catch(e){return accessFailure(e);}
   const requestId = recordAdviceSelection("catapult-launch", {
     state: knowledge.state, revision: knowledge.revision, approvedCount: knowledge.approvedCount,
     used: prompt.knowledgeUsed.length, ai: !!text,
