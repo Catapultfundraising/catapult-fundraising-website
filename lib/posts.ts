@@ -20,6 +20,38 @@ export interface Post {
 
 export const POSTS: Post[] = [
 {
+  "slug": "give-get-or-grow-board-fundraising-retreat",
+  "date": "2026-12-07",
+  "title": "Give, Get or Grow: A Board Fundraising Framework for Your January Retreat",
+  "description": "Most board members want to help raise money but aren't always sure what is expected of them. Give, Get or Grow is a practical framework for setting clear fundraising expectations.",
+  "readTime": "7 min read",
+  "image": "/blog/give-get-or-grow-board-fundraising-retreat/hero-board-retreat.jpg",
+  "alt": "Participants discussing plans around a table during a workshop",
+  "pillars": [
+    "Major Gifts"
+  ],
+  "services": [
+    "board-development",
+    "capital-campaign"
+  ]
+},
+{
+  "slug": "give-get-or-grow-board-fundraising-retreat",
+  "date": "2026-12-07",
+  "title": "Give, Get or Grow: A Board Fundraising Framework for Your January Retreat",
+  "description": "Most board members want to help raise money but aren't always sure what is expected of them. Give, Get or Grow is a practical framework for setting clear fundraising expectations.",
+  "readTime": "7 min read",
+  "image": "/blog/give-get-or-grow-board-fundraising-retreat/hero-board-retreat.jpg",
+  "alt": "Participants discussing plans around a table during a workshop",
+  "pillars": [
+    "Major Gifts"
+  ],
+  "services": [
+    "board-development",
+    "capital-campaign"
+  ]
+},
+{
   "slug": "what-to-put-in-a-campaign-solicitors-portfolio",
   "date": "2026-11-30",
   "title": "What to Put in a Campaign Solicitor’s Portfolio",
