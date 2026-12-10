@@ -158,7 +158,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/insights/case-studies/salvation-army-southern-nevada-capital-campaign",
     "/blog",
     "/blog/give-get-or-grow-board-fundraising-retreat",
-    "/blog/give-get-or-grow-board-fundraising-retreat",
     "/blog/what-to-put-in-a-campaign-solicitors-portfolio",
     "/blog/mission-before-recognition",
     "/blog/sustainable-fundraising-diversified-revenue",
