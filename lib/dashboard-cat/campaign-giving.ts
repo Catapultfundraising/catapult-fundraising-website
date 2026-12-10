@@ -1,0 +1,60 @@
+import type { Plan, ReadPlan } from "./semantic";
+
+/** Deliberately no arbitrary ledger filters or inferred prospect linkage. */
+export type CampaignDonorsPlan = {
+  operation:"campaignDonors"; basis:"received"|"pledged";
+  output:"count"|"rows"|"both"; offset:number; limit:number;
+};
+export const CAMPAIGN_GIVING_CONTRACT = `CURRENT CAMPAIGN GIVING:
+Natural "given to the campaign", "made a campaign gift", "donated/contributed to the campaign" means CASH RECEIVED, not pledge commitments and not all prospects. Explicit "pledged" means pledge face value. A positive giving existence condition is >0, not known/not-null or >=0. Keep all other requested conditions or clarify.
+Unqualified campaign DONOR count/list (including "Who has made a campaign gift?") uses ONLY {"operation":"campaignDonors","basis":"received","output":"count","offset":0,"limit":25}; use output rows for who/list, both for count+names; explicit pledged uses basis pledged. This operation counts positive net ledger totals by native Campaign Gifts identity (CPTID, otherwise normalized donor name), including entries without a linked prospect. Exact five keys; no scope/groups/fields/sort. It supports ONLY a complete unqualified campaign count/list. Restricted/named/annual/amount/status/assignment/city ledger selections must clarify or be unsupported, never drop a qualifier. No donor rows are supplied to AI.
+Explicit PROSPECT count/list uses query on the live prospect set: campaignReceived gt0 for given/made a gift; campaignPledged gt0 for pledged, in an AND group. These are linked prospect matches, not a whole-campaign donor total. Never substitute campaign donors for prospects or vice versa.
+"What donors are assigned to portfolios?" asks for current assigned prospect records: query assigned eqtrue, fields name,solicitor,solicitor2. It is independent of an older giving question; per-solicitor workloads still use solicitors. A whole new question never inherits old giving predicates. Dependent who-are-they follows only verified signed selection, including its exact received/pledged basis.
+Broad "How much have we raised?" uses progress with separate received and commitments, never add pledge face value to payments. A historical year request remains subject to the period-giving contract.`;
+
+/** Whole-input compiler BEFORE planning. No candidate repair or partial clause
+ * consumption. The independent auditor must still approve the original text. */
+export function campaignDonorRequest(raw:string):CampaignDonorsPlan|null {
+  if(raw.length>2000)return null;
+  const q=raw.trim().replace(/[?!.]+$/,"").replace(/\s+/g," ");
+  const action="(?:given|gave|donated|contributed|made (?:a |any )?(?:gift|gifts|donation|donations))";
+  const campaign="(?:the |our |this )?campaign";
+  const cash=`(?:${action} to ${campaign}|made (?:a |any )?campaign (?:gift|gifts|donation|donations))`;
+  const pledge=`pledged(?: to ${campaign}| (?:a |any )?campaign (?:gift|gifts|commitment|commitments))`;
+  const count=new RegExp(`^(?:please )?how many (?:donors|people) (?:have |have already )?(${cash}|${pledge})(?: (?:and (?:list|show) their names))?$`,"i").exec(q);
+  const rows=new RegExp(`^(?:please )?(?:who (?:has |have )?|(?:which (?:donors|people) have |(?:list|show)(?: me)? (?:the )?(?:donors|people) who have ))(${cash}|${pledge})$`,"i").exec(q);
+  const m=count??rows;
+  if(!m)return null;
+  return {operation:"campaignDonors",basis:/^pledged/i.test(m[1])?"pledged":"received",output:count?(/\band (?:list|show) their names$/i.test(q)?"both":"count"):"rows",offset:0,limit:25};
+}
+/** Complete explicit prospect forms share only the consumed language grammar,
+ * never the ledger operation or identity source. Qualifiers remain unconsumed. */
+export function campaignProspectRequest(raw:string):ReadPlan|null {
+  if(raw.length>2000 || !/\bprospects\b/i.test(raw))return null;
+  const request=campaignDonorRequest(raw.replace(/\b(?:linked )?prospects\b/gi,"donors"));
+  if(!request)return null;
+  return {operation:"query",scope:"all",output:request.output,fields:["name"],
+    groups:[{mode:"and",filters:[{field:request.basis==="pledged"?"campaignPledged":"campaignReceived",op:"gt",value:0}]}],
+    sort:[{field:"name",direction:"asc"}],offset:0,limit:25};
+}
+const requiredPositive=(p:ReadPlan,field:"campaignReceived"|"campaignPledged")=>p.groups.some(g=>g.mode==="and"&&g.filters.some(f=>f.field===field&&f.op==="gt"&&f.value===0));
+/** Denial fences only; unknown phrasing stays with planner + independent audit. */
+export function campaignGivingIntentProblem(plan:Plan,raw:string):string|null {
+  if(plan.operation==="clarify"||plan.operation==="unsupported")return null;
+  const canonical=campaignDonorRequest(raw);
+  if(canonical) return plan.operation==="campaignDonors"&&plan.basis===canonical.basis&&plan.output===canonical.output&&plan.offset===canonical.offset&&plan.limit===canonical.limit?null:
+    "This asks for campaign donors, including campaign entries without a linked prospect record. A prospect-only count or pledge substitution would not answer it.";
+  if(plan.operation==="campaignDonors")return "Please state an unqualified campaign donor count or names question. Additional conditions cannot be safely applied to the campaign ledger.";
+  const q=raw.replace(/["“][^"”]*["”]|'[^']*'/g,"");
+  if(/\b(?:donors?|prospects?)\b.*\bassigned\b.*\bportfolios?\b/i.test(q) && !/\b(?:unassigned|not|no|without|each|every|per)\b/i.test(q)) {
+    if(plan.operation!=="query"||!plan.groups.some(g=>g.mode==="and"&&g.filters.some(f=>f.field==="assigned"&&f.op==="eq"&&f.value===true)))
+      return "This asks for prospects with a current primary or secondary assignment, not all prospects or solicitor entries.";
+  }
+  if(!/\bcampaign\b/i.test(q)||! /\b(?:given|gave|donated|contributed|made\s+(?:a\s+)?(?:campaign\s+)?gift|pledged)\b/i.test(q) ||
+     !/^(?:please\s+)?(?:how many|who|which|what|list|show)\b/i.test(q) || /\b(?:last year|calendar|fiscal|FY\d|in \d{4}|not|no|never|zero)\b/i.test(q))return null;
+  if(!/\bprospects?\b/i.test(q))return "Do you mean all campaign donors or only linked prospect records? Campaign donor conditions cannot be replaced by a prospect-only selection.";
+  const field=/\bpledged\b/i.test(q)?"campaignPledged":"campaignReceived";
+  if(plan.operation!=="query"||!requiredPositive(plan,field))return `Please preserve the positive ${field==="campaignReceived"?"cash received":"pledged commitment"} condition for linked prospects. I will not substitute another giving measure or include every prospect.`;
+  return null;
+}
+

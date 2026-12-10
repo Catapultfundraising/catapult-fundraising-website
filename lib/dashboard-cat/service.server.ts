@@ -1,6 +1,8 @@
+import { campaignDonorRequest, campaignProspectRequest } from "./campaign-giving";
+import { renderCampaignDonors } from "./campaign-giving.server";
 import "server-only";
 import {answerDocuments} from "./documents-answer.server";
-import { renderSolicitors, unknownSolicitorProblem, namedPortfolioRequest, solicitorPlanProblem } from "./committee";
+import { renderSolicitors, unknownSolicitorProblem, namedPortfolioRequest, solicitorPlanProblem, assignedProspectRequest } from "./committee";
 import {documentIntentProblem} from "./documents";
 import { dashboardCoverage } from "./chart";
 import { parsePlan, PLANNER_SYSTEM, executePlan, renderPlan, planIntentProblem, verificationPrompt, identicalPlan, canonicalRelativePeriod } from "./semantic";
@@ -66,9 +68,11 @@ async function answerWithinDeadline(client: PortalClient, body: AssistantRequest
   const planningMessages=body.messages.filter(m=>m.role==="user").slice(-1);
   const framing = intentFraming(planningMessages);
   // Planning sees user intent only: no assistant prose, donor file, credentials or client selector.
-  const named = knowledgeOnly ? { kind: "other" as const } : namedPortfolioRequest(question);
+  const assigned = knowledgeOnly ? null : assignedProspectRequest(question);
+  const named = knowledgeOnly || assigned ? { kind: "other" as const } : namedPortfolioRequest(question);
   if (named.kind === "blocked") return {answer:`No dashboard data query was executed. Please clarify: ${named.reason}`,limited:false};
-  const planned = named.kind === "supported" ? JSON.stringify(named.plan) : await complete(client, `${PLANNER_SYSTEM}\n${clock.context}\nCurrent employee dashboard: ${client.toUpperCase()}. Current selectedRecordId: ${body.recordId ?? "none"}.\n${framing}`,
+  const campaign = knowledgeOnly ? null : assigned ?? campaignDonorRequest(question) ?? campaignProspectRequest(question);
+  const planned = campaign ? JSON.stringify(campaign) : named.kind === "supported" ? JSON.stringify(named.plan) : await complete(client, `${PLANNER_SYSTEM}\n${clock.context}\nCurrent employee dashboard: ${client.toUpperCase()}. Current selectedRecordId: ${body.recordId ?? "none"}.\n${framing}`,
     planningMessages, "plan", planningDeadline);
   const parsed = planned ? parsePlan(planned) : null;
   const plan = parsed ? canonicalRelativePeriod(parsed, question, clock) : null;
@@ -80,7 +84,7 @@ async function answerWithinDeadline(client: PortalClient, body: AssistantRequest
   const intentProblem = planIntentProblem(plan, planningMessages.map(m=>m.content));
   if (intentProblem) return { answer: `No dashboard data query was executed. Please clarify: ${intentProblem}`, limited: false };
   if (plan.operation !== "knowledge") {
-    const verifiedText = await complete(client, `${verificationPrompt(plan)}\n${clock.context}\nCurrent employee dashboard: ${client.toUpperCase()}. Current selectedRecordId: ${body.recordId ?? "none"}.\n${framing}`,
+    const verifiedText = await complete(client, `${verificationPrompt(plan, question)}\n${clock.context}\nCurrent employee dashboard: ${client.toUpperCase()}. Current selectedRecordId: ${body.recordId ?? "none"}.\n${framing}`,
       planningMessages, "plan", planningDeadline);
     const verified = verifiedText ? parsePlan(verifiedText) : null;
     if (!verified || Date.now() >= planningDeadline) return { answer: "CAT could not independently verify that this query includes every requested condition within its time budget. No dashboard data query was executed. Please simplify or use Reports.", limited: true };
@@ -107,6 +111,10 @@ export async function executeDashboardPlan(client:PortalClient,plan:CarriedPlan|
   finally{if(timer)clearTimeout(timer);}
 }
 async function executeCurrentPlan(client:PortalClient,plan:CarriedPlan|{operation:"progress"|"coverage"},recordId:number|undefined,clock:ReturnType<typeof trustedPeriodClock>,question?:string):Promise<ServerAnswer>{
+  if (plan.operation === "campaignDonors") {
+    const view=await readCurrentDashboardExportView(client);
+    return {answer:renderCampaignDonors(plan,view.state.gifts),limited:false,verifiedIntent:plan};
+  }
   if (plan.operation === "periodGiving") {
     const view = await readCurrentDashboardExportView(client);
     const solicitorProblem = solicitorPlanProblem(plan,view.projection.index);

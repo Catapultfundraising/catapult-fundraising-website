@@ -5,6 +5,7 @@ import { portfolioAsk, portfolioModel, type PortfolioAskRow } from "@/lib/portal
 export const COMMITTEE_CONTRACT = `CAMPAIGN COMMITTEE / SOLICITORS:
 For membership, roster, count or per-entry assignment workload, campaign committee means the dashboard's saved solicitor entries with current effective primary OR secondary assignments: {"operation":"solicitors"} ONLY. This fixed operation has no filters, fields, sort or paging. It returns exact Portfolio labels and native prospect/primary/secondary counts. Labels may combine names or roles: distinct entries are NOT a verified headcount of individual members. No complete zero-assignment registry exists.
 Examples: "Who is on our campaign committee?", "Who are our solicitors?", "How many committee members do we have?", "How many prospects does each committee member have?" => solicitors, never query/progress/knowledge.
+"How many prospects are assigned to each portfolio?" and "How many donors are assigned to every portfolio?" ask for per-portfolio workloads => solicitors, not prospect rows.
 "Which prospects are assigned to the committee?" => query with assigned eq true in an AND group, once per prospect, all statuses. This asks for PROSPECTS, not roster entries.
 "Which prospects are assigned to Alex Example?" => query with an OR group of exactly solicitor eq "Alex Example" and solicitor2 eq "Alex Example". Preserve the exact name; do not guess or broaden to all assigned prospects. Unknown names must not become all prospects.
 "Who is the solicitor/committee connection for this prospect?" => selected details showing solicitor AND solicitor2. Named prospect connections retain their exact identity.
@@ -16,6 +17,7 @@ Official roles/chairs, contact emails/phones, committee personal giving, zero-as
 // an unrecognized extra clause can never silently disappear into a full roster.
 const committee = "(?:(?:our|the|my)\\s+)?(?:campaign\\s+committee(?:\\s+members?)?|committee\\s+members?|solicitors?)";
 const supportedRoster = [
+  `how many (?:prospects|donors) are assigned to (?:each|every) portfolio`,
   `who (?:is|are) (?:on|in) ${committee}`,
   `who are ${committee}`,
   `(?:list|show|name)(?: me)? ${committee}(?: roster| names)?`,
@@ -35,6 +37,25 @@ const namedAssignment = (q: string) => {
   return match;
 };
 
+/** Complete collective assignment questions compile BEFORE planning. Donors
+ * here are prospect records; portfolio assignment is the native assigned flag
+ * (effective primary OR secondary, once per prospect). Per-entry workloads
+ * ("each/every portfolio") and any unconsumed qualifier stay with other owners. */
+export function assignedProspectRequest(raw: string): ReadPlan | null {
+  if (raw.length > 2000 || /[\u0000-\u001f\u007f]/.test(raw)) return null;
+  const q = clean(raw);
+  const who = "(?:donors|prospects|people|prospect records)";
+  const place = "(?: (?:to|in) (?:a |any |our |the )?(?:portfolios?|solicitors?|campaign committee|committee))";
+  const state = `(?:(?:are|have been) (?:currently )?assigned${place}?|are (?:currently )?in (?:a |any |our )?portfolios?|(?:have|has) (?:a |an )?(?:portfolio|solicitor) assignment)`;
+  const count = new RegExp(`^(?:please )?how many ${who} ${state}(?: and (?:list|show) their names)?$`, "i").exec(q);
+  const rows = new RegExp(`^(?:please )?(?:(?:what|which) ${who} ${state}|who (?:is|are) (?:currently )?(?:assigned (?:to|in)|in) (?:a |any |our |the )?portfolios?|(?:list|show)(?: me)?(?: the| all| all the)? ${who}(?: (?:who|that) ${state}| (?:currently )?assigned${place}?))$`, "i").exec(q);
+  if (!count && !rows) return null;
+  const output = count ? (/ and (?:list|show) their names$/i.test(q) ? "both" : "count") : "rows";
+  return { operation: "query", scope: "all", output, fields: ["name", "solicitor", "solicitor2"],
+    groups: [{ mode: "and", filters: [{ field: "assigned", op: "eq", value: true }] }],
+    sort: [{ field: "name", direction: "asc" }], offset: 0, limit: 25 };
+}
+
 type NamedPortfolioRequest = { kind: "supported"; plan: ReadPlan } | { kind: "blocked"; reason: string } | { kind: "other" };
 const exactEntryReason = "Please clarify the exact saved solicitor entry. That name does not match an entry with current assignments; this does not establish zero-assignment committee membership.";
 /** Complete, intentionally small request grammar. Runs BEFORE planning, never
@@ -53,7 +74,7 @@ export function namedPortfolioRequest(question: string): NamedPortfolioRequest {
   if (!m) return blocked;
   let name = m[2].replace(/^(?:(?:the |our )?(?:campaign )?(?:committee member|solicitor) )/i, "");
   // Collective requests retain their existing assigned=true semantics.
-  if (/^(?:the |our )?(?:campaign committee|committee|solicitors?)$/i.test(name)) return { kind: "other" };
+  if (/^(?:(?:the |our )?(?:campaign committee|committee|solicitors?)|(?:each|every) portfolio|(?:a |any |our |the )?portfolios?)$/i.test(name)) return { kind: "other" };
   const quoted = /^(?:"([^"]+)"|“([^“”]+)”|'([^']+)')$/.exec(name);
   if (quoted) name = quoted[1] ?? quoted[2] ?? quoted[3];
   else if (!/^[\p{L}\p{N}][\p{L}\p{N} .'\u2019-]*$/u.test(name) ||
@@ -87,6 +108,10 @@ export function solicitorPlanProblem(plan: Plan, index: readonly PortfolioAskRow
 }
 
 export function unknownSolicitorProblem(question: string, index: readonly PortfolioAskRow[]): string | null {
+  // Use the SAME complete-input interpretation as initial dispatch. "A
+  // portfolio" is collective, not a saved solicitor label. Extra qualifiers
+  // do not match this compiler and still face the exact-name guard below.
+  if (assignedProspectRequest(question)) return null;
   const named = namedAssignment(question);
   if (!named || /^(?:the |our )?(?:campaign committee|committee|solicitors?)$/i.test(named[1])) return null;
   return portfolioModel(index, portfolioAsk).solicitors.some(name => same(name, named[1])) ? null :
@@ -105,7 +130,7 @@ export function committeeIntentProblem(plan: Plan, latest: string): string | nul
   const advice = /^(?:how (?:do|can|should|could|to|would)\b|where (?:do|can)|what (?:should|are (?:best|good))|help\b)/i.test(metadata);
   if (roster) return "That question asks for campaign committee solicitor entries, not prospect rows or campaign totals. A verified solicitor-roster operation is required.";
   const read = plan.operation === "query" || plan.operation === "details" || plan.operation === "periodGiving" ? plan : null;
-  const assignedCommittee = /\bprospects?\b.*\bassigned to (?:the |our )?(?:campaign committee|committee|solicitors?)$/i.test(q);
+  const assignedCommittee = /\bprospects?\b.*\b(?:assigned to|in) (?:the |our |a |any )?(?:campaign committee|committee|solicitors?|portfolios?)$/i.test(q);
   if (assignedCommittee) {
     const preserves = read && read.scope === "all" && read.groups.some(g => g.mode === "and" && g.filters.some(f => f.field === "assigned" && f.op === "eq" && f.value === true));
     return preserves ? null : "Committee-assigned prospects require the effective assigned=true condition. No broader all-prospect query will run.";

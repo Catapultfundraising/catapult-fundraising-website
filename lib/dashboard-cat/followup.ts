@@ -1,12 +1,14 @@
+import { assignedProspectRequest } from "./committee";
+import { campaignDonorRequest, campaignProspectRequest, type CampaignDonorsPlan } from "./campaign-giving";
 import { selectionWords } from "./presentation";
 /** Bounded filter amendments, not a general natural-language query engine. No IO. */
 import { parsePlan, planIntentProblem, FIELDS, type ReadPlan, type PeriodGivingPlan } from "./semantic";
 import { recordedCents, resolveGivingPeriod, trustedPeriodClock } from "./period-giving";
 import type { PortalClient } from "@/lib/portal-v2/clients";
 
-export type CarriedPlan = ReadPlan | PeriodGivingPlan;
+export type CarriedPlan = ReadPlan | PeriodGivingPlan | CampaignDonorsPlan;
 export const isCarriedPlan = (p: ReturnType<typeof parsePlan>): p is CarriedPlan =>
-  !!p && (p.operation === "query" || p.operation === "details" || p.operation === "periodGiving");
+  !!p && (p.operation === "query" || p.operation === "details" || p.operation === "periodGiving" || p.operation === "campaignDonors");
 const copy = (p: CarriedPlan) => JSON.parse(JSON.stringify(p)) as CarriedPlan;
 type Field = keyof typeof FIELDS;
 type Comparison = "eq" | "gt" | "gte" | "lt" | "lte";
@@ -50,12 +52,43 @@ function command(raw: string): Amendment | null {
   const amount=amendmentDollars(m[3]);
   return amount?{kind:"comparison",field:m[1]?targetField(m[1]):null,op:comparison(m[2]),amount,names:!!m[4]}:null;
 }
-/** Recognized dependent text without verified state must not fall into history planning. */
+/** Routing only. Remove bounded leading courtesy words, never substantive
+ * conditions or text inside a literal. The service still receives the complete
+ * ORIGINAL question for planning, deterministic guards and identical audit.
+ * This does not expand the amendment grammar or approve any executable plan. */
+export function standaloneRoutingCore(raw: string): string | null {
+  if (raw.length > 2000) return null;
+  let core = raw.trim();
+  core = core.replace(/^please\s+/i, "");
+  core = core.replace(/^(?:can|could|would|will)\s+you\s+(?:please\s+)?/i, "");
+  core = core.replace(/^tell\s+me\s+/i, "");
+  // Unknown scaffolding and repeated/compound prefixes fail the existing
+  // opening check below. No suffix, conjunction, number or negation is removed.
+  return core;
+}
+/** Only self-contained questions leave signed refinement mode. Pronouns and
+ * additive/comparator fragments never silently discard the existing selection. */
+export function isStandaloneQuestion(raw: string): boolean {
+  const text=standaloneRoutingCore(raw);
+  if (text === null) return false;
+  // A fully consumed campaign question may say "this campaign". Other
+  // demonstratives, result sets and residual subsets are context, not a reset.
+  if (campaignDonorRequest(text) || campaignProspectRequest(text) || assignedProspectRequest(text)) return true;
+  if (/\b(?:list|group|set|selection|results?|matches|subset|cohort|remaining|rest|others|left)\b/i.test(text.replace(/^(?:please\s+)?list\b/i,""))) return false;
+  if (/\b(?:they|them|their|those|these|instead|also|too|same|previous|above|below|this|that|it|its|ones|former|latter|remaining)\b|\b(?:from|in|of)\s+(?:the\s+|our\s+)?(?:list|group|set|selection|results?)\b|\blast\s+(?:list|query|results?)\b/i.test(text)) return false;
+  return /^(?:please\s+)?(?:how\s+(?:many|much)|who|which|what|list|show)\b/i.test(text) &&
+    /\b(?:donors?|prospects?|portfolios?|solicitors?|campaign|pledges?|gifts?|capacity|CPTID)\b/i.test(text);
+}
 export function isAmendmentText(text: string) { return command(text)!==null; }
 export function amendCarriedPlan(base: CarriedPlan, latest: string): {plan:CarriedPlan; change:string} | {clarify:string} {
   const cmd=command(latest);
   if(!cmd)return {clarify:reason};
   const p=copy(base);
+  if (p.operation === "campaignDonors") {
+    if(cmd.kind!=="names")return {clarify:"This campaign donor follow-up can only show names using the same received or pledged basis. Please state a complete new question for other conditions."};
+    p.output="both";
+    return {plan:p,change:"Include the campaign donor names using the same giving basis."};
+  }
   const names=()=>{p.output="both";if(p.operation!=="periodGiving"&&!p.fields.includes("name")){if(p.fields.length>=10)return false;p.fields.unshift("name");}return true;};
   if(cmd.kind==="names"){
     if(!names())return {clarify:"The display already has the maximum fields. Use New question to request the exact columns including names."};
@@ -107,6 +140,7 @@ const labels:Record<Field,string>={cptid:"CPTID",name:"Prospect name",status:"St
 const opWords={eq:"equals",contains:"contains the literal text",gt:"is more than",gte:"is at least",lt:"is less than",lte:"is at most",known:"is recorded",unknown:"is unknown/not recorded"} as const;
 /** Complete deterministic review; literal values are JSON-quoted, never markup. */
 export function reviewCarriedPlan(client:PortalClient,p:CarriedPlan,recordId?:number):string|null{
+  if(p.operation==="campaignDonors")return `${client.toUpperCase()} · Check your follow-up\nCount campaign donors with positive net ${p.basis==="received"?"cash received":"pledge face value"}, using the same donor identities as Campaign Gifts, including entries without a linked prospect record. Different donor identities can share a display name. No other conditions.\nShow the full count and at most ${p.limit} donor names starting at offset ${p.offset}. Confirm reads the latest saved campaign ledger without changing anything.`;
   const lines=[`${client.toUpperCase()} · Check your follow-up`,p.scope==="selected"?`Check only the prospect you have open (CPTID ${recordId??"not selected"}).`:"Check all prospects, regardless of status, except where the conditions below say otherwise."];
   if(p.operation==="periodGiving"){
     if(p.period.year===null)return null;

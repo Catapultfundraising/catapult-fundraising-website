@@ -1,7 +1,7 @@
 "use client";
 import type { ComponentType } from "react";
 import type { TableSource } from "@/lib/portal-v2/dashboard-export-types";
-import { campaignLedger, campaignGiftSource } from "@/lib/portal-v2/campaign-ledger";
+import { campaignLedger, campaignGiftSource, campaignDonorIdentity } from "@/lib/portal-v2/campaign-ledger";
 import { campaignByLevel, type PortalGift } from "@/lib/portal-v2/clients";
 import { CampaignProgress } from "@/components/portal-v2";
 import { useRecordNav } from "@/components/dashboard-shared";
@@ -20,7 +20,7 @@ export function CampaignGifts({ snapshot, Table }: {
   const payments = gifts.filter(g => g.kind === "gift"), pledges = gifts.filter(g => g.kind === "pledge");
   const totals = campaignByLevel({rows:[]}, gifts);
   const drill = (title: string, rows: PortalGift[]) => nav?.drillIds(title, "Donor records linked to current campaign entries", rows.map(g => Number(g.cptid)).filter(id => id > 0));
-  const donors = new Set(payments.map(g => g.cptid ? `c${g.cptid}` : `n${g.donor_name.trim().toLowerCase()}`)).size;
+  const donors = new Set(payments.map(campaignDonorIdentity)).size;
   return <div className="space-y-6">
     <CampaignProgress />
     <div className={card}><p className="text-sm text-[rgb(var(--ink))]/75">
