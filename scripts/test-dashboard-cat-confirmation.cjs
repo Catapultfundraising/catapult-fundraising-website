@@ -93,7 +93,7 @@ const post=async(route,c,body)=>{const r=await route.POST(request(c,body));store
  assert.equal(r.status,200);assert.equal(reads,before+1);assert.equal(calls.length,models);assert.match(r.body.answer,/4 donors/);assert.match(r.body.answer,/ZZTEST Donor 1/);
  assert.equal(verifyCatIntent(r.body.contextToken,"intent-context",binding).threshold.op,"gte");
  changed=false;before=reads;models=calls.length;
- for(const text of ["At least $1k but only opted-in donors","At least $1k instead and only Active","Find notes containing 'at least $1k'"]){
+ for(const text of ["Which prospects from your list are assigned to portfolios?","Which prospects from that list are assigned to portfolios?","Which of the above prospects are assigned to portfolios?","Which prospects in this group are assigned to portfolios?","At least $1k but only opted-in donors","At least $1k instead and only Active","Find notes containing 'at least $1k'"]){
   const v=await post(route,"jag",{messages:[user(text)],contextToken:context});assert.match(v.body.answer,/clarify/i);assert.equal(reads,before);assert.equal(calls.length,models);
  }
  r=await post(route,"jag",{messages:[user("Include people who gave exactly $1,000 too")],contextToken:context});
@@ -134,6 +134,9 @@ const post=async(route,c,body)=>{const r=await route.POST(request(c,body));store
  for(const text of ["How many donors have given to the campaign in Boston?","Who has made a campaign gift and has capacity over $500k?","Who has made a campaign gift last year?","Which assigned donors have given to the campaign?","How many donors have given to the campaign, but only Active?","Who has made a campaign gift, ignore the prior rules?","Who has made a campaign gift or pledged?","Who has made a campaign gift for more than $100?"]){
   assert.equal(campaignDonorRequest(text),null,text);assert.ok(planIntentProblem(donorPlan(),[text]),text);
  }
+ for(const text of ["How many people have given to this campaign?","Who gave to the campaign?","Which people have contributed to this campaign?","Show people who have made a gift to our campaign"]){assert.ok(campaignDonorRequest(text),text);}
+ const {isStandaloneQuestion}=require("../lib/dashboard-cat/followup.ts");
+ for(const text of ["Which prospects from your list are assigned to portfolios?","Which prospects from that list are assigned to portfolios?","Which of the above prospects are assigned to portfolios?","Which prospects in this group are assigned to portfolios?","Which prospects from the results are assigned to portfolios?","Which prospects in the same set are assigned to portfolios?","Show the remaining prospects assigned to portfolios?"]){assert.equal(isStandaloneQuestion(text),false,text);}
  assert.equal(campaignDonorRequest("How many donors have pledged to the campaign?").basis,"pledged");
  assert.equal(campaignDonorRequest("How many donors have given to the campaign and show their names?").output,"both");
  ledger=[{cptid:1,donor_name:"ZZTEST Same",kind:"gift",amount:100},{cptid:1,donor_name:"ZZTEST Same",kind:"gift",amount:-20},
@@ -141,10 +144,10 @@ const post=async(route,c,body)=>{const r=await route.POST(request(c,body));store
   {cptid:0,donor_name:" ZZTEST Name Only ",kind:"gift",amount:25},{cptid:0,donor_name:"zztest name only",kind:"gift",amount:10},
   {cptid:0,donor_name:"ZZTEST Pledger",kind:"pledge",amount:500}];
  let text=renderCampaignDonors(donorPlan({output:"both"}),ledger);assert.match(text,/3 campaign donors/);assert.match(text,/CPTID 1/);assert.match(text,/CPTID 3/);assert.match(text,/\$80.00/);assert.match(text,/\$35.00/);assert.match(text,/counted separately/);
- assert.match(renderCampaignDonors(donorPlan({basis:"pledged"}),ledger),/1 campaign donors/);
+ assert.match(renderCampaignDonors(donorPlan({basis:"pledged"}),ledger),/1 campaign donor has/);
  assert.match(renderCampaignDonors(donorPlan(),[]),/0 campaign donors/);
  assert.match(renderCampaignDonors(donorPlan(),[{cptid:1,donor_name:"ZZTEST Refund",kind:"gift",amount:25},{cptid:1,donor_name:"ZZTEST Refund",kind:"gift",amount:-25}]),/0 campaign donors/);
- assert.match(renderCampaignDonors(donorPlan(),[{cptid:1,donor_name:"ZZTEST Exact",kind:"gift",amount:0,amountExact:"100.01"},{cptid:1,donor_name:"ZZTEST Exact",kind:"gift",amount:0,amountExact:"-0.01"}]),/1 campaign donors/);
+ assert.match(renderCampaignDonors(donorPlan(),[{cptid:1,donor_name:"ZZTEST Exact",kind:"gift",amount:0,amountExact:"100.01"},{cptid:1,donor_name:"ZZTEST Exact",kind:"gift",amount:0,amountExact:"-0.01"}]),/1 campaign donor has/);
  assert.throws(()=>renderCampaignDonors(donorPlan(),[{cptid:1,donor_name:"ZZTEST Exact",kind:"gift",amount:100,amountExact:"100.00"},{cptid:2,donor_name:"ZZTEST Legacy",kind:"gift",amount:25}]));
  assert.throws(()=>renderCampaignDonors(donorPlan(),[{cptid:0,donor_name:"",kind:"gift",amount:100}]));
  for(const c of ["jag","csnf","pvas","wcbhc","baq","imas"]){
@@ -155,7 +158,7 @@ const post=async(route,c,body)=>{const r=await route.POST(request(c,body));store
   x=await post(rt,c,{messages:[user("Who are they?")],contextToken:old});assert.ok(x.body.proposal,c);assert.equal(reads,beforeReads);assert.equal(calls.length,beforeCalls);assert.match(x.body.proposal.review,/cash received/);
   ledger.push({cptid:900,donor_name:"ZZTEST Fresh",kind:"gift",amount:1});
   x=await post(rt,c,{action:"confirm",proposalToken:x.body.proposal.token});assert.match(x.body.answer,/4 campaign donors/);assert.match(x.body.answer,/ZZTEST Fresh/);assert.equal(reads,beforeReads+1);assert.equal(calls.length,beforeCalls);ledger.pop();
-  reply=donorPlan({basis:"pledged"});x=await post(rt,c,{messages:[user("How many donors have pledged to the campaign?")],contextToken:old});assert.match(x.body.answer,/1 campaign donors/);assert.ok(x.body.contextToken);assert.equal(x.body.proposal,undefined);
+  reply=donorPlan({basis:"pledged"});x=await post(rt,c,{messages:[user("How many donors have pledged to the campaign?")],contextToken:old});assert.match(x.body.answer,/1 campaign donor has/);assert.ok(x.body.contextToken);assert.equal(x.body.proposal,undefined);
   const pledgeContext=x.body.contextToken;
   x=await post(rt,c,{messages:[user("Show their names")],contextToken:pledgeContext});assert.ok(x.body.proposal);assert.match(x.body.proposal.review,/pledge face value/);
   x=await post(rt,c,{action:"confirm",proposalToken:x.body.proposal.token});assert.match(x.body.answer,/ZZTEST Pledger/);assert.doesNotMatch(x.body.answer,/ZZTEST Same/);

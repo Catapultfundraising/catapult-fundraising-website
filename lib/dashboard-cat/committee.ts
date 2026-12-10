@@ -5,6 +5,7 @@ import { portfolioAsk, portfolioModel, type PortfolioAskRow } from "@/lib/portal
 export const COMMITTEE_CONTRACT = `CAMPAIGN COMMITTEE / SOLICITORS:
 For membership, roster, count or per-entry assignment workload, campaign committee means the dashboard's saved solicitor entries with current effective primary OR secondary assignments: {"operation":"solicitors"} ONLY. This fixed operation has no filters, fields, sort or paging. It returns exact Portfolio labels and native prospect/primary/secondary counts. Labels may combine names or roles: distinct entries are NOT a verified headcount of individual members. No complete zero-assignment registry exists.
 Examples: "Who is on our campaign committee?", "Who are our solicitors?", "How many committee members do we have?", "How many prospects does each committee member have?" => solicitors, never query/progress/knowledge.
+"How many prospects are assigned to each portfolio?" and "How many donors are assigned to every portfolio?" ask for per-portfolio workloads => solicitors, not prospect rows.
 "Which prospects are assigned to the committee?" => query with assigned eq true in an AND group, once per prospect, all statuses. This asks for PROSPECTS, not roster entries.
 "Which prospects are assigned to Alex Example?" => query with an OR group of exactly solicitor eq "Alex Example" and solicitor2 eq "Alex Example". Preserve the exact name; do not guess or broaden to all assigned prospects. Unknown names must not become all prospects.
 "Who is the solicitor/committee connection for this prospect?" => selected details showing solicitor AND solicitor2. Named prospect connections retain their exact identity.
@@ -16,6 +17,7 @@ Official roles/chairs, contact emails/phones, committee personal giving, zero-as
 // an unrecognized extra clause can never silently disappear into a full roster.
 const committee = "(?:(?:our|the|my)\\s+)?(?:campaign\\s+committee(?:\\s+members?)?|committee\\s+members?|solicitors?)";
 const supportedRoster = [
+  `how many (?:prospects|donors) are assigned to (?:each|every) portfolio`,
   `who (?:is|are) (?:on|in) ${committee}`,
   `who are ${committee}`,
   `(?:list|show|name)(?: me)? ${committee}(?: roster| names)?`,
@@ -53,7 +55,7 @@ export function namedPortfolioRequest(question: string): NamedPortfolioRequest {
   if (!m) return blocked;
   let name = m[2].replace(/^(?:(?:the |our )?(?:campaign )?(?:committee member|solicitor) )/i, "");
   // Collective requests retain their existing assigned=true semantics.
-  if (/^(?:the |our )?(?:campaign committee|committee|solicitors?)$/i.test(name)) return { kind: "other" };
+  if (/^(?:(?:the |our )?(?:campaign committee|committee|solicitors?)|(?:each|every) portfolio)$/i.test(name)) return { kind: "other" };
   const quoted = /^(?:"([^"]+)"|“([^“”]+)”|'([^']+)')$/.exec(name);
   if (quoted) name = quoted[1] ?? quoted[2] ?? quoted[3];
   else if (!/^[\p{L}\p{N}][\p{L}\p{N} .'\u2019-]*$/u.test(name) ||

@@ -39,7 +39,7 @@ assert.equal(planIntentProblem(plan({groups:[group(f("assigned","eq",true))]}),[
 for(const extra of [{client:"pvas"},{sql:"select 1"},{groups:[]},{fields:["name"]},{offset:0},{limit:25},{reason:"all"}])
  assert.equal(parse({operation:"solicitors",...extra}),null);
 for(const contract of [PLANNER_SYSTEM,verificationPrompt({operation:"solicitors"})])assert.ok(contract.includes(COMMITTEE_CONTRACT));
-const rosterQuestions=["Who is on our campaign committee?","Who are our solicitors?","How many committee members do we have?","How many prospects does each committee member have?"];
+const rosterQuestions=["How many prospects are assigned to each portfolio?","How many donors are assigned to every portfolio?","Who is on our campaign committee?","Who are our solicitors?","How many committee members do we have?","How many prospects does each committee member have?"];
 for(const question of rosterQuestions){
  assert.equal(planIntentProblem({operation:"solicitors"},[question]),null);
  // Synthetic reconstruction of representative wrong-entity failure, not private evidence.

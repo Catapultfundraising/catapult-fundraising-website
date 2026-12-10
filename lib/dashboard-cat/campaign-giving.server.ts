@@ -24,7 +24,7 @@ export function renderCampaignDonors(plan:CampaignDonorsPlan,gifts:PortalGift[])
   }
   const rows=Array.from(donors.values()).filter(d=>d.cents>BigInt(0)).sort((a,b)=>a.name.localeCompare(b.name)||String(a.cptid??"").localeCompare(String(b.cptid??"")));
   const basis=plan.basis==="received"?"cash received":"pledged commitments";
-  const prefix=`${rows.length} campaign donors have positive net ${basis}. This includes campaign entries without a linked prospect record.`;
+  const prefix=`${rows.length} campaign donor${rows.length===1?" has":"s have"} positive net ${basis}.${rows.some(d=>d.cptid===null)?" This includes campaign entries without a prospect ID.":""}`;
   if(plan.output==="count")return prefix;
   const names=new Map<string,number>();for(const d of rows)names.set(d.name.toLowerCase(),(names.get(d.name.toLowerCase())??0)+1);
   const selected=rows.slice(plan.offset,plan.offset+plan.limit);

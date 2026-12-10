@@ -17,12 +17,12 @@ Broad "How much have we raised?" uses progress with separate received and commit
 export function campaignDonorRequest(raw:string):CampaignDonorsPlan|null {
   if(raw.length>2000)return null;
   const q=raw.trim().replace(/[?!.]+$/,"").replace(/\s+/g," ");
-  const action="(?:given|donated|contributed|made (?:a |any )?(?:gift|gifts|donation|donations))";
-  const campaign="(?:the |our )?campaign";
+  const action="(?:given|gave|donated|contributed|made (?:a |any )?(?:gift|gifts|donation|donations))";
+  const campaign="(?:the |our |this )?campaign";
   const cash=`(?:${action} to ${campaign}|made (?:a |any )?campaign (?:gift|gifts|donation|donations))`;
   const pledge=`pledged(?: to ${campaign}| (?:a |any )?campaign (?:gift|gifts|commitment|commitments))`;
-  const count=new RegExp(`^(?:please )?how many donors (?:have |have already )?(${cash}|${pledge})(?: (?:and (?:list|show) their names))?$`,"i").exec(q);
-  const rows=new RegExp(`^(?:please )?(?:who (?:has |have )?|(?:which donors have |(?:list|show)(?: me)? (?:the )?donors who have ))(${cash}|${pledge})$`,"i").exec(q);
+  const count=new RegExp(`^(?:please )?how many (?:donors|people) (?:have |have already )?(${cash}|${pledge})(?: (?:and (?:list|show) their names))?$`,"i").exec(q);
+  const rows=new RegExp(`^(?:please )?(?:who (?:has |have )?|(?:which (?:donors|people) have |(?:list|show)(?: me)? (?:the )?(?:donors|people) who have ))(${cash}|${pledge})$`,"i").exec(q);
   const m=count??rows;
   if(!m)return null;
   return {operation:"campaignDonors",basis:/^pledged/i.test(m[1])?"pledged":"received",output:count?(/\band (?:list|show) their names$/i.test(q)?"both":"count"):"rows",offset:0,limit:25};
@@ -36,7 +36,7 @@ export function campaignGivingIntentProblem(plan:Plan,raw:string):string|null {
     "This asks for campaign donors, including campaign entries without a linked prospect record. A prospect-only count or pledge substitution would not answer it.";
   if(plan.operation==="campaignDonors")return "Please state an unqualified campaign donor count or names question. Additional conditions cannot be safely applied to the campaign ledger.";
   const q=raw.replace(/["“][^"”]*["”]|'[^']*'/g,"");
-  if(/\b(?:donors?|prospects?)\b.*\bassigned\b.*\bportfolios?\b/i.test(q) && !/\b(?:unassigned|not|no|without)\b/i.test(q)) {
+  if(/\b(?:donors?|prospects?)\b.*\bassigned\b.*\bportfolios?\b/i.test(q) && !/\b(?:unassigned|not|no|without|each|every|per)\b/i.test(q)) {
     if(plan.operation!=="query"||!plan.groups.some(g=>g.mode==="and"&&g.filters.some(f=>f.field==="assigned"&&f.op==="eq"&&f.value===true)))
       return "This asks for prospects with a current primary or secondary assignment, not all prospects or solicitor entries.";
   }
