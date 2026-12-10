@@ -52,10 +52,25 @@ function command(raw: string): Amendment | null {
   const amount=amendmentDollars(m[3]);
   return amount?{kind:"comparison",field:m[1]?targetField(m[1]):null,op:comparison(m[2]),amount,names:!!m[4]}:null;
 }
+/** Routing only. Remove bounded leading courtesy words, never substantive
+ * conditions or text inside a literal. The service still receives the complete
+ * ORIGINAL question for planning, deterministic guards and identical audit.
+ * This does not expand the amendment grammar or approve any executable plan. */
+export function standaloneRoutingCore(raw: string): string | null {
+  if (raw.length > 2000) return null;
+  let core = raw.trim();
+  core = core.replace(/^please\s+/i, "");
+  core = core.replace(/^(?:can|could|would|will)\s+you\s+(?:please\s+)?/i, "");
+  core = core.replace(/^tell\s+me\s+/i, "");
+  // Unknown scaffolding and repeated/compound prefixes fail the existing
+  // opening check below. No suffix, conjunction, number or negation is removed.
+  return core;
+}
 /** Only self-contained questions leave signed refinement mode. Pronouns and
  * additive/comparator fragments never silently discard the existing selection. */
 export function isStandaloneQuestion(raw: string): boolean {
-  const text=raw.trim();
+  const text=standaloneRoutingCore(raw);
+  if (text === null) return false;
   // A fully consumed campaign question may say "this campaign". Other
   // demonstratives, result sets and residual subsets are context, not a reset.
   if (campaignDonorRequest(text) || campaignProspectRequest(text) || assignedProspectRequest(text)) return true;

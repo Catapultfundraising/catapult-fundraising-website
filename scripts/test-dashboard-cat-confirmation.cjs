@@ -1,7 +1,7 @@
 // Fictional current owners + real auth/HTTP route; zero live network or data writes.
 const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict"),Module=require("node:module"),ts=require("typescript"),{createHmac}=require("node:crypto");
 for(const ext of [".ts",".tsx"])require.extensions[ext]=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2017,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,f);
-let reads=0,calls=[],reply=null,changed=false,ledger=[];
+let reads=0,calls=[],reply=null,auditReply=null,changed=false,ledger=[];
 const original=Module._load;
 Module._load=function(n,p,i){
  if(n==="server-only")return {};
@@ -18,7 +18,7 @@ Module._load=function(n,p,i){
 process.env.PORTAL_WRITE_SECRET="ZZTEST-confirmation-signing-material-only";
 process.env.ENGAGE_EMPLOYEE_ASSIST_URL="https://catapult-calling-fictional.vercel.app/api/employee-cat-assist";
 for(const c of ["JAG","CSNF","PVAS","WCBHC","BAQ","IMAS"]){process.env[c+"_DATA_PASSWORD"]="ZZTEST-"+c;process.env[c+"_DATA_AUTH_SECRET"]="ZZTEST-"+c+"-auth";}
-global.fetch=async(url,init)=>{const b=JSON.parse(init.body);calls.push(b);return {ok:true,text:async()=>JSON.stringify({text:b.mode==="plan"?JSON.stringify(reply):"ZZTEST Board training: orientation, practice and coaching."})}};
+global.fetch=async(url,init)=>{const b=JSON.parse(init.body);calls.push(b);return {ok:true,text:async()=>JSON.stringify({text:b.mode==="plan"?JSON.stringify(b.system.includes("INDEPENDENT SEMANTIC COMPLETENESS VERIFICATION") && auditReply ? auditReply : reply):"ZZTEST Board training: orientation, practice and coaching."})}};
 const {NextRequest}=require("next/server"),{dashboardAssistantRoute}=require("../lib/dashboard-cat/route.server.ts");
 const {answerDashboardQuestion}=require("../lib/dashboard-cat/service.server.ts");
 const {amendCarriedPlan,reviewCarriedPlan,freezeCarriedPlan,amendmentDollars}=require("../lib/dashboard-cat/followup.ts");
@@ -71,6 +71,43 @@ const post=async(route,c,body)=>{const r=await route.POST(request(c,body));store
  assert.equal(r.status,200);assert.ok(r.body.contextToken);assert.match(r.body.answer,/2 donors/);
  assert.deepEqual(calls.at(-1).messages,[user("how manybdonors gave more than $1k last year?")]);assert.doesNotMatch(JSON.stringify(calls.at(-1)),/PRIVATE OLD FACT/);
  const context=r.body.contextToken;
+ // Polite request envelopes cannot prevent supported complete questions from reaching semantic planning.
+ {const {isStandaloneQuestion}=require("../lib/dashboard-cat/followup.ts");
+  const cases=[
+   ["How many prospects have capacity over $500k?","Could you tell me how many prospects have capacity over $500k?",query()],
+   ["Show prospects in Boston","Can you show prospects in Boston?",query({output:"rows",fields:["name","city"],groups:[{mode:"and",filters:[{field:"city",op:"eq",value:"Boston"}]}]})],
+   ["Which prospects have unknown capacity?","Please tell me which prospects have unknown capacity?",query({output:"rows",fields:["name","capacityMin"],groups:[{mode:"and",filters:[{field:"capacityMin",op:"unknown"}]}]})]
+  ];
+  for(const [plain,polite,p] of cases){
+   assert.equal(isStandaloneQuestion(plain),true);assert.equal(isStandaloneQuestion(polite),true,polite);
+   for(const q of [plain,polite]){
+    reply=p;const n=reads,m=calls.length;
+    const x=await post(route,"jag",{messages:[user(q)],contextToken:context});
+    assert.ok(x.body.contextToken,q);assert.equal(x.body.proposal,undefined,q);assert.equal(reads,n+1,q);assert.equal(calls.length,m+2,q);
+    for(const call of calls.slice(m)){assert.deepEqual(call.messages,[user(q)],"original wording remains intact");assert.doesNotMatch(call.system,/PRIVATE OLD FACT/);}
+    const signed=verifyCatIntent(x.body.contextToken,"intent-context",{client:"jag",proof:await catAuthProof(request("jag",{messages:[user("x")]}),"jag"),nonce});
+    assert.deepEqual(signed,p,"new question does not inherit annual filters");
+   }
+  }
+  for(const q of ["Could you show those in Boston?","Could you show this portfolio?","Can you include people who gave exactly $100 too?","Please tell me which prospects from that list are in Boston?","Can you show prospects in the same set?"]){
+   assert.equal(isStandaloneQuestion(q),false,q);const n=reads,m=calls.length;
+   const x=await post(route,"jag",{messages:[user(q)],contextToken:context});
+   assert.match(x.body.answer,/clarify/i);assert.equal(reads,n);assert.equal(calls.length,m);
+  }
+  for(const q of ["Could you show prospects with net worth over $2m?","Can you list prospects in Boston who opted into email?"]){
+   reply=query();auditReply={operation:"unsupported",reason:"Requested net worth or consent is not a supported structured field."};
+   const n=reads;const x=await post(route,"jag",{messages:[user(q)],contextToken:context});
+   assert.match(x.body.answer,/clarify|No dashboard data query|Unsupported/i,q);assert.equal(reads,n,"rejected unsupported selection cannot read");
+  }
+  // Even a valid initial plan must stop when the independent auditor changes it.
+  reply=query();auditReply=query({groups:[]});const n=reads;
+  const x=await post(route,"jag",{messages:[user("Could you tell me how many prospects have capacity over $500k?")],contextToken:context});
+  assert.match(x.body.answer,/did not confirm/i);assert.equal(reads,n);auditReply=null;
+  const {standaloneRoutingCore}=require("../lib/dashboard-cat/followup.ts");
+  const literal='Show prospects with notes containing "Can you show those?\\n  only Active"';
+  assert.equal(standaloneRoutingCore("Could you please "+literal),literal,"literal bytes and suffix preserved");
+  assert.equal(standaloneRoutingCore("please ".repeat(400)),null,"transport bound is not bypassed");
+ }
  // A complete new data question in Follow-up mode starts a fresh verified lookup.
  // It must not inherit the previous annual metric or ask for a manual reset.
  // The complete collective assignment form compiles before planning: one audit call only.
