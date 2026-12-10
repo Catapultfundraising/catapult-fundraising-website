@@ -83,7 +83,7 @@ async function answerWithinDeadline(client: PortalClient, body: AssistantRequest
   const intentProblem = planIntentProblem(plan, planningMessages.map(m=>m.content));
   if (intentProblem) return { answer: `No dashboard data query was executed. Please clarify: ${intentProblem}`, limited: false };
   if (plan.operation !== "knowledge") {
-    const verifiedText = await complete(client, `${verificationPrompt(plan)}\n${clock.context}\nCurrent employee dashboard: ${client.toUpperCase()}. Current selectedRecordId: ${body.recordId ?? "none"}.\n${framing}`,
+    const verifiedText = await complete(client, `${verificationPrompt(plan, question)}\n${clock.context}\nCurrent employee dashboard: ${client.toUpperCase()}. Current selectedRecordId: ${body.recordId ?? "none"}.\n${framing}`,
       planningMessages, "plan", planningDeadline);
     const verified = verifiedText ? parsePlan(verifiedText) : null;
     if (!verified || Date.now() >= planningDeadline) return { answer: "CAT could not independently verify that this query includes every requested condition within its time budget. No dashboard data query was executed. Please simplify or use Reports.", limited: true };
