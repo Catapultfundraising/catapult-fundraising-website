@@ -230,7 +230,7 @@ const req=(messages,recordId)=>new NextRequest('https://fictional.test/api/jag-d
  assert.equal(other.status,200);assert.equal(reads,nOther);assert.equal(calls.length,cOther+2);
  reply=JSON.stringify(plan({groups:[group(f("assigned","eq",true))]}));nOther=reads;cOther=calls.length;
  other=await dashboardAssistantRoute("jag",async()=>true).POST(req([user("Which prospects are assigned to the committee?")]));
- assert.match((await other.json()).answer,/3 prospects/);assert.equal(reads,nOther+1);assert.equal(calls.length,cOther+2);
+ assert.match((await other.json()).answer,/3 prospects/);assert.equal(reads,nOther+1);assert.equal(calls.length,cOther+1,"complete collective form compiles: audit only");
  changed=true;x=await invokeNamed("Which prospects are assigned to ZZTEST Secondary?");assert.match(x.body.answer,/does not match an entry/);changed=false;
  fail=true;x=await invokeNamed(plainNamed);assert.equal(x.status,503);fail=false;
  hangVerifier=true;const noRead=reads;

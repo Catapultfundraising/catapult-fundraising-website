@@ -2,7 +2,7 @@ import { campaignDonorRequest, campaignProspectRequest } from "./campaign-giving
 import { renderCampaignDonors } from "./campaign-giving.server";
 import "server-only";
 import {answerDocuments} from "./documents-answer.server";
-import { renderSolicitors, unknownSolicitorProblem, namedPortfolioRequest, solicitorPlanProblem } from "./committee";
+import { renderSolicitors, unknownSolicitorProblem, namedPortfolioRequest, solicitorPlanProblem, assignedProspectRequest } from "./committee";
 import {documentIntentProblem} from "./documents";
 import { dashboardCoverage } from "./chart";
 import { parsePlan, PLANNER_SYSTEM, executePlan, renderPlan, planIntentProblem, verificationPrompt, identicalPlan, canonicalRelativePeriod } from "./semantic";
@@ -68,9 +68,10 @@ async function answerWithinDeadline(client: PortalClient, body: AssistantRequest
   const planningMessages=body.messages.filter(m=>m.role==="user").slice(-1);
   const framing = intentFraming(planningMessages);
   // Planning sees user intent only: no assistant prose, donor file, credentials or client selector.
-  const named = knowledgeOnly ? { kind: "other" as const } : namedPortfolioRequest(question);
+  const assigned = knowledgeOnly ? null : assignedProspectRequest(question);
+  const named = knowledgeOnly || assigned ? { kind: "other" as const } : namedPortfolioRequest(question);
   if (named.kind === "blocked") return {answer:`No dashboard data query was executed. Please clarify: ${named.reason}`,limited:false};
-  const campaign = knowledgeOnly ? null : campaignDonorRequest(question) ?? campaignProspectRequest(question);
+  const campaign = knowledgeOnly ? null : assigned ?? campaignDonorRequest(question) ?? campaignProspectRequest(question);
   const planned = campaign ? JSON.stringify(campaign) : named.kind === "supported" ? JSON.stringify(named.plan) : await complete(client, `${PLANNER_SYSTEM}\n${clock.context}\nCurrent employee dashboard: ${client.toUpperCase()}. Current selectedRecordId: ${body.recordId ?? "none"}.\n${framing}`,
     planningMessages, "plan", planningDeadline);
   const parsed = planned ? parsePlan(planned) : null;

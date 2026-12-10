@@ -1,3 +1,4 @@
+import { assignedProspectRequest } from "./committee";
 import { campaignDonorRequest, campaignProspectRequest, type CampaignDonorsPlan } from "./campaign-giving";
 import { selectionWords } from "./presentation";
 /** Bounded filter amendments, not a general natural-language query engine. No IO. */
@@ -57,7 +58,7 @@ export function isStandaloneQuestion(raw: string): boolean {
   const text=raw.trim();
   // A fully consumed campaign question may say "this campaign". Other
   // demonstratives, result sets and residual subsets are context, not a reset.
-  if (campaignDonorRequest(text) || campaignProspectRequest(text)) return true;
+  if (campaignDonorRequest(text) || campaignProspectRequest(text) || assignedProspectRequest(text)) return true;
   if (/\b(?:list|group|set|selection|results?|matches|subset|cohort|remaining|rest|others|left)\b/i.test(text.replace(/^(?:please\s+)?list\b/i,""))) return false;
   if (/\b(?:they|them|their|those|these|instead|also|too|same|previous|above|below|this|that|it|its|ones|former|latter|remaining)\b|\b(?:from|in|of)\s+(?:the\s+|our\s+)?(?:list|group|set|selection|results?)\b|\blast\s+(?:list|query|results?)\b/i.test(text)) return false;
   return /^(?:please\s+)?(?:how\s+(?:many|much)|who|which|what|list|show)\b/i.test(text) &&
