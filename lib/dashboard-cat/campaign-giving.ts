@@ -27,6 +27,16 @@ export function campaignDonorRequest(raw:string):CampaignDonorsPlan|null {
   if(!m)return null;
   return {operation:"campaignDonors",basis:/^pledged/i.test(m[1])?"pledged":"received",output:count?(/\band (?:list|show) their names$/i.test(q)?"both":"count"):"rows",offset:0,limit:25};
 }
+/** Complete explicit prospect forms share only the consumed language grammar,
+ * never the ledger operation or identity source. Qualifiers remain unconsumed. */
+export function campaignProspectRequest(raw:string):ReadPlan|null {
+  if(raw.length>2000 || !/\bprospects\b/i.test(raw))return null;
+  const request=campaignDonorRequest(raw.replace(/\b(?:linked )?prospects\b/gi,"donors"));
+  if(!request)return null;
+  return {operation:"query",scope:"all",output:request.output,fields:["name"],
+    groups:[{mode:"and",filters:[{field:request.basis==="pledged"?"campaignPledged":"campaignReceived",op:"gt",value:0}]}],
+    sort:[{field:"name",direction:"asc"}],offset:0,limit:25};
+}
 const requiredPositive=(p:ReadPlan,field:"campaignReceived"|"campaignPledged")=>p.groups.some(g=>g.mode==="and"&&g.filters.some(f=>f.field===field&&f.op==="gt"&&f.value===0));
 /** Denial fences only; unknown phrasing stays with planner + independent audit. */
 export function campaignGivingIntentProblem(plan:Plan,raw:string):string|null {

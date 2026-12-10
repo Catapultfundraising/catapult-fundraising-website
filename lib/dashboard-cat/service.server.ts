@@ -1,4 +1,4 @@
-import { campaignDonorRequest } from "./campaign-giving";
+import { campaignDonorRequest, campaignProspectRequest } from "./campaign-giving";
 import { renderCampaignDonors } from "./campaign-giving.server";
 import "server-only";
 import {answerDocuments} from "./documents-answer.server";
@@ -70,7 +70,7 @@ async function answerWithinDeadline(client: PortalClient, body: AssistantRequest
   // Planning sees user intent only: no assistant prose, donor file, credentials or client selector.
   const named = knowledgeOnly ? { kind: "other" as const } : namedPortfolioRequest(question);
   if (named.kind === "blocked") return {answer:`No dashboard data query was executed. Please clarify: ${named.reason}`,limited:false};
-  const campaign = knowledgeOnly ? null : campaignDonorRequest(question);
+  const campaign = knowledgeOnly ? null : campaignDonorRequest(question) ?? campaignProspectRequest(question);
   const planned = campaign ? JSON.stringify(campaign) : named.kind === "supported" ? JSON.stringify(named.plan) : await complete(client, `${PLANNER_SYSTEM}\n${clock.context}\nCurrent employee dashboard: ${client.toUpperCase()}. Current selectedRecordId: ${body.recordId ?? "none"}.\n${framing}`,
     planningMessages, "plan", planningDeadline);
   const parsed = planned ? parsePlan(planned) : null;
