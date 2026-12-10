@@ -53,6 +53,16 @@ const repeated=query({groups:[{mode:"and",filters:[{field:"capacityMin",op:"gt",
 assert.ok(amendCarriedPlan(repeated,"Capacity at least $500k instead").clarify);
 assert.ok(amendCarriedPlan({...query(),limit:26},"Who are they?").clarify,"names-only result is independently schema parsed");
 assert.ok(amendCarriedPlan(query({fields:["capacityMin"]}),"Who are they?").plan.fields.includes("name"));
+const datedQuery=query({groups:[{mode:"and",filters:[{field:"capacityMin",op:"gt",value:500000},{field:"last",op:"eq",value:"2025-03-01"}]}]});
+for(const text of ["Who are they?","Capacity at least $500k instead, and who are they?"]){
+ const amended=amendCarriedPlan(datedQuery,text);assert.ok(amended.plan,text);
+ assert.deepEqual(amended.plan.groups[0].filters[1],datedQuery.groups[0].filters[1],"signed date predicate unchanged");
+}
+{const {planIntentProblem}=require("../lib/dashboard-cat/semantic.ts");
+ const changedDate=query({groups:[{mode:"and",filters:[{field:"capacityMin",op:"gt",value:500000},{field:"last",op:"eq",value:"2025-03-02"}]}]});
+ assert.ok(planIntentProblem(changedDate,["Capacity over $500k"],datedQuery),"a different date cannot inherit trusted grounding");
+ assert.ok(planIntentProblem(datedQuery,["Capacity over $500k"]),"unsigned intent has no trusted baseline");
+}
 const jar={},clientName=c=>c[0].toUpperCase()+c.slice(1);
 async function auth(c){const m=require(`../lib/${c}-data-auth.ts`);return {name:m[`${c.toUpperCase()}_DATA_COOKIE`],value:await m[`${c}DataCookieValue`](),valid:m[`is${clientName(c)}DataAuthed`]};}
 const user=content=>({role:"user",content}),assistant=content=>({role:"assistant",content});
@@ -266,6 +276,23 @@ const post=async(route,c,body)=>{const r=await route.POST(request(c,body));store
   const n=reads,m=calls.length;
   x=await post(rt,c,{messages:[user("At least $500k instead, and who are they?")],contextToken:x.body.contextToken});assert.ok(x.body.proposal,c);assert.equal(reads,n);assert.equal(calls.length,m);
   x=await post(rt,c,{action:"confirm",proposalToken:x.body.proposal.token});assert.equal(x.status,200);assert.equal(reads,n+1);assert.equal(calls.length,m);assert.match(x.body.answer,/2 prospects/);
+ }
+ // Grounded dates survive signed names/numeric amendments through actual Confirm.
+ for(const c of ["jag","csnf","pvas","wcbhc","baq","imas"]){
+  const a=await auth(c);jar[c]=`${a.name}=${a.value}`;const rt=routeFor(c,a);reply=datedQuery;
+  let x=await post(rt,c,{messages:[user("How many prospects have capacity over $500k and last gift date of 2025-03-01?")]});
+  assert.ok(x.body.contextToken,c);
+  for(const text of ["Who are they?","Capacity at least $500k instead, and who are they?"]){
+   const n=reads,m=calls.length;
+   const proposal=await post(rt,c,{messages:[user(text)],contextToken:x.body.contextToken});
+   assert.ok(proposal.body.proposal,c+" "+text);assert.match(proposal.body.proposal.review,/2025-03-01/);
+   assert.equal(reads,n);assert.equal(calls.length,m);
+   const result=await post(rt,c,{action:"confirm",proposalToken:proposal.body.proposal.token});
+   assert.equal(result.status,200);assert.ok(result.body.contextToken,c);
+   assert.equal(reads,n+1);assert.equal(calls.length,m);
+   assert.match(result.body.answer,/ZZTEST Donor 3/);
+   assert.doesNotMatch(result.body.answer,/ZZTEST Donor 1/);
+  }
  }
  // Final auth denial returns no results/context even after an authorized read.
  let checks=0;const denied=dashboardAssistantRoute("jag",async req=>++checks===1&&await a.valid(req),(c,b)=>answerDashboardQuestion(c,b,50000,new Date("2026-11-30T20:00:00Z")));reply=query();

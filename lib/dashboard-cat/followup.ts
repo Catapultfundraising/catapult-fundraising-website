@@ -122,7 +122,9 @@ export function amendCarriedPlan(base: CarriedPlan, latest: string): {plan:Carri
   // eq(boundary). Ground its proven canonical comparison, never a model repair.
   const canonical=t.field==="periodThreshold"?`annual giving ${op==="gte"?"at least":op==="lte"?"at most":op==="gt"?"more than":op==="lt"?"less than":"exactly"} $${cmd.amount}`:
     `${({capacityMin:"capacity",lifetime:"lifetime giving",largest:"largest gift",campaignPledged:"campaign pledge",campaignReceived:"campaign cash received"} as Partial<Record<Field,string>>)[t.field]??t.field} ${op==="gte"?"at least":op==="lte"?"at most":op==="gt"?"more than":op==="lt"?"less than":"exactly"} $${cmd.amount}`;
-  const problem=planIntentProblem(parsed,[cmd.kind==="includeBoundary"?canonical:latest]);
+  // Only this whole-request numeric command can supply a signed baseline;
+  // dates cannot be introduced, changed or removed by its grammar.
+  const problem=planIntentProblem(parsed,[cmd.kind==="includeBoundary"?canonical:latest],base.operation==="campaignDonors"?undefined:base);
   if(problem)return {clarify:problem};
   return {plan:parsed,change:`${cmd.kind==="includeBoundary"?"Include the previously excluded exact boundary":"Change the comparison"} to ${op==="gte"?"at least":op==="lte"?"at most":op==="gt"?"more than":op==="lt"?"less than":"exactly"} ${usd(cmd.amount)}${cmd.names?" and include names":""}.`};
 }
