@@ -20,6 +20,17 @@ const f=(field,op,value)=>value===undefined?{field,op}:{field,op,value};const gr
 const parse=p=>parsePlan(JSON.stringify(p));
 assert.ok(parse(plan()));
 for(const p of [ {...plan(),client:'foreign'}, {...plan(),fields:['password']},{...plan(),groups:[group(f('capacityMin','contains','500'))]}, {...plan(),groups:[group(f('capacityMin','gte','500000'))]}, {...plan(),groups:[group(f('name','known','x'))]}, {...plan(),groups:[group(f('name','regex','.*'))]}, {...plan(),groups:[group(f('cptid','eq',-1))]}, {...plan(),sort:[{field:'notes',direction:'asc'}]}, {...plan(),limit:26}, {...plan(),offset:10001}, {...plan(),operation:'delete'}, {operation:'progress',fields:['name']}, {...plan(),operation:'details'}, {...plan(),fields:['name','name']}])assert.equal(parse(p),null,JSON.stringify(p));
+// Date is not an arbitrary text attribute: preserve unknown vs a fabricated zero.
+for(const value of ["gala","attended","2025-13","2025-02-30"])
+ assert.equal(parse(plan({groups:[group(f("last","contains",value))]})),null,"invalid date substring "+value);
+for(const value of ["2025","2025-02","2025-02-28"])
+ assert.ok(parse(plan({groups:[group(f("last","contains",value))]})),"valid ISO date fragment "+value);
+assert.equal(parse(plan({groups:[group(f("last","eq","gala"))]})),null);
+const lastDate=plan({groups:[group(f("last","eq","2026-01-01"))]});
+assert.ok(planIntentProblem(lastDate,["Which prospects attended the gala on January 1, 2026?"]),"event date is not a last-gift date");
+assert.equal(planIntentProblem(lastDate,["Which prospects have a last gift date of 2026-01-01?"]),null);
+assert.equal(planIntentProblem(plan({groups:[group(f("last","unknown"))]}),["Which prospects have an unknown last gift date?"]),null);
+assert.equal(planIntentProblem(plan({fields:["name","last"]}),["Show prospects and last gift dates"]),null);
 assert.equal(parsePlan('```json\n{}\n```'),null);assert.equal(parsePlan('null'),null);for(const weird of [{operation:{toString:"x"}},plan({scope:{toString:"x"}}),plan({groups:[{mode:{toString:"x"},filters:[]}]})])assert.equal(parse(weird),null);assert.equal(parsePlan('x'.repeat(6001)),null);
 assert.deepEqual(parse({operation:"solicitors"}),{operation:"solicitors"});
 // Regression: a natural campaign gift condition must never become every prospect
@@ -127,6 +138,24 @@ assert.match(planIntentProblem(plan({groups:[group(f("capacityMin","gte",500000)
 assert.equal(planIntentProblem(plan({groups:[group(f("capacityMin","gte",500000),f("lifetime","gt",1000000))]}),["Capacity at least $500k and lifetime giving over $1m"]),null);
 const req=(messages,recordId)=>new NextRequest('https://fictional.test/api/jag-data-assistant',{method:'POST',headers:{origin:'https://fictional.test','content-type':'application/json'},body:JSON.stringify({messages,recordId})});const user=content=>({role:'user',content}),assistant=content=>({role:'assistant',content});
 (async()=>{
+ for(const client of ["jag","csnf","pvas","wcbhc","baq","imas"]){
+  for(const p of [
+   plan({groups:[group(f("assigned","eq",true),f("last","contains","gala"))]}),
+   plan({groups:[group(f("assigned","eq",true),f("last","eq","2026-01-01"))]}),
+  ]){
+   reply=JSON.stringify(p);const n=reads,start=calls.length;
+   const r=await dashboardAssistantRoute(client,async()=>true).POST(req([user("What donors are assigned to portfolios and attended last night's gala?")]));
+   const a=await r.json();assert.equal(r.status,200);assert.equal(reads,n,"invalid last-date surrogate must not read");
+   assert.equal(calls.length,start+1,"deterministic parser/intent fence stops before audit");
+   assert.equal(a.contextToken,null);assert.doesNotMatch(a.answer,/0 prospects|Showing 0/);
+  }
+  reply=JSON.stringify(plan({groups:[group(f("last","eq","2026-01-01"))]}));
+  const n=reads,start=calls.length;
+  const r=await dashboardAssistantRoute(client,async()=>true).POST(req([user("Which prospects have a last gift date of 2026-01-01?")]));
+  assert.equal(r.status,200);assert.equal(reads,n+1);assert.equal(calls.length,start+2);
+ }
+ console.log("PASS date filters: arbitrary strings and event-date substitutions refuse before read/audit; all-six valid explicit last-gift date still reads.");
+
  {
  const plainNamed="Which prospects are assigned to ZZTEST Lead?";
  const canonical=namedPortfolioRequest(plainNamed).plan;

@@ -57,6 +57,14 @@ const keys = (v: Record<string, unknown>, required: string[], optional: string[]
 const field = (v: unknown): v is Field => typeof v === "string" && Object.hasOwnProperty.call(FIELDS, v);
 const oneOf = (v: unknown, allowed: string[]) => typeof v === "string" && allowed.includes(v);
 const integer = (v: unknown, min: number, max: number): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= min && v <= max;
+/** Last-gift dates are normalized by the report owner, not free text. */
+function validLastDateValue(op: string, value: string): boolean {
+    if (op === "eq")
+        return /^(?:\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4})$/.test(value) && reportDateKey(value) !== null;
+    if (op !== "contains" || !/^\d{4}(?:-\d{2}(?:-\d{2})?)?$/.test(value)) return false;
+    const complete = value.length === 4 ? value + "-01-01" : value.length === 7 ? value + "-01" : value;
+    return reportDateKey(complete) !== null;
+}
 export function parsePlan(text: string): Plan | null {
     if (text.length > 6000)
         return null;
@@ -129,6 +137,8 @@ export function parsePlan(text: string): Plan | null {
             if (typeof f.value === "number" && (!Number.isFinite(f.value) || f.value < 0 || f.value > Number.MAX_SAFE_INTEGER))
                 return null;
             if (f.field === "cptid" && (!integer(f.value, 1, 2147483647) || f.op !== "eq"))
+                return null;
+            if (f.field === "last" && (typeof f.value !== "string" || !validLastDateValue(String(f.op), f.value)))
                 return null;
         }
     }
@@ -253,7 +263,7 @@ function periodIntentProblem(plan: PeriodGivingPlan, latest: string, userTurns: 
 }
 
 /** Additional independent execution constraints where the planner lacks result state. */
-export function planIntentProblem(plan: Plan, userTurns: string[]): string | null {
+export function planIntentProblem(plan: Plan, userTurns: string[], trustedPriorPlan?: ReadPlan | PeriodGivingPlan): string | null {
     const latest = userTurns[userTurns.length - 1] ?? "";
     const givingProblem = campaignGivingIntentProblem(plan, latest);
     if (givingProblem) return givingProblem;
@@ -282,6 +292,15 @@ export function planIntentProblem(plan: Plan, userTurns: string[]): string | nul
             return "For another page, copy the exact numeric offset shown in the previous answer (for example, ‘show offset 5’). I cannot infer a next page from a display that may be text-truncated.";
     }
     const common: ReadPlan = plan.operation === "periodGiving" ? { operation:"query",scope:plan.scope,output:plan.output,fields:["name"],groups:plan.groups,sort:[],offset:plan.offset,limit:plan.limit } : plan;
+    // Initial model plans must name the actual last-gift attribute. An event
+    // date/attendance (or any other missing field) is not a last-gift filter.
+    // Signed numeric amendments cannot edit date predicates. Preserve ONLY the
+    // exact prior date predicates and their grouping, never model/history prose.
+    const dateShape = (p: ReadPlan | PeriodGivingPlan) => JSON.stringify(p.groups.map(g => ({ mode:g.mode, filters:g.filters.filter(f => f.field === "last") })));
+    const unchangedSignedDates = trustedPriorPlan !== undefined && dateShape(plan) === dateShape(trustedPriorPlan);
+    const lastGiftRequested = /\b(?:last|latest|most[\s-]+recent)\s+(?:(?:recorded|known)\s+)?(?:gifts?|donations?|contributions?)(?:\s+dates?)?\b|\b(?:last|latest|most[\s-]+recent)\s+(?:gave|donated|contributed)\b/i.test(metadata);
+    if (plan.groups.some(g => g.filters.some(f => f.field === "last")) && !unchangedSignedDates && !lastGiftRequested)
+        return "I cannot use a last-gift date to answer a condition about a different field, such as event attendance. Please clarify the condition; I have not run a dashboard data query.";
     const numericProblem = explicitComparisonProblem(common, latest, plan.operation !== "periodGiving");
     if (numericProblem) return numericProblem;
     if (plan.operation === "periodGiving") {
