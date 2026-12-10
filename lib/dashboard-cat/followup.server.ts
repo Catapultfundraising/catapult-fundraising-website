@@ -46,7 +46,7 @@ const bindingHash = (b:CatBinding) => hmac("browser-binding",JSON.stringify([b.c
 export function signCatIntent(purpose:Purpose,plan:CarriedPlan,b:CatBinding,now=Date.now()):{token:string;expiresAt:number}|null{
   if(!secret()||!validNonce(b.nonce)||!/^[a-f0-9]{64}$/.test(b.proof)||!Number.isSafeInteger(now)||now<0)return null;
   const valid=parsePlan(JSON.stringify(plan));
-  if(!isCarriedPlan(valid)||valid.scope==="selected"&&!b.recordId||valid.operation==="periodGiving"&&valid.period.year===null)return null;
+  if(!isCarriedPlan(valid)||("scope" in valid && valid.scope==="selected")&&!b.recordId||valid.operation==="periodGiving"&&valid.period.year===null)return null;
   const expiresAt=now+(purpose==="intent-context"?CAT_CONTEXT_TTL:CAT_PROPOSAL_TTL);
   const payload:Payload={v:1,purpose,issuedAt:now,expiresAt,client:b.client,recordId:b.recordId??null,binding:bindingHash(b),plan:valid};
   const raw=JSON.stringify(payload);
@@ -70,5 +70,5 @@ export function verifyCatIntent(token:string,purpose:Purpose,b:CatBinding,now=Da
     typeof v.issuedAt!=="number"||!Number.isSafeInteger(v.issuedAt)||typeof v.expiresAt!=="number"||!Number.isSafeInteger(v.expiresAt)||
     v.issuedAt>now||v.expiresAt<=now||v.expiresAt<=v.issuedAt||v.expiresAt-v.issuedAt>(purpose==="intent-context"?CAT_CONTEXT_TTL:CAT_PROPOSAL_TTL))return null;
   const plan=parsePlan(JSON.stringify(v.plan));
-  return isCarriedPlan(plan)&&!(plan.scope==="selected"&&!b.recordId)&&!(plan.operation==="periodGiving"&&plan.period.year===null)?plan:null;
+  return isCarriedPlan(plan)&&!(("scope" in plan && plan.scope==="selected")&&!b.recordId)&&!(plan.operation==="periodGiving"&&plan.period.year===null)?plan:null;
 }

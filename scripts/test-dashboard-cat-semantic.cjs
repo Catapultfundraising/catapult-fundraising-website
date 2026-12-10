@@ -22,6 +22,20 @@ assert.ok(parse(plan()));
 for(const p of [ {...plan(),client:'foreign'}, {...plan(),fields:['password']},{...plan(),groups:[group(f('capacityMin','contains','500'))]}, {...plan(),groups:[group(f('capacityMin','gte','500000'))]}, {...plan(),groups:[group(f('name','known','x'))]}, {...plan(),groups:[group(f('name','regex','.*'))]}, {...plan(),groups:[group(f('cptid','eq',-1))]}, {...plan(),sort:[{field:'notes',direction:'asc'}]}, {...plan(),limit:26}, {...plan(),offset:10001}, {...plan(),operation:'delete'}, {operation:'progress',fields:['name']}, {...plan(),operation:'details'}, {...plan(),fields:['name','name']}])assert.equal(parse(p),null,JSON.stringify(p));
 assert.equal(parsePlan('```json\n{}\n```'),null);assert.equal(parsePlan('null'),null);for(const weird of [{operation:{toString:"x"}},plan({scope:{toString:"x"}}),plan({groups:[{mode:{toString:"x"},filters:[]}]})])assert.equal(parse(weird),null);assert.equal(parsePlan('x'.repeat(6001)),null);
 assert.deepEqual(parse({operation:"solicitors"}),{operation:"solicitors"});
+// Regression: a natural campaign gift condition must never become every prospect
+// or a pledge-only predicate. These synthetic plans reproduce observed bad plans.
+const received=plan({output:"count",fields:["name","campaignReceived"],groups:[group(f("campaignReceived","gt",0))]});
+const pledged=plan({output:"count",fields:["name","campaignPledged"],groups:[group(f("campaignPledged","gt",0))]});
+for(const q of ["How many prospects have made a gift to the campaign?","Which prospects have given to the campaign?"]){
+ assert.ok(planIntentProblem(plan(),[q]),q+" must not omit giving");
+ assert.ok(planIntentProblem(pledged,[q]),q+" must not substitute commitments");
+ assert.equal(planIntentProblem(received,[q]),null,q);
+}
+assert.equal(planIntentProblem(pledged,["Which prospects have pledged to the campaign?"]),null);
+assert.ok(planIntentProblem(received,["Which prospects have pledged to the campaign?"]));
+assert.ok(planIntentProblem(plan(),["What donors are assigned to portfolios?"]));
+assert.equal(planIntentProblem(plan({groups:[group(f("assigned","eq",true))]}),["What donors are assigned to portfolios?"]),null);
+
 for(const extra of [{client:"pvas"},{sql:"select 1"},{groups:[]},{fields:["name"]},{offset:0},{limit:25},{reason:"all"}])
  assert.equal(parse({operation:"solicitors",...extra}),null);
 for(const contract of [PLANNER_SYSTEM,verificationPrompt({operation:"solicitors"})])assert.ok(contract.includes(COMMITTEE_CONTRACT));

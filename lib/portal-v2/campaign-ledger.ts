@@ -11,6 +11,10 @@ export function campaignLedger(snapshot: unknown): PortalGift[] {
     throw new Error("Incomplete exact campaign amounts");
   return gifts;
 }
+/** Native Campaign Gifts identity. A display name is not an identified donor key. */
+export function campaignDonorIdentity(g: Pick<PortalGift, "cptid" | "donor_name">): string {
+  return g.cptid ? `c${g.cptid}` : `n${g.donor_name.trim().toLowerCase()}`;
+}
 export function campaignGiftSource(g: PortalGift): string {
   if (g._nativeGift) return g._nativeGift.representation === "admitted-event" ? "Recorded gift" :
     g._nativeGift.source.system === "website_db" ? "Client database" : "Portal entry";

@@ -1,3 +1,4 @@
+import { campaignGivingIntentProblem, CAMPAIGN_GIVING_CONTRACT, type CampaignDonorsPlan } from "./campaign-giving";
 import { selectionWords, displayMoney } from "./presentation";
 import { COMMITTEE_CONTRACT, committeeIntentProblem } from "./committee";
 /** Read-only semantic contract. Model text is untrusted; no query/code execution. */
@@ -45,7 +46,7 @@ export type PeriodGivingPlan = {
     offset: number;
     limit: number;
 };
-export type Plan = ReadPlan | PeriodGivingPlan | DocumentPlan | {
+export type Plan = ReadPlan | PeriodGivingPlan | CampaignDonorsPlan | DocumentPlan | {
     operation: "progress" | "coverage" | "knowledge" | "solicitors";
 } | {
     operation: "clarify" | "unsupported";
@@ -68,6 +69,9 @@ export function parsePlan(text: string): Plan | null {
     }
     if (!object(v))
         return null;
+    if(v.operation === "campaignDonors") return keys(v,["operation","basis","output","offset","limit"]) &&
+        oneOf(v.basis,["received","pledged"]) && oneOf(v.output,["count","rows","both"]) &&
+        integer(v.offset,0,10000) && integer(v.limit,1,25) ? v as CampaignDonorsPlan : null;
     if(v.operation==="documents")return documentPlan(v)?v:null;
     if (v.operation === "periodGiving") {
         if (!keys(v, ["operation","scope","period","threshold","output","groups","sort","offset","limit"]) ||
@@ -251,6 +255,8 @@ function periodIntentProblem(plan: PeriodGivingPlan, latest: string, userTurns: 
 /** Additional independent execution constraints where the planner lacks result state. */
 export function planIntentProblem(plan: Plan, userTurns: string[]): string | null {
     const latest = userTurns[userTurns.length - 1] ?? "";
+    const givingProblem = campaignGivingIntentProblem(plan, latest);
+    if (givingProblem) return givingProblem;
     const committeeProblem = committeeIntentProblem(plan, latest);
     if (committeeProblem) return committeeProblem;
     const metadata = withoutQuotedLiterals(latest);
@@ -310,6 +316,7 @@ INTERPRETATION ORDER: first classify ONLY the active latest request. A standalon
 ${PERIOD_CONTRACT}
 
 ${COMMITTEE_CONTRACT}
+${CAMPAIGN_GIVING_CONTRACT}
 
 Never switch clients. A request for another campaign/client is unsupported: ask the user to open that dashboard. Never answer current-client data as if it belonged to another client.
 Every query/details object MUST have ALL EIGHT keys exactly: operation,scope,output,fields,groups,sort,offset,limit. No key may be omitted even for counts. No other keys allowed.
@@ -355,6 +362,7 @@ ${PERIOD_CONTRACT}
 ${DOCUMENT_ROUTING_CONTRACT}
 
 ${COMMITTEE_CONTRACT}
+${CAMPAIGN_GIVING_CONTRACT}
 
 CRITICAL AGGREGATE SCOPE: progress and coverage have NO filters or per-prospect selection in their contract. They compute whole-campaign saved totals/coverage ONLY. Coverage already lists prospects at EVERY saved gift level. Asking coverage by gift level, by level, or grouped by gift level is this native all-level presentation and is VALID coverage, not a restriction. A request for only one level or only a status/solicitor/city/subset is a restriction and remains unsupported. If user asks campaign totals or coverage restricted to any status, solicitor, city, assignment, capacity or subset, progress/coverage is NOT a valid plan: return unsupported. Do NOT ignore a qualifier because the question also says campaign total. Detail campaignPledged/campaignReceived are record face value and cash only; no summation/outstanding arithmetic.
 

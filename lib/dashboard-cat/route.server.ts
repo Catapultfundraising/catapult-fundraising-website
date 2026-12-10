@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type { PortalClient } from "@/lib/portal-v2/clients";
 import { boundedJson, parseAssistantRequest, type AssistantRequest, type CatRequest } from "./protocol";
 import { answerDashboardQuestion, executeDashboardPlan, type ServerAnswer } from "./service.server";
-import { amendCarriedPlan, isAmendmentText, reviewCarriedPlan } from "./followup";
+import { amendCarriedPlan, isAmendmentText, isStandaloneQuestion, reviewCarriedPlan } from "./followup";
 import { CAT_NONCE_COOKIE, catAuthProof, newCatNonce, requestCatNonce, signCatIntent, verifyCatIntent, type CatBinding } from "./followup.server";
 
 export function dashboardAssistantRoute(
@@ -50,7 +50,8 @@ export function dashboardAssistantRoute(
         }else{
           // Preserve independent feature/fundraising help in Follow-up mode.
           // Invalid comparator/extra-clause/literal commands refuse deterministically.
-          if(/^(?:how\b(?!\s*many)|where\b|what\s+(?:should|are\s+(?:best|good))\b|help\b)/i.test(latest))
+          if(isStandaloneQuestion(latest)) reply=await answer(client,{messages:[{role:"user",content:latest}],...(body.recordId?{recordId:body.recordId}:{})});
+          else if(/^(?:how\b(?!\s*many)|where\b|what\s+(?:should|are\s+(?:best|good))\b|help\b)/i.test(latest))
             reply=await answerDashboardQuestion(client,body,50_000,new Date(),true);
           else reply={answer:`Please clarify: ${amended.clarify}`,limited:false};
         }

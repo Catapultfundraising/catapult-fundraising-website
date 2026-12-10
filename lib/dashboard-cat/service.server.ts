@@ -1,3 +1,5 @@
+import { campaignDonorRequest } from "./campaign-giving";
+import { renderCampaignDonors } from "./campaign-giving.server";
 import "server-only";
 import {answerDocuments} from "./documents-answer.server";
 import { renderSolicitors, unknownSolicitorProblem, namedPortfolioRequest, solicitorPlanProblem } from "./committee";
@@ -68,7 +70,8 @@ async function answerWithinDeadline(client: PortalClient, body: AssistantRequest
   // Planning sees user intent only: no assistant prose, donor file, credentials or client selector.
   const named = knowledgeOnly ? { kind: "other" as const } : namedPortfolioRequest(question);
   if (named.kind === "blocked") return {answer:`No dashboard data query was executed. Please clarify: ${named.reason}`,limited:false};
-  const planned = named.kind === "supported" ? JSON.stringify(named.plan) : await complete(client, `${PLANNER_SYSTEM}\n${clock.context}\nCurrent employee dashboard: ${client.toUpperCase()}. Current selectedRecordId: ${body.recordId ?? "none"}.\n${framing}`,
+  const campaign = knowledgeOnly ? null : campaignDonorRequest(question);
+  const planned = campaign ? JSON.stringify(campaign) : named.kind === "supported" ? JSON.stringify(named.plan) : await complete(client, `${PLANNER_SYSTEM}\n${clock.context}\nCurrent employee dashboard: ${client.toUpperCase()}. Current selectedRecordId: ${body.recordId ?? "none"}.\n${framing}`,
     planningMessages, "plan", planningDeadline);
   const parsed = planned ? parsePlan(planned) : null;
   const plan = parsed ? canonicalRelativePeriod(parsed, question, clock) : null;
@@ -107,6 +110,10 @@ export async function executeDashboardPlan(client:PortalClient,plan:CarriedPlan|
   finally{if(timer)clearTimeout(timer);}
 }
 async function executeCurrentPlan(client:PortalClient,plan:CarriedPlan|{operation:"progress"|"coverage"},recordId:number|undefined,clock:ReturnType<typeof trustedPeriodClock>,question?:string):Promise<ServerAnswer>{
+  if (plan.operation === "campaignDonors") {
+    const view=await readCurrentDashboardExportView(client);
+    return {answer:renderCampaignDonors(plan,view.state.gifts),limited:false,verifiedIntent:plan};
+  }
   if (plan.operation === "periodGiving") {
     const view = await readCurrentDashboardExportView(client);
     const solicitorProblem = solicitorPlanProblem(plan,view.projection.index);
