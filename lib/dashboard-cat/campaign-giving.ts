@@ -6,6 +6,7 @@ export type CampaignDonorsPlan = {
   output:"count"|"rows"|"both"; offset:number; limit:number;
 };
 export const CAMPAIGN_GIVING_CONTRACT = `CURRENT CAMPAIGN GIVING:
+Unqualified short donor-giving questions such as "Who's given?", "Who has given?", "Who gave?", "Which donors have given?" and "How many donors have given?" mean the CURRENT CAMPAIGN cash-received donor ledger on this campaign dashboard. The deterministic answer must explicitly say campaign donors and cash received, never imply lifetime/all-history giving. A contraction who's means who has only in this giving request. Explicit period, lifetime, named, amount, status, city, assignment, negation or dependent-selection qualifiers must never be dropped; this default applies only to a complete unqualified question.
 Natural "given to the campaign", "made a campaign gift", "donated/contributed to the campaign" means CASH RECEIVED, not pledge commitments and not all prospects. Explicit "pledged" means pledge face value. A positive giving existence condition is >0, not known/not-null or >=0. Keep all other requested conditions or clarify.
 Unqualified campaign DONOR count/list (including "Who has made a campaign gift?") uses ONLY {"operation":"campaignDonors","basis":"received","output":"count","offset":0,"limit":25}; use output rows for who/list, both for count+names; explicit pledged uses basis pledged. This operation counts positive net ledger totals by native Campaign Gifts identity (CPTID, otherwise normalized donor name), including entries without a linked prospect. Exact five keys; no scope/groups/fields/sort. It supports ONLY a complete unqualified campaign count/list. Restricted/named/annual/amount/status/assignment/city ledger selections must clarify or be unsupported, never drop a qualifier. No donor rows are supplied to AI.
 Explicit PROSPECT count/list uses query on the live prospect set: campaignReceived gt0 for given/made a gift; campaignPledged gt0 for pledged, in an AND group. These are linked prospect matches, not a whole-campaign donor total. Never substitute campaign donors for prospects or vice versa.
@@ -16,16 +17,21 @@ Broad "How much have we raised?" uses progress with separate received and commit
  * consumption. The independent auditor must still approve the original text. */
 export function campaignDonorRequest(raw:string):CampaignDonorsPlan|null {
   if(raw.length>2000)return null;
-  const q=raw.trim().replace(/[?!.]+$/,"").replace(/\s+/g," ");
+  const q=raw.trim().replace(/[?!.]+$/,"").replace(/\s+/g," ").replace(/^(please )?who['’]s /i, "$1who has ");
   const action="(?:given|gave|donated|contributed|made (?:a |any )?(?:gift|gifts|donation|donations))";
   const campaign="(?:the |our |this )?campaign";
   const cash=`(?:${action} to ${campaign}|made (?:a |any )?campaign (?:gift|gifts|donation|donations))`;
   const pledge=`pledged(?: to ${campaign}| (?:a |any )?campaign (?:gift|gifts|commitment|commitments))`;
   const count=new RegExp(`^(?:please )?how many (?:donors|people) (?:have |have already )?(${cash}|${pledge})(?: (?:and (?:list|show) their names))?$`,"i").exec(q);
   const rows=new RegExp(`^(?:please )?(?:who (?:has |have )?|(?:which (?:donors|people) have |(?:list|show)(?: me)? (?:the )?(?:donors|people) who have ))(${cash}|${pledge})$`,"i").exec(q);
-  const m=count??rows;
+  // Bare giving is a campaign-dashboard default, not an inferred historical
+  // period or a partial match. Every qualifier remains outside this grammar.
+  const shortCount=new RegExp(`^(?:please )?how many (?:donors|people) (?:have )?(${action})(?: and (?:list|show) their names)?$`,"i").exec(q);
+  const shortRows=new RegExp(`^(?:please )?(?:who (?:has |have )?|which (?:donors|people) (?:have )?|(?:list|show)(?: me)? (?:the )?(?:donors|people) who (?:have )?)(${action})$`,"i").exec(q);
+  const countMatch=count??shortCount;
+  const m=countMatch??rows??shortRows;
   if(!m)return null;
-  return {operation:"campaignDonors",basis:/^pledged/i.test(m[1])?"pledged":"received",output:count?(/\band (?:list|show) their names$/i.test(q)?"both":"count"):"rows",offset:0,limit:25};
+  return {operation:"campaignDonors",basis:/^pledged/i.test(m[1])?"pledged":"received",output:countMatch?(/\band (?:list|show) their names$/i.test(q)?"both":"count"):"rows",offset:0,limit:25};
 }
 /** Complete explicit prospect forms share only the consumed language grammar,
  * never the ledger operation or identity source. Qualifiers remain unconsumed. */
