@@ -108,6 +108,10 @@ export function solicitorPlanProblem(plan: Plan, index: readonly PortfolioAskRow
 }
 
 export function unknownSolicitorProblem(question: string, index: readonly PortfolioAskRow[]): string | null {
+  // Use the SAME complete-input interpretation as initial dispatch. "A
+  // portfolio" is collective, not a saved solicitor label. Extra qualifiers
+  // do not match this compiler and still face the exact-name guard below.
+  if (assignedProspectRequest(question)) return null;
   const named = namedAssignment(question);
   if (!named || /^(?:the |our )?(?:campaign committee|committee|solicitors?)$/i.test(named[1])) return null;
   return portfolioModel(index, portfolioAsk).solicitors.some(name => same(name, named[1])) ? null :
