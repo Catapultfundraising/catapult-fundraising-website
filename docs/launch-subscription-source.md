@@ -1,9 +1,13 @@
 # Launch subscription lifecycle source candidate
 
-This is unpublished TEST-only source. It does not install approval, billing,
-hosting, storage or provider resources. Both `reviewedSubscriptionApproval()`
-and `reviewedEntitlementPolicy()` return literal `null`. There is no runtime
-installer. Existing unbilled campaigns retain their current behavior.
+This is default-off TEST-only source. It does not install approval, billing,
+hosting, storage or provider resources. The strict server-only package readers
+and separate finite rollout contract are documented in
+[`launch-authority-bridge.md`](./launch-authority-bridge.md). Missing authority
+refuses; existing unrelated unbilled campaigns retain their current behavior.
+The exact sandbox preparation package and remaining gates are in
+[`launch-stripe-sandbox.md`](./launch-stripe-sandbox.md). Training is not
+purchasable through the installed setup-only authority.
 
 ## Commercial terms and scope
 

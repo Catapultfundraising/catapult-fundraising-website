@@ -1,6 +1,8 @@
+import { launchFailureSignal } from "./failure-signal";
 import { NextResponse } from "next/server";
 import { AccessError, accessStatus } from "./access-model";
 export function accessFailure(e: unknown) {
+ if(accessStatus(e)>=500)launchFailureSignal("website");
  return NextResponse.json({error:e instanceof AccessError?e.message:"Campaign service unavailable. Reload before retrying.",code:e instanceof AccessError?e.code:"unavailable"},{status:accessStatus(e),headers:{"cache-control":"no-store"}});
 }
 export function sameOriginJson(req: Request) {

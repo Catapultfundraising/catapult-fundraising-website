@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { authorizeCampaignDownload } from "@/lib/campaign-platform/client-access";
+import { CampaignHostingControls } from "@/components/campaign-hosting-controls";
 import { isolatedWebsitePreview, validAddressPreference, type WebsiteAddressRequest, type WebsiteRehearsal } from "@/lib/campaign-platform/website-lifecycle";
 type Snapshot = { id: string; sha256: string; sourceDigest: string; bytes: number; reviewedBy: string; reviewedAt: number; sourceCurrent: boolean; withdrawal: null | { by: string; at: number; reason: string } };
 type History = { revision: number; snapshots: Snapshot[]; addresses: Omit<WebsiteAddressRequest, "requestId">[];
@@ -10,11 +11,11 @@ type Props = { campaignId?: string; ownerTenant?: string; administrator?: boolea
 const button = "rounded-md border border-[rgb(var(--navy))] px-3 py-2 text-sm font-semibold disabled:opacity-40";
 const input = "mt-1 block w-full min-w-0 max-w-full rounded-md border border-[rgb(var(--line))] bg-white p-2 text-sm";
 const requestId = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), n => n.toString(16).padStart(2, "0")).join("");
-/** All operations are private account records. No runtime publish operation is installed. */
+/** Private review/rehearsal owner, followed by separately gated public controls. */
 export function CampaignWebsiteLifecycle(props: Props) {
   const { campaignId, ownerTenant, administrator, source } = props;
   const [history, setHistory] = useState<History | null>(null), [preview, setPreview] = useState<Preview | null>(null);
-  const [busy, setBusy] = useState(false), [message, setMessage] = useState("Load saved history to begin. Nothing here makes a website public.");
+  const [busy, setBusy] = useState(false), [message, setMessage] = useState("Load saved private history to begin. Public hosting is controlled separately below.");
   const [kind, setKind] = useState<WebsiteAddressRequest["kind"]>("catapult-managed"), [value, setValue] = useState("");
   const [address, setAddress] = useState(""), [snapshot, setSnapshot] = useState(""), [reason, setReason] = useState("");
   const [confirmed, setConfirmed] = useState(false), [rehearsalConfirmed, setRehearsalConfirmed] = useState(false);
@@ -88,10 +89,10 @@ export function CampaignWebsiteLifecycle(props: Props) {
       }
     } finally { if (current()) setBusy(false); }
   }
-  if (!permitted) return <section className="my-5 rounded-md border border-[rgb(var(--line))] p-4 text-sm"><h3 className="font-semibold">Website review &amp; publication</h3><p>Campaign administrators can review saved pages and prepare private publication rehearsals after signing in. Public hosting is not activated.</p></section>;
+  if (!permitted) return <section className="my-5 rounded-md border border-[rgb(var(--line))] p-4 text-sm"><h3 className="font-semibold">Website review &amp; publication</h3><p>Campaign administrators can review saved pages and prepare private publication rehearsals after signing in. Public publishing uses separately approved hosting controls.</p></section>;
   return <section aria-label="Private website lifecycle" className="my-5 min-w-0 space-y-4 rounded-md border border-[rgb(var(--line))] bg-[rgb(var(--paper))] p-4">
     <h3 className="font-display text-xl">Website review &amp; private publish rehearsal</h3>
-    <p className="rounded-md border border-[rgb(var(--line))] bg-[rgb(var(--ground))] p-3 text-sm"><strong>NOT PUBLIC · Hosting runtime off.</strong> This rehearsal saves private account records only. It does not purchase hosting, verify an address, reserve a name, change DNS or make any page publicly available. Both Catapult-managed addresses and client-owned domains are planned options.</p>
+    <p className="rounded-md border border-[rgb(var(--line))] bg-[rgb(var(--ground))] p-3 text-sm"><strong>NOT PUBLIC · Private review controls.</strong> This rehearsal saves private account records only. It does not purchase hosting, verify an address, reserve a name, change DNS or make any page publicly available. Separately approved public hosting controls are below.</p>
     <p role="status" className="text-sm">{message}</p>
     <button type="button" className={button} disabled={busy} onClick={() => void run({ op: "list" })}>Load / reload website history</button>
     {pending.current && <div className="space-y-2 text-sm"><p>Keep the original request identity while reconciling an unconfirmed outcome. Reload history first. A retry never changes its content and can refuse if the source, access or history changed.</p><button type="button" className={button} disabled={busy || pending.current.source !== source} onClick={() => void run({}, true)}>Retry exact unconfirmed request</button>{history && <button type="button" className={`${button} ml-2`} disabled={busy} onClick={() => { if (window.confirm("Confirm you reviewed saved history and reconciled the unconfirmed private operation. This only discards the local retry; it does not cancel, undo or delete any saved record.")) { pending.current = null; setMessage("Local retry cleared after your review. Saved history is unchanged; no operation was repeated or undone."); } }}>Clear local retry after reconciliation</button>}</div>}
@@ -133,5 +134,6 @@ export function CampaignWebsiteLifecycle(props: Props) {
         {history.rehearsals.map(r => <p key={r.id} className="break-words text-sm">Private rehearsal {r.id} · review {r.snapshotId} · {r.withdrawn ? "closed by private review withdrawal" : !r.sourceCurrent ? "source changed; not current" : "recorded privately"} · NOT PUBLIC</p>)}
       </div>
     </>}
+    <CampaignHostingControls {...props} snapshots={history?.snapshots ?? []} />
   </section>;
 }

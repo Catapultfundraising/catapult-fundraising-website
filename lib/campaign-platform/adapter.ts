@@ -1,3 +1,4 @@
+import { contactRestrictions } from "./contact-preferences";
 // Tenant adapter: turns one client's TenantRecord into the Donor[] shape the shared dashboard components read.
 // Pure and tenant-local: it only ever sees the record it is given. Manual edits and notes are layered on top and always win.
 import type { Donor, Gift, Pledge, Stage } from "@/lib/demo-dashboard/data";
@@ -28,6 +29,7 @@ export function tenantToDonors(t: TenantRecord): Donor[] {
       pledge = { amount, date: first, years: 1, payments };
     }
     const p = c.profile ?? {};
+    const contact = contactRestrictions(p.dnc, c.excluded, p.deceased);
     const open = !c.excluded && caps.get(c.name);
     const defaultAsk = open && !pledge ? open.capacity : 0;
     const opportunity = campaignOpportunity(t, cptid);
@@ -35,6 +37,8 @@ export function tenantToDonors(t: TenantRecord): Donor[] {
       opportunity && !opportunity.additional && opportunity.reviewed ? 0 : e.ask ?? defaultAsk;
     const stage = (STAGES as readonly string[]).includes(e.stage ?? "") ? (e.stage as Stage) : pledge ? "Pledged" : "Identified";
     const flags: string[] = [];
+    if (contact.blocked.length) flags.push(`Contact: do not ${contact.blocked.join(", ")}`);
+    if (contact.review) flags.push("Contact: preferences need staff review before outreach");
     if (c.ds?.source === "sample") flags.push("Fictitious sample rating · not screened or approved");
     if (!p.email) flags.push("Missing email");
     if (c.excluded) flags.push(c.excluded);
@@ -44,7 +48,7 @@ export function tenantToDonors(t: TenantRecord): Donor[] {
     const capacity = c.ds?.capacity ?? 0;
     return {
       cptid, name: c.name, type: /foundation|trust|fund\b/i.test(c.name) ? "Foundation" : /\b(inc|llc|corp|company|bank)\b/i.test(c.name) ? "Corporation" : "Individual",
-      city: [p.city, c.state].filter(Boolean).join(", "), email: p.email ?? "", phone: p.homePhone || p.cell || "",
+      city: [p.city, c.state].filter(Boolean).join(", "), email: contact.blocked.includes("email") ? "" : p.email ?? "", phone: contact.blocked.includes("call") ? "" : p.homePhone || p.cell || "",
       stage, solicitor: e.solicitor ?? "", solicitor2: e.solicitor2 ?? "", capacity, capacityLabel: capLabel(capacity),
       rating: c.ds?.source === "sample" ? "Sample · not screened" : c.ds ? `${RATING_NAMES[c.ds.rating] ?? c.ds.rating}` : "Not rated", ask: c.excluded ? 0 : ask,
       additionalAsk: opportunity?.additional && opportunity.accepted || undefined,

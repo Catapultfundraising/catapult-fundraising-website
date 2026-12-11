@@ -10,6 +10,7 @@ const file=path.join(process.cwd(),"components/campaign-website-lifecycle.tsx"),
 const compile=f=>ts.transpileModule(fs.readFileSync(f,"utf8"),{fileName:f,compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2017,esModuleInterop:true}}).outputText;
 const helperFile=path.join(process.cwd(),"lib/campaign-platform/website-lifecycle.ts"),helper=new Module(helperFile,module);helper.filename=helperFile;helper.paths=module.paths;helper._compile(compile(helperFile),helperFile);
 m.require=function(n){
+ if(n.endsWith("/campaign-hosting-controls"))return {CampaignHostingControls:()=>null}; // Independently rendered in test-launch-hosting-controls.cjs.
  if(n.endsWith("/client-access"))return {authorizeCampaignDownload:async()=>{guardChecks++;return async()=>{guardChecks++}}};
  if(n.endsWith("/website-lifecycle"))return helper.exports;
  return Module.prototype.require.call(this,n);

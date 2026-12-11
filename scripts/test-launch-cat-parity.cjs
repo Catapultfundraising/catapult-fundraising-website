@@ -103,7 +103,7 @@ test("stream bound ignores Content-Length and rejects invalid UTF-8/JSON",async(
 
 test("actual route validates envelope, uses exact actor/ref and rechecks after saved projection await before deterministic response",async()=>{
  let deny=false,checks=0,gets=0;
- store={getCampaign:async(s,id,owner)=>{gets++;assert.equal(s,session);assert.equal(id,tenant.id);assert.equal(owner,"tenant-owner");return tenant;},access:async(s,cmd)=>{checks++;assert.deepEqual(cmd,{op:"check",ref:{id:tenant.id,tenantId:"tenant-owner"}});if(deny)throw new AccessError("denied","Access removed");}};
+ store={getCampaign:async(s,id,owner)=>{gets++;assert.equal(s,session);assert.equal(id,tenant.id);assert.equal(owner,"tenant-owner");return tenant;},access:async(s,cmd)=>{checks++;assert.deepEqual(cmd,{op:"check",ref:{id:tenant.id,tenantId:"tenant-owner"},operation:"service"});if(deny)throw new AccessError("denied","Access removed");}};
  const a0=ai,k0=knowledge;
  for(const q of ["Who are our solicitors?","Which prospects are assigned to Alex Example?","Which prospects are assigned to Nobody Example?","Who is on our campaign committee in Boston?","Who are the prospects at the $250,000 level?"]){
   const r=await POST(req(body(q)));assert.equal(r.status,200);assert.equal(r.headers.get("cache-control"),"no-store");assert.equal((await r.json()).limited,false);

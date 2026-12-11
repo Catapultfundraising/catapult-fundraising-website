@@ -5,7 +5,7 @@ import { formatDollars } from "@/lib/gift-chart";
 import type { CampaignScreening, ScreeningManifest } from "@/lib/campaign-platform/screening-model";
 type PublicRequest=Omit<ScreeningManifest,"claim"|"previousDs">&{leaseUntil:number|null};
 type BulkView=Awaited<ReturnType<CampaignScreening["bulkList"]>>&{runtimeActivated:boolean};
-/** Internal staff workflow; no provider is configured in this preview release. */
+/** Internal staff workflow; provider operations require a server-only activation. */
 export function CampaignScreeningPanel({campaign,onDenied,onReviewed}:{
  campaign:TenantRecord;onDenied:()=>void;onReviewed:()=>void;
 }){
@@ -30,7 +30,7 @@ export function CampaignScreeningPanel({campaign,onDenied,onReviewed}:{
    const result=await call(command);if(!live()||result===null)return;
    if(String(command.op).startsWith("bulk")){
     const view=command.op==="bulkList"?result:await call({op:"bulkList"});if(!live()||view===null)return;
-    setBulk(view);setMessage(command.op==="bulkConsent"?"Exact excess quantity approved and saved. No customer charge or provider request was made.":"Saved whole-file screening plan loaded. Runtime is not activated; no automatic execution is installed.");
+    setBulk(view);setMessage(command.op==="bulkConsent"?"Exact excess quantity approved and saved. No customer charge or provider request was made.":view.runtimeActivated?"Saved whole-file plan loaded. Resume permits the approved server runner to advance it. Reload this plan to check saved progress.":"Saved whole-file screening plan loaded. Runtime is not activated; no automatic execution is installed.");
     return;
    }
    if(command.op==="review"){onReviewed();if(!live())return;}
@@ -41,7 +41,7 @@ export function CampaignScreeningPanel({campaign,onDenied,onReviewed}:{
  }
  if(!campaign.access||campaign.access.role==="viewer")return null;
  return <details className="mx-auto max-w-7xl px-6 py-3">
-  <summary className="cursor-pointer text-sm font-semibold">DonorSearch screening (not activated)</summary>
+  <summary className="cursor-pointer text-sm font-semibold">DonorSearch screening{bulk?.runtimeActivated?"":" (not activated)"}</summary>
   <section className="mt-3 space-y-3 rounded-lg border bg-white p-4 text-sm">
    <p>Screening must be separately activated and approved before provider access. Planning contacts do not grant access. Staff review the submitted identity against returned records; a capacity estimate is not willingness or verified wealth. The documented capacity estimate uses a five-year horizon, which may differ from your campaign.</p>
    <p role="status">{message}</p>
@@ -51,7 +51,7 @@ export function CampaignScreeningPanel({campaign,onDenied,onReviewed}:{
     <button disabled={busy} className="underline disabled:opacity-40" onClick={()=>void run({op:"bulkList"})}>Load whole-file plan &amp; allowance</button>
     {bulk&&<>
      <p>{bulk.usage.accepted.toLocaleString()} vendor-accepted first searches (including no-match). {bulk.usage.pendingReconciliation.toLocaleString()} submitted outcomes reserved pending reconciliation. {bulk.usage.reserved.toLocaleString()} total campaign places used/reserved; {bulk.usage.excessReserved.toLocaleString()} beyond the included 2,000. A claim reserves a place before dispatch; an uncertain outcome is never permission to send again. No customer billing is activated.</p>
-     <p className="font-semibold">{bulk.runtimeActivated?"Runtime available; provider operations require separate approval.":"Runtime not activated. Plans are saved/paused; no background execution or provider access is installed in this preview."}</p>
+     <p className="font-semibold">{bulk.runtimeActivated?"Runtime available for this account and saved plan during its approved window. Resume allows provider requests from the separately scheduled server runner.":"Runtime not activated. Plans are saved/paused; no background execution or provider access is installed in this preview."}</p>
      <button disabled={busy||bulk.batch?.state==="running"} className="underline disabled:opacity-40" onClick={()=>void run({op:"bulkPrepare"})}>Prepare / refresh whole saved file (no provider call)</button>
      {bulk.batch&&<>
       <p>Plan {bulk.batch.id}: <strong>{bulk.batch.state}</strong>. {bulk.batch.items.length.toLocaleString()} saved people; {bulk.batch.quote.newProspects.toLocaleString()} queued first searches. Estimated additional quantity: {bulk.batch.quote.quantity.toLocaleString()} at $0.40 = ${(bulk.batch.quote.totalCents/100).toFixed(2)}. Quantity and price are checked again by the server.</p>

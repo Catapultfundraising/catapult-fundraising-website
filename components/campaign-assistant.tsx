@@ -38,6 +38,8 @@ function EdgeConversation({ campaignId, signedIn, ownerTenant, onDenied, onSignI
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [limited, setLimited] = useState(false);
+  const [contextToken, setContextToken] = useState<string>();
+  const [proposalToken, setProposalToken] = useState<string>();
   const request = useRef<AbortController | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
@@ -59,11 +61,12 @@ function EdgeConversation({ campaignId, signedIn, ownerTenant, onDenied, onSignI
   function clear() {
     request.current?.abort(); request.current = null;
     setMsgs([]); setQ(""); setErr(""); setBusy(false); setLimited(false);
+    setContextToken(undefined); setProposalToken(undefined);
   }
   async function ask(text: string) {
     const t = text.trim();
     if (!signedIn || !t || request.current) return;
-    const body = packAssistantRequest({ campaignId, ownerTenant, messages: [...msgs, { role: "user", content: t }] });
+    const body = packAssistantRequest({ campaignId, ownerTenant, contextToken, ...(t === "Confirm" ? {proposalToken} : {}), messages: [...msgs, { role: "user", content: t }] });
     if (!body) { setErr("Please ask a question of up to 2,000 characters."); return; }
     const controller = new AbortController(); request.current = controller;
     const next = [...msgs, { role: "user" as const, content: t }];
@@ -81,6 +84,8 @@ function EdgeConversation({ campaignId, signedIn, ownerTenant, onDenied, onSignI
         setMsgs(msgs); setQ(t); return;
       }
       setMsgs([...next, { role: "assistant", content: j.answer }]); setLimited(!!j.limited);
+      setContextToken(typeof j.contextToken === "string" ? j.contextToken : undefined);
+      setProposalToken(typeof j.proposalToken === "string" ? j.proposalToken : undefined);
     } catch {
       if (request.current !== controller || controller.signal.aborted) return;
       setErr("Could not reach CAT. Please try again."); setMsgs(msgs); setQ(t);
@@ -137,6 +142,10 @@ function EdgeConversation({ campaignId, signedIn, ownerTenant, onDenied, onSignI
             </div>
             <div className="border-t border-[rgb(var(--line))] p-4">
               {err && <p role="alert" className="mb-3 text-sm text-red-700">{err}</p>}
+              {proposalToken && <div className="mb-3 flex gap-3 text-sm">
+                <button type="button" disabled={busy} onClick={() => void ask("Confirm")} className="min-h-11 bg-[rgb(var(--navy))] px-4 py-2 font-semibold text-white disabled:opacity-40">Confirm filter</button>
+                <button type="button" disabled={busy} onClick={() => {setProposalToken(undefined);setContextToken(undefined);setQ("");}} className="min-h-11 px-3 underline">Cancel</button>
+              </div>}
               <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); void ask(q); }}>
                 <label className="min-w-0 flex-1"><span className="sr-only">Your question for CAT</span>
                   <textarea ref={composer} rows={2} className="w-full resize-none border border-[rgb(var(--line))] px-3 py-2 text-base outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[rgb(var(--brass))]" placeholder="Ask CAT a question…" value={q} maxLength={2000} onChange={(e) => setQ(e.target.value)} />

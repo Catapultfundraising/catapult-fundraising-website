@@ -586,6 +586,7 @@ function RecordView({ d, onRequestPir }: { d: Donor; onRequestPir?: () => void }
         </div></Card>}
       <Card><H>Contact</H>
         {row("ID", d.cptid)}{row("Type", d.type)}{row("City", d.city)}{row("Email (fictional)", d.email || "Missing")}{row("Phone (fictional)", d.phone)}
+        {T && d.flags.some(flag => flag.startsWith("Contact:")) && row("Contact restrictions", d.flags.filter(flag => flag.startsWith("Contact:")).join(". "))}
         {row("Stage", d.stage)}{row("Solicitor", d.solicitor || "Unassigned")}{!!d.solicitor2 && row("Secondary solicitor", d.solicitor2)}{d.committee && row("Committee role", d.committee)}{row("Capacity (sample)", `${d.capacityLabel} · ${d.rating}`)}
       </Card>
       <Card><H sub="Campaign commitment, separate from historical giving.">Campaign</H>

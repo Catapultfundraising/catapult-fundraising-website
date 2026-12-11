@@ -6,6 +6,7 @@ import type { TenantRecord } from "@/lib/campaign-platform/tenant";
 import type { ServiceRequest } from "@/lib/campaign-platform/services-model";
 import { CampaignSubscription } from "@/components/campaign-subscription";
 import { CampaignTestCheckout } from "@/components/campaign-test-checkout";
+import { CampaignTraining } from "@/components/campaign-training";
 type ListedRequest = Omit<ServiceRequest, "binding" | "dispatch" | "result" | "externalOrderId" | "eventIds" | "surveyEmail"> & {
   sourceCurrent: boolean; quoteDigest: string | null; binding: null | { service: string; verified: boolean };
   result: null | { summary: string; survey: NonNullable<ServiceRequest["result"]>["survey"]; reviewedAt: number; bytes: number };
@@ -110,6 +111,7 @@ export function CampaignServicesPanel({ campaign, onDenied, pirTarget }: { campa
       {campaign.access.subscription.download?"This campaign is in its download-only window. Editing, CAT and hosting are unavailable.":"Billing-only view. Campaign data is not loaded because service and download access have ended or require billing review."} Administrators can still review billing below.</p>}
     <CampaignSubscription key={`subscription:${ref.tenantId}/${ref.id}`} campaign={campaign} onDenied={onDenied} />
     <CampaignTestCheckout key={`checkout:${ref.tenantId}/${ref.id}`} campaign={campaign} onDenied={onDenied} />
+    <CampaignTraining key={`training:${ref.tenantId}/${ref.id}`} campaign={campaign} onDenied={onDenied} />
     <DialogPrimitive.Root open={drawer !== null} onOpenChange={open => { if (!open) setDrawer(null); }}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-[85] bg-[rgb(var(--navy))]/40" />

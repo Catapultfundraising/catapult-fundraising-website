@@ -8,9 +8,10 @@ import { CampaignScreening, runScreening, screeningId, type ScreeningCommand } f
 import { CampaignServices, runServices, servicesId, type ServicesCommand } from "./services-model";
 
 export type Account = { email: string; tenantId: string; salt: string; hash: string };
-export type Session = { email: string; tenantId: string };
+export type Session = { email: string; tenantId: string; credentialVersion?: number };
 
 export interface CampaignStore {
+  account(command: import("./account-lifecycle").AccountCommand): Promise<unknown>;
   createAccount(email: string, password: string, tenantId: string): Promise<void>;
   verify(email: string, password: string): Promise<Session | null>;
   /** Every campaign call takes the caller's Session; the tenant is never taken from request input. */
@@ -27,6 +28,20 @@ const derive = (pw: string, salt: string) => scryptSync(pw, salt, 32).toString("
 
 export class MemoryStore implements CampaignStore {
   private accounts = new Map<string, Account>();
+  private security = new Map<string, string>();
+  async account(command: import("./account-lifecycle").AccountCommand) {
+    const { AccountLifecycle } = await import("./account-lifecycle");
+    return new AccountLifecycle({
+      read: async email => { const a=this.accounts.get(email);return a?{...a,security:this.security.get(email)??null}:null; },
+      commit: async (before,next,password) => {
+        const a=this.accounts.get(before.email);
+        if(!a||a.tenantId!==before.tenantId||a.hash!==before.hash||(this.security.get(before.email)??null)!==before.security)
+          throw new AccessError("conflict","Account changed. Request a fresh link.");
+        this.security.set(before.email,JSON.stringify(next));
+        if(password)this.accounts.set(before.email,{...a,...password});
+      }
+    }).run(command);
+  }
   private campaigns = new Map<string, Map<string, TenantRecord>>(); // tenantId -> id -> record
   async createAccount(email: string, password: string, tenantId: string) {
     const e = norm(email);
@@ -36,9 +51,15 @@ export class MemoryStore implements CampaignStore {
     this.accounts.set(e, { email: e, tenantId, salt, hash: derive(password, salt) });
   }
   async verify(email: string, password: string) {
+    const securityModule=process.env.CP_ACCOUNT_SECURITY_ENABLED==="true"?await import("./account-lifecycle"):null;
     const a = this.accounts.get(norm(email));
     const h = derive(password, a?.salt ?? "00");
     if (!a || !timingSafeEqual(Buffer.from(h), Buffer.from(a.hash))) return null;
+    if(process.env.CP_ACCOUNT_SECURITY_ENABLED==="true"){
+      const state=securityModule!.accountSecurity(this.security.get(a.email)??null);
+      if(state.verifiedAt===null)throw new AccessError("denied","Verify your email before signing in. Use Verify account email to request a link.");
+      return { email:a.email,tenantId:a.tenantId,credentialVersion:state.credentialVersion };
+    }
     return { email: a.email, tenantId: a.tenantId };
   }
   private aclRows = new Map<string, string>();
@@ -101,5 +122,5 @@ export function readSession(token: string | undefined, secret: string): Session 
   if (!body || !sig) return null;
   const want = createHmac("sha256", secret).update(body).digest("base64url");
   if (sig.length !== want.length || !timingSafeEqual(Buffer.from(sig), Buffer.from(want))) return null;
-  try { const p = JSON.parse(Buffer.from(body, "base64url").toString()); return p.exp > Date.now() ? { email: p.email, tenantId: p.tenantId } : null; } catch { return null; }
+  try { const p = JSON.parse(Buffer.from(body, "base64url").toString()); return p.exp > Date.now() ? { email: p.email, tenantId: p.tenantId, ...(p.credentialVersion===undefined?{}:{credentialVersion:p.credentialVersion}) } : null; } catch { return null; }
 }

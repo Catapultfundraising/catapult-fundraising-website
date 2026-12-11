@@ -248,8 +248,8 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
       const reply=await authRequest("/api/campaign-platform/register","POST",ticket,credentials);
       if(!reply||!current(ticket))return;
       if(!reply.response.ok){setMsg(reply.result.error??"Could not create account");return;}
-      scope.current=reply.result.email;setWho(reply.result.email);setPw("");
-      setMsg("Account created. Create your campaign below to begin guided setup. A donor file is optional.");
+      setPw("");
+      setMsg(reply.result.message??"Check your inbox to verify your email, then sign in.");
     }catch{if(current(ticket))setMsg("Account creation failed (network). Please retry.");}
   }
   async function signOut(){
@@ -381,7 +381,7 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
         {msg && <p role="status" className="mx-auto max-w-7xl px-6 pb-3 text-xs text-[rgb(var(--ink))]/70">{msg}</p>}
       </header>
       {(inviteToken || recovery && !readOnly) && <div className="mx-auto max-w-7xl space-y-3 px-6 py-4">
-      {inviteToken&&<section className="rounded-lg border bg-amber-50 p-4 text-sm space-y-2"><h2 className="font-semibold">Private campaign invitation</h2><p>Sign in or create an account with the intended recipient’s email, then accept. Only that account email and this private one-use link can redeem access. No automatic email was sent.</p>{who&&<button className="rounded border bg-white p-2" onClick={()=>void acceptInvite()}>Accept campaign invitation as {who}</button>}<button className="ml-3 underline" onClick={()=>setInviteToken("")}>Dismiss invitation</button></section>}
+      {inviteToken&&<section className="rounded-lg border bg-amber-50 p-4 text-sm space-y-2"><h2 className="font-semibold">Private campaign invitation</h2><p>Sign in or create an account with the intended recipient’s email, then accept. Only that account email and this private one-use link can redeem access. Keep this link private. Verify your account email before accepting.</p>{who&&<button className="rounded border bg-white p-2" onClick={()=>void acceptInvite()}>Accept campaign invitation as {who}</button>}<button className="ml-3 underline" onClick={()=>setInviteToken("")}>Dismiss invitation</button></section>}
       {recovery && !readOnly && <section role="status" className="bg-amber-50 p-4 text-sm space-x-3"><span>A different browser copy of this campaign was retained, possibly from an unconfirmed save. The saved account version is displayed. Review before restoring.</span><button className="underline" onClick={() => { commit({...recovery,access:tenant?.access}); setRecovery(null); }}>Restore browser copy</button><button className="underline" onClick={() => { setRecovery(null); if (tenant) remember(tenant); }}>Keep account version</button></section>}
 
       </div>}
@@ -394,6 +394,7 @@ export function CampaignPlatformPreview({ allowRefresh = false }: { allowRefresh
           <input className="border rounded px-2 py-1" type="password" placeholder="Password" value={pw} onChange={(e) => setPw(e.target.value)} />
           <button className="rounded px-3 py-1 text-white" style={{ background: NAVY }} onClick={signIn}>Sign in</button>
           <button className="rounded px-3 py-1 border" onClick={register}>Create account</button>
+          <a className="underline" href="/campaign-platform-preview/account">Verify account email or reset password</a>
           <span className="text-gray-500">Create an account (password 10+ characters) or sign in to save and reopen campaigns. Without signing in, data stays in this browser.</span></>)}
       </section>
         {tenant && <>

@@ -7,7 +7,18 @@ export const LAUNCH_PRIVACY_BOOTSTRAP = `(function(){
   if(launch(window.location.pathname)){
     var replace=window.history.replaceState;
     function intake(){
-      var token=new URLSearchParams(window.location.hash.slice(1)).get("invite");
+      var params=new URLSearchParams(window.location.hash.slice(1));
+      if(window.location.pathname==="/campaign-platform-preview/account"){
+        var purpose=params.has("verify")?"verify":params.has("reset")?"reset":null;
+        if(purpose){
+          var accountToken=params.get(purpose);
+          if(accountToken)window.__catapultLaunchAccount={purpose:purpose,token:accountToken};
+          replace.call(window.history,null,"",window.location.pathname+window.location.search);
+          window.dispatchEvent(new Event("catapult-launch-account"));
+          return;
+        }
+      }
+      var token=params.get("invite");
       if(!token)return;
       window.__catapultLaunchInvite=token;
       replace.call(window.history,null,"",window.location.pathname+window.location.search);

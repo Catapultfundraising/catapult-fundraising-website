@@ -36,6 +36,12 @@ export class LaunchServicesCoordinator {
     let update: ServiceUpdate | null;
     try {
       await this.service.bridgeContext(s, ref, id);
+      // Claims and authoritative source reads can await durable storage. Recheck the
+      // exact approved quote immediately before the external submission, not only
+      // when claiming. Keep an expired claim locked for original-key reconciliation.
+      // Recovery is a read of that original key and must remain possible after expiry.
+      if (!recover && (!Number.isSafeInteger(claim.quote.expiresAt) || claim.quote.expiresAt <= Date.now()))
+        throw new Error("Service quote expired before dispatch.");
       update = recover ? await bridge.findByRequestKey({ requestKey: claim.key, binding: claim.binding }) :
         await bridge.submitOnce({ requestKey: claim.key, binding: claim.binding, quote: claim.quote, scopeDigest: claim.scopeDigest, intake: claim.intake });
     } catch {

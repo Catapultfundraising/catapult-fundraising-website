@@ -37,7 +37,7 @@ export type HostingClaim = {
   state: "claimed" | "published" | "withdrawn"; verification: Verification | null; grant: Grant | null; pointer: Pointer | null;
   withdrawal: { by: string; at: number; reason: string } | null;
 };
-type Receipt = { requestId: string; digest: string; claimId: string; op: "claim" | "publish" | "withdraw"; by: string; at: number };
+type Receipt = { requestId: string; digest: string; claimId: string; op: "claim" | "publish" | "rollback" | "withdraw"; by: string; at: number };
 export type HostingRegistry = { kind: "launch-hosting-authority-v1"; version: 1; revision: number; claims: HostingClaim[]; receipts: Receipt[] };
 /** Pure fixture/genesis format, not an installed initializer. Normal commands refuse a missing registry. */
 export const emptyHostingRegistry = (): HostingRegistry => ({ kind: "launch-hosting-authority-v1", version: 1, revision: 0, claims: [], receipts: [] });
@@ -70,7 +70,7 @@ export function parseHostingRegistry(raw: string | null): HostingRegistry {
     }
     for (const e of r.receipts) {
       if (!object(e) || !exact(e, ["requestId", "digest", "claimId", "op", "by", "at"]) || !hex(e.requestId) || requests.has(e.requestId) ||
-        !hex(e.digest) || !ids.has(e.claimId) || !["claim", "publish", "withdraw"].includes(e.op) || !text(e.by, 254) || !epoch(e.at) ||
+        !hex(e.digest) || !ids.has(e.claimId) || !["claim", "publish", "rollback", "withdraw"].includes(e.op) || !text(e.by, 254) || !epoch(e.at) ||
         Buffer.byteLength(JSON.stringify(e), "utf8") > 2048) throw 0;
       requests.add(e.requestId);
     }
@@ -80,9 +80,10 @@ export function parseHostingRegistry(raw: string | null): HostingRegistry {
       if (events.filter(e => e.op === "claim").length !== 1 || events[0]?.op !== "claim" ||
         events[0].by !== c.by || events[0].at !== c.at || events.some((e, i) => i > 0 && e.at < events[i - 1].at) ||
         events.filter(e => e.op === "withdraw").length !== (c.state === "withdrawn" ? 1 : 0) ||
-        (c.state === "claimed" && events.some(e => e.op === "publish")) ||
+        events.some((e, i) => e.op === "rollback" && !events.slice(0, i).some(p => p.op === "publish")) ||
+        (c.state === "claimed" && events.some(e => e.op === "publish" || e.op === "rollback")) ||
         (c.state === "withdrawn" && events[events.length - 1].op !== "withdraw") ||
-        (c.state === "published" && (events[events.length - 1].op !== "publish" ||
+        (c.state === "published" && (!["publish", "rollback"].includes(events[events.length - 1].op) ||
           c.pointer!.publishedAt !== events[events.length - 1].at))) throw 0;
     }
     return r;
@@ -110,7 +111,7 @@ export function hostingApprovalValid(a: HostingApproval | null, c: HostingClaim,
 type Base = { ref: CampaignRef; requestId: string; expectedRevision: number };
 export type HostingCommand =
   | Base & { op: "claim"; kind: "managed" | "client"; value: string }
-  | Base & { op: "publish"; host: string; claimId: string; snapshotId: string; sha256: string; sourceDigest: string }
+  | Base & { op: "publish" | "rollback"; host: string; claimId: string; snapshotId: string; sha256: string; sourceDigest: string }
   | Base & { op: "withdraw"; host: string; claimId: string; reason: string };
 function commandDigest(c: HostingCommand) {
   const { expectedRevision: _revision, ...value } = c;
@@ -120,13 +121,13 @@ export class CampaignHosting {
   constructor(private access: CampaignAccess, private port: AccessPort, private now = () => Date.now(),
     private approval: () => HostingApproval | null = () => null, private runtime: () => HostingRuntime = () => ({})) {}
   async execute(s: Principal, c: HostingCommand) {
-    if (!object(c) || !["claim", "publish", "withdraw"].includes(c.op) || !hex(c.requestId) || !integer(c.expectedRevision) ||
+    if (!object(c) || !["claim", "publish", "rollback", "withdraw"].includes(c.op) || !hex(c.requestId) || !integer(c.expectedRevision) ||
       !object(c.ref) || !exact(c.ref, ["tenantId", "id"]) ||
-      !exact(c, ["op", "ref", "requestId", "expectedRevision", ...(c.op === "claim" ? ["kind", "value"] : c.op === "publish" ? ["host", "claimId", "snapshotId", "sha256", "sourceDigest"] : ["host", "claimId", "reason"])]))
+      !exact(c, ["op", "ref", "requestId", "expectedRevision", ...(c.op === "claim" ? ["kind", "value"] : c.op !== "withdraw" ? ["host", "claimId", "snapshotId", "sha256", "sourceDigest"] : ["host", "claimId", "reason"])]))
       fail("invalid", "Identify an exact hosting operation.");
     const host = c.op === "claim" ? canonicalHostingHost(c.kind, c.value) : c.host;
     if (!text(host, 253) || c.op !== "claim" && !hex(c.claimId, 20) ||
-      c.op === "withdraw" && !text(c.reason) || c.op === "publish" && (!hex(c.snapshotId, 20) || !hex(c.sha256) || !hex(c.sourceDigest)))
+      c.op === "withdraw" && !text(c.reason) || (c.op === "publish" || c.op === "rollback") && (!hex(c.snapshotId, 20) || !hex(c.sha256) || !hex(c.sourceDigest)))
       fail("invalid", "Identify a valid host and exact review.");
     const x = await this.access.read(s, c.ref, "admin");
     const serviceRaw = await this.port.read({ tenantId: c.ref.tenantId, id: servicesId(c.ref.id) });
@@ -156,18 +157,22 @@ export class CampaignHosting {
       if (!claim || claim.id !== c.claimId || claim.tenantId !== c.ref.tenantId || claim.campaignId !== c.ref.id)
         fail("denied", "This campaign does not own the exact host claim.");
       if (claim.state === "withdrawn") fail("conflict", "This hostname is permanently retained as a tombstone.");
-      if (c.op === "publish") {
+      if (c.op === "publish" || c.op === "rollback") {
+        // Rollback moves only the public pointer to an exact retained review.
+        // It never restores private campaign data or reopens a tombstoned host.
+        if (c.op === "rollback" && claim.state !== "published") fail("conflict", "Publish this host before selecting an earlier review.");
         const a = this.approval();
         if (!hostingApprovalValid(a, claim, now, "backend", this.runtime())) fail("denied", "Verified operator approval and active preview hosting eligibility are required.");
         const services = parseServiceRegistry(serviceRaw, c.ref), reviews = services.websiteReviews;
         if (!reviews || !validWebsiteReviews(reviews)) fail("unavailable", "Website review history needs review.");
         const q = reviews.snapshots.find(q => q.id === c.snapshotId);
-        if (!q || q.sha256 !== c.sha256 || q.sourceDigest !== c.sourceDigest || websiteSourceDigest(x.body!) !== q.sourceDigest || reviews.withdrawals.some(w => w.id === q.id))
+        if (!q || q.sha256 !== c.sha256 || q.sourceDigest !== c.sourceDigest ||
+          c.op === "publish" && websiteSourceDigest(x.body!) !== q.sourceDigest || reviews.withdrawals.some(w => w.id === q.id))
           fail("conflict", "The exact website review is stale or withdrawn.");
         claim.state = "published"; claim.verification = { proofRef: a!.proofRef, by: a!.approvedBy, at: a!.verifiedAt };
         claim.grant = { id: a!.grantId, issuedAt: a!.issuedAt, expiresAt: a!.expiresAt, websiteRelease: a!.websiteRelease, backendRelease: a!.backendRelease };
         claim.pointer = { snapshotId: q.id, sha256: q.sha256, sourceDigest: q.sourceDigest, publishedAt: now };
-      } else {
+      } else if (c.op === "withdraw") {
         // Fail-closed terminal closure does not depend on grant, source freshness or forward capacity.
         claim.state = "withdrawn"; claim.pointer = null; claim.grant = null; claim.verification = null;
         claim.withdrawal = { by: x.actor.email, at: now, reason: c.reason };
