@@ -20,6 +20,24 @@ export interface Post {
 
 export const POSTS: Post[] = [
 {
+  "slug": "christmas-tamale-fundraising-lessons",
+  "date": "2026-12-11",
+  "title": "Unwrapping the Secrets of Fundraising: Lessons from a Christmas Tamale",
+  "description": "Jeff J. Grandy shares five fundraising lessons from his family's Christmas tamale tradition: patience, mission, teamwork, donor loyalty and a personal touch.",
+  "readTime": "4 min read",
+  "image": "/blog/christmas-tamale-fundraising-lessons/hero-tamales.jpg",
+  "alt": "Golden tamales opened in their corn husks on a tray",
+  "pillars": [
+    "Major Gifts"
+  ],
+  "services": [
+    "capital-campaign",
+    "mid-level-donor-program",
+    "telefundraising",
+    "planned-giving"
+  ]
+},
+{
   "slug": "2027-capital-campaign-goal-achievable",
   "date": "2026-12-11",
   "title": "Before You Launch: 5 Checks to Know If Your 2027 Capital Campaign Goal Is Achievable",
