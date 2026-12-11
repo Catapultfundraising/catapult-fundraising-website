@@ -14,6 +14,11 @@ assert.equal(article.sections.filter(s=>/^\d\. /.test(s.heading)).length,5);
 assert(page.includes('name: "Jeff J. Grandy"'));
 assert(page.includes('datePublished: "2026-12-11"'));
 assert(page.includes("aspect-[4/3]") && page.includes("sm:float-right"));
+assert(!page.includes("not a photograph of Jeff"));
+assert(!page.includes("Tamale photograph used for illustration"));
+assert(page.includes('href="https://go.catapultfr.com/meetings/jeff-grandy"'));
+assert(page.includes("Schedule a conversation with Jeff."));
+assert(page.indexOf("Schedule a conversation with Jeff.") > page.indexOf("</section>)}"));
 for(const file of ["hero-tamales.jpg","social-card.png","patience.png","mission.png","team.png","return.png","personal.png"]){
  const stat=fs.statSync(path.join("public/blog",slug,file));
  assert(stat.size>10000,file+" missing or empty");

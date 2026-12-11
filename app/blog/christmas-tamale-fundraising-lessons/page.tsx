@@ -77,9 +77,9 @@ export default function ChristmasTamalePost() {
           : "mt-4 text-lg leading-relaxed text-[rgb(var(--ink))]/70"}>{p}</p>)}
       </section>)}
       <p className="mt-8 text-lg"><Link href="/contact" className="font-semibold text-[rgb(var(--navy))] underline underline-offset-4">Let's talk about your 2027 fundraising plans.</Link></p>
+      <p className="mt-4 text-lg"><a href="https://go.catapultfr.com/meetings/jeff-grandy" className="font-semibold text-[rgb(var(--navy))] underline underline-offset-4" target="_blank" rel="noopener noreferrer">Schedule a conversation with Jeff.</a></p>
       <p className="mt-10 border-t border-[rgb(var(--line))] pt-4 text-xs leading-relaxed text-[rgb(var(--ink))]/60">
         Photo: <a className="underline" href="https://unsplash.com/photos/ikF0P2FJ78o" target="_blank" rel="noopener noreferrer">Krish Parmar / Unsplash</a>.
-        Tamale photograph used for illustration; not a photograph of Jeff's family.
       </p>
     </article>
     <CtaBand />
