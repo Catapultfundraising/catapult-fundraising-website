@@ -24,7 +24,7 @@ export const metadata = {
     url: `${SITE_URL}/blog/${SLUG}`,
     images: [
       {
-        url: `${SITE_URL}${IMG}/social-card.png`,
+        url: `${SITE_URL}${IMG}/social-card-v2.png`,
         width: 1200,
         height: 630,
         alt: "Before You Launch: five checks for your 2027 capital campaign goal, by Anthony R. Alonso",
@@ -40,7 +40,7 @@ const jsonLd = {
   datePublished: "2026-12-10",
   dateModified: "2026-12-10",
   description: DESCRIPTION,
-  image: `${SITE_URL}${IMG}/social-card.png`,
+  image: `${SITE_URL}${IMG}/social-card-v2.png`,
   author: {
     "@type": "Person",
     name: "Anthony R. Alonso",
@@ -109,7 +109,7 @@ export default function CampaignGoal2027Post() {
  <article className="mx-auto max-w-4xl px-6 py-14 lg:px-10 lg:py-16">
  <ShareButtons url={`/blog/${SLUG}`} title={HEADLINE} />
  <p className="mb-6 text-sm font-semibold uppercase tracking-wider text-[rgb(var(--brass))]">By Anthony R. Alonso, President &amp; CEO, Catapult Fundraising</p>
- <Figure src={`${IMG}/hero-planning.jpg`} alt="Three people reviewing architectural plans together" aspect="aspect-[4/3]" priority />
+ <Figure src={`${IMG}/hero-summit-v2.jpg`} alt="A hiker celebrating at a mountain summit at sunrise" aspect="aspect-[4/3]" priority />
 <P>I’ve been in enough campaign planning meetings to know that the goal sometimes gets decided before anyone has really looked at the numbers.</P>
 <P>Everyone gets excited about the new building, the expanded programs, or the vision for the organization. The board starts talking about what might be possible. Before long, someone throws out a campaign goal.</P>
 <P>I understand the excitement. But enthusiasm doesn’t tell you whether the money is there.</P>

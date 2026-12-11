@@ -14,8 +14,11 @@ assert.equal((page.match(/<H2>[1-5]\./g) || []).length, 5);
 assert.equal((page.match(/<li>/g) || []).length, 9); // five study findings + four source entries
 for (const copy of ["76.4%", "2.9%", "6.6%", "1.6%", "0.5%", "$20,000", "January 20, 2027", "11:30 a.m. PT", "not cash available today", "President &amp; CEO", "aspect-[4/3]"]) assert.ok(page.includes(copy), copy);
 for (const href of ["/webinars", "/resources/campaign-readiness-assessment", "/contact"]) assert.ok(page.includes(`href="${href}"`));
-for (const asset of ["hero-planning.jpg", "social-card.png"]) assert.ok(fs.statSync(`public/blog/${slug}/${asset}`).size > 10000);
+for (const asset of ["hero-summit-v2.jpg", "social-card-v2.png"]) assert.ok(fs.statSync(`public/blog/${slug}/${asset}`).size > 10000);
 assert.ok(!page.includes("irrevocable commitment"));
 assert.ok(!page.includes("all charitable dollars"));
 assert.ok(!page.includes("\u2014"));
 console.log("PASS: article metadata, five sections and assets, links, unique listing, sitemap, tax safeguards");
+
+assert.ok(!page.includes("hero-planning.jpg"));
+assert.ok(page.includes("mountain summit at sunrise"));
