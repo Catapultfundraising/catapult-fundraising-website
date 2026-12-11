@@ -392,6 +392,30 @@ const post=async(route,c,body)=>{const r=await route.POST(request(c,body));store
    assert.doesNotMatch(result.body.answer,/ZZTEST Donor 1/);
   }
  }
+ // Ordinary language uses the semantic planner + original-question auditor,
+ // not an exact-phrase admission list. Fictional ledger only.
+ for(const c of ["jag","csnf","pvas","wcbhc","baq","imas"]){
+  const aa=await auth(c);jar[c]=`${aa.name}=${aa.value}`;const rt=routeFor(c,aa);
+  ledger=[{cptid:1,donor_name:"ZZTEST Received",kind:"gift",amount:25},{cptid:0,donor_name:"ZZTEST Ledger Only",kind:"gift",amount:10},{cptid:2,donor_name:"ZZTEST Pledge Only",kind:"pledge",amount:100}];
+  reply=query();const seed=await post(rt,c,{messages:[user("How many prospects have capacity over $500k?")]});
+  for(const q of ["Give me a list of donors to the campaign?","Who has given to yeh campiagn","Could you tell me the names of our campaign donors?","I'd like to see everyone who contributed to our campaign"]){
+   reply=donorPlan({output:"rows"});const n=reads,m=calls.length;
+   const x=await post(rt,c,{messages:[user(q)],contextToken:seed.body.contextToken});
+   assert.ok(x.body.contextToken,c+" "+q);assert.equal(reads,n+1);assert.equal(calls.length,m+2,"semantic planner and independent audit");
+   assert.match(x.body.answer,/ZZTEST Ledger Only/);assert.doesNotMatch(x.body.answer,/ZZTEST Pledge Only/);
+   for(const call of calls.slice(m))assert.deepEqual(call.messages,[user(q)],"original typo and complete wording reach both models");
+   auditReply={operation:"unsupported",reason:"Unverified requested condition"};const denied=reads;
+   const bad=await post(rt,c,{messages:[user(q)]});assert.match(bad.body.answer,/Unsupported/);assert.equal(reads,denied);auditReply=null;
+  }
+  // A standalone advice request cannot answer all the old failed donor asks.
+  reply={operation:"knowledge"};const q="Can you give me talking points for an ask visit?",m=calls.length;
+  await post(rt,c,{messages:[user("Give me a list of donors to the campaign?"),assistant("OLD DONOR REFUSAL"),user(q)]});
+  assert.deepEqual(calls.at(-1).messages,[user(q)],"new advice does not receive earlier unrelated donor intent");
+  assert.match(calls.at(-1).system,/Do not volunteer donor-list, privacy or dashboard-access refusals/);
+  assert.ok(calls.at(-1).system.length<=39000,"advice instruction is inside the existing prompt budget");
+  assert.equal(calls.length,m+2);
+ }
+ ledger=[];
  // Final auth denial returns no results/context even after an authorized read.
  let checks=0;const denied=dashboardAssistantRoute("jag",async req=>++checks===1&&await a.valid(req),(c,b)=>answerDashboardQuestion(c,b,50000,new Date("2026-11-30T20:00:00Z")));reply=query();
  r=await post(denied,"jag",{messages:[user("Capacity over $500k")]});assert.equal(r.status,401);assert.equal(r.body.contextToken,undefined);assert.doesNotMatch(JSON.stringify(r.body),/ZZTEST Donor/);

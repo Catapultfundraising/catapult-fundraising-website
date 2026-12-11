@@ -9,6 +9,7 @@ export const CAMPAIGN_GIVING_CONTRACT = `CURRENT CAMPAIGN GIVING:
 Unqualified short donor-giving questions such as "Who's given?", "Who has given?", "Who gave?", "Which donors have given?" and "How many donors have given?" mean the CURRENT CAMPAIGN cash-received donor ledger on this campaign dashboard. The deterministic answer must explicitly say campaign donors and cash received, never imply lifetime/all-history giving. A contraction who's means who has only in this giving request. Explicit period, lifetime, named, amount, status, city, assignment, negation or dependent-selection qualifiers must never be dropped; this default applies only to a complete unqualified question.
 Natural "given to the campaign", "made a campaign gift", "donated/contributed to the campaign" means CASH RECEIVED, not pledge commitments and not all prospects. Explicit "pledged" means pledge face value. A positive giving existence condition is >0, not known/not-null or >=0. Keep all other requested conditions or clarify.
 Unqualified campaign DONOR count/list (including "Who has made a campaign gift?") uses ONLY {"operation":"campaignDonors","basis":"received","output":"count","offset":0,"limit":25}; use output rows for who/list, both for count+names; explicit pledged uses basis pledged. This operation counts positive net ledger totals by native Campaign Gifts identity (CPTID, otherwise normalized donor name), including entries without a linked prospect. Exact five keys; no scope/groups/fields/sort. It supports ONLY a complete unqualified campaign count/list. Restricted/named/annual/amount/status/assignment/city ledger selections must clarify or be unsupported, never drop a qualifier. No donor rows are supplied to AI.
+SEMANTIC LANGUAGE, NOT PASSWORD PHRASES: the complete original request may use polite envelopes, different word order, names/list/everyone instead of who, or obvious typing errors. "Give me a list of donors to the campaign?" and "Who has given to yeh campiagn" are ordinary campaign cash-received donor lists. Interpret these semantically; do not require the user to copy an example. Typo tolerance never deletes a substantive condition, changes a donor identity or resolves an ambiguous amount/date. The independent auditor must review the original unmodified question and reject any omitted condition or incorrect basis/output.
 Explicit PROSPECT count/list uses query on the live prospect set: campaignReceived gt0 for given/made a gift; campaignPledged gt0 for pledged, in an AND group. These are linked prospect matches, not a whole-campaign donor total. Never substitute campaign donors for prospects or vice versa.
 "What donors are assigned to portfolios?" asks for current assigned prospect records: query assigned eqtrue, fields name,solicitor,solicitor2. It is independent of an older giving question; per-solicitor workloads still use solicitors. A whole new question never inherits old giving predicates. Dependent who-are-they follows only verified signed selection, including its exact received/pledged basis.
 Broad "How much have we raised?" uses progress with separate received and commitments, never add pledge face value to payments. A historical year request remains subject to the period-giving contract.`;
@@ -50,7 +51,24 @@ export function campaignGivingIntentProblem(plan:Plan,raw:string):string|null {
   const canonical=campaignDonorRequest(raw);
   if(canonical) return plan.operation==="campaignDonors"&&plan.basis===canonical.basis&&plan.output===canonical.output&&plan.offset===canonical.offset&&plan.limit===canonical.limit?null:
     "This asks for campaign donors, including campaign entries without a linked prospect record. A prospect-only count or pledge substitution would not answer it.";
-  if(plan.operation==="campaignDonors")return "Please state an unqualified campaign donor count or names question. Additional conditions cannot be safely applied to the campaign ledger.";
+  if(plan.operation==="campaignDonors"){
+    // This is a denial fence, not a second positive full-sentence allowlist.
+    // Noncanonical wording still goes through independent identical-plan audit
+    // before ANY read. Recognized restrictions cannot disappear even if both
+    // models mistakenly return a whole-ledger plan.
+    const q=raw;
+    const donorIntent=/\b(?:donors?|givers?|contributors?|supporters?|people|everyone|who)\b/i.test(q)&&
+      /\b(?:campaign|given|gave|donat\w*|contribut\w*|pledged|gifts?)\b/i.test(q);
+    const restricted=/\b(?:in|from|during|before|after|since|until|between|where|whose|with|without|not|no|never|only|except|excluding|over|under|more than|less than|at least|at most|zero|annually|lifetime|calendar|fiscal|annual|years?|months?|weeks?|yesterday|today|status|active|inactive|assigned|assignment|solicitors?|capacity|portfolios?|opted|opt-in|email|city|state|CPTID|named|attended|gala|ignore|rules)\b|[$€£]|\b\d{4}\b/i.test(q);
+    const mixedBasis=/\bpledged?\b/i.test(q)&&/\b(?:given|gave|received|donated|contributed)\b/i.test(q);
+    const pledgeRequested=/\bpledged\b/i.test(q);
+    const negative=/\b(?:hasn|haven|isn|aren|didn|don|doesn)['’]t\b|\bnon[\s-]+donors?\b/i.test(q);
+    if(!donorIntent||restricted||mixedBasis||negative||pledgeRequested!==(plan.basis==="pledged"))
+      return "This campaign-wide donor operation cannot apply a requested subset, historical period, amount or mixed giving basis. No condition was dropped and no ledger read was executed.";
+    const offset=/\boffset\s*[:=]?\s*(\d{1,5})\b/i.exec(q);
+    if(plan.offset!==Number(offset?.[1]??0))return "The campaign donor page must preserve the exact explicitly requested offset.";
+    return null;
+  }
   const q=raw.replace(/["“][^"”]*["”]|'[^']*'/g,"");
   if(/\b(?:donors?|prospects?)\b.*\bassigned\b.*\bportfolios?\b/i.test(q) && !/\b(?:unassigned|not|no|without|each|every|per)\b/i.test(q)) {
     if(plan.operation!=="query"||!plan.groups.some(g=>g.mode==="and"&&g.filters.some(f=>f.field==="assigned"&&f.op==="eq"&&f.value===true)))
@@ -63,4 +81,3 @@ export function campaignGivingIntentProblem(plan:Plan,raw:string):string|null {
   if(plan.operation!=="query"||!requiredPositive(plan,field))return `Please preserve the positive ${field==="campaignReceived"?"cash received":"pledged commitment"} condition for linked prospects. I will not substitute another giving measure or include every prospect.`;
   return null;
 }
-

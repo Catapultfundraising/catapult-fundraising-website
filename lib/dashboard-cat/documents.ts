@@ -32,6 +32,15 @@ export function documentPlan(x:unknown):x is DocumentPlan{
  !Array.isArray(x.sourceKinds)||!x.sourceKinds.length||x.sourceKinds.length>3||x.sourceKinds.some(k=>typeof k!=="string"||!["case","faq","meeting"].includes(k))||new Set(x.sourceKinds).size!==x.sourceKinds.length)return false;
  return x.meetingDates===null||x.sourceKinds.includes("meeting")&&isObject(x.meetingDates)&&exact(x.meetingDates,["from","to"])&&date(x.meetingDates.from)&&date(x.meetingDates.to)&&x.meetingDates.from<=x.meetingDates.to;
 }
+/** Campaign-specific drafting needs the active client's admitted evidence.
+ * No client-name dictionary, source selection or assistant-text carry. */
+export function campaignDocumentIntent(q:string):boolean{
+ const draft=/\b(?:talking points?|ask[\s-]+visit scripts?|solicitation scripts?|appeal|letter|email|pitch)\b/i.test(q);
+ const campaign=/\b(?:our|this|the)\s+(?:\S+\s+){0,4}campaign\b/i.test(q);
+ const applying=/\b(?:connect|tailor|adapt|relate|apply|specific|write|draft|for|about)\b/i.test(q);
+ const generic=/\b(?:generic|general|hypothetical|any campaign|a campaign)\b/i.test(q);
+ return draft&&campaign&&applying&&!generic;
+}
 /** Denial-only source-intent fence. Does not select documents or execute a query.
  * Prevents explicitly named evidence being silently dropped into generic advice. */
 export function documentIntentProblem(plan:{operation:string;sourceKinds?:DocumentKind[];meetingDates?:DocumentPlan["meetingDates"]},question:string,owner:PortalClient):string|null{
@@ -40,8 +49,9 @@ export function documentIntentProblem(plan:{operation:string;sourceKinds?:Docume
  if(/\b(?:case (?:for support|statement|summary)|our (?:campaign )?case)\b/i.test(q))named.push("case");
  if(/\b(?:(?:campaign|our|saved|the)\s+FAQs?|FAQs?\s+(?:document|file))\b/i.test(q))named.push("faq");
  if(/\b(?:Granola|meeting (?:notes?|summar(?:y|ies)|minutes|decisions|transcripts?)|notes from (?:our |the )?meeting)\b/i.test(q))named.push("meeting");
+ if(!named.length&&campaignDocumentIntent(q))named.push("case");
  const requested=/\b(?:based on|using|use|from|according to|read|summari[sz]e|draft|write|what .{0,40}(?:say|contain|in)|does our)\b/i.test(q);
- const explicit=requested&&(named.length>0||/\bSharePoint\b/i.test(q));
+ const explicit=campaignDocumentIntent(q)||requested&&(named.length>0||/\bSharePoint\b/i.test(q));
  if(explicit&&plan.operation!=="documents")return "This request explicitly needs own-client document evidence, but the proposed operation did not retrieve it. Please restate the source request; no generic template or data query was substituted.";
  if(plan.operation!=="documents")return null;
  const foreign=DOC_CLIENTS.find(c=>c!==owner&&new RegExp(`\\b${c}\\b`,"i").test(q));

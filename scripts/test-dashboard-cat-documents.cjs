@@ -83,6 +83,23 @@ async function seed(c,g=gen){
   assert.match(call.system,/partial evidence cannot support exhaustive claims/);
   for(const foreign of D.DOC_CLIENTS.filter(z=>z!==c))assert.doesNotMatch(call.system,new RegExp(`ZZTEST ${foreign.toUpperCase()} case`));
  }
+ // Campaign-specific talking points require own-client grounding, even
+ // without saying "case for support". Generic ask-visit advice remains allowed.
+ for(const q of ["Cna you connect the talking points to the Washoe campaign?","Tailor the talking points to our campaign","Write an ask-visit script for this campaign"]){
+  assert.ok(D.documentIntentProblem({operation:"knowledge"},q,"wcbhc"),q);
+  assert.equal(D.documentIntentProblem(plan,q,"wcbhc"),null,q);
+  for(const p of [PLANNER_SYSTEM,verificationPrompt(plan)])assert.match(p,/CAMPAIGN-SPECIFIC DRAFTING/);
+  replyPlan=plan;
+  const http=dashboardAssistantRoute("wcbhc",async()=>true),n=provider.length,rr=recordReads,ww=writes.length;
+  const response=await http.POST(new NextRequest("https://fictional.test/api/wcbhc-data-assistant",{method:"POST",headers:{origin:"https://fictional.test","content-type":"application/json"},body:JSON.stringify({messages:[{role:"user",content:"Give me a list of donors to the campaign?"},{role:"assistant",content:"PRIVATE ASSISTANT FACT"},{role:"user",content:q}]})}));
+  const result=await response.json();assert.match(result.answer,/ZZTEST community program/);assert.equal(provider.length,n+3);assert.equal(recordReads,rr);assert.equal(writes.length,ww);
+  for(const call of provider.slice(n))assert.deepEqual(call.messages,[{role:"user",content:q}]);
+  replyPlan={operation:"knowledge"};const before=provider.length;
+  const refusal=await http.POST(new NextRequest("https://fictional.test/api/wcbhc-data-assistant",{method:"POST",headers:{origin:"https://fictional.test","content-type":"application/json"},body:JSON.stringify({messages:[{role:"user",content:q}]})}));
+  assert.match((await refusal.json()).answer,/did not retrieve/);assert.equal(provider.length,before+1,"wrong knowledge routing cannot complete a generic substitute");
+ }
+ assert.equal(D.documentIntentProblem({operation:"knowledge"},"Can you give me talking points for an ask visit?","wcbhc"),null);
+ assert.equal(D.documentIntentProblem({operation:"knowledge"},"Give me generic talking points for a campaign","wcbhc"),null);
  // Reported WCBHC intro email: a future meeting is not saved meeting evidence.
  // First reproduce the observed refusal with the erroneous, independently
  // accepted meeting plan. Then exercise the correct case plan through HTTP.
