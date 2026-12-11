@@ -1,0 +1,26 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const slug = "christmas-tamale-fundraising-lessons";
+const dir = `app/blog/${slug}`;
+const article = JSON.parse(fs.readFileSync(`${dir}/article.json`, "utf8"));
+const page = fs.readFileSync(`${dir}/page.tsx`, "utf8");
+const source = fs.readFileSync(`scripts/fixtures/christmas-tamale-original.txt`, "utf8").trim().split(/\n\n/);
+const rendered = [article.title, article.byline, ...article.intro,
+  ...article.sections.flatMap(s => [s.heading,...s.paragraphs])];
+assert.deepEqual(rendered,source,"Preserve Anthony's supplied Jeff Grandy manuscript verbatim");
+assert.equal(article.sections.length,6);
+assert.equal(article.sections.filter(s=>/^\d\. /.test(s.heading)).length,5);
+assert(page.includes('name: "Jeff J. Grandy"'));
+assert(page.includes('datePublished: "2026-12-11"'));
+assert(page.includes("aspect-[4/3]") && page.includes("sm:float-right"));
+for(const file of ["hero-tamales.jpg","social-card.png","patience.png","mission.png","team.png","return.png","personal.png"]){
+ const stat=fs.statSync(path.join("public/blog",slug,file));
+ assert(stat.size>10000,file+" missing or empty");
+}
+const posts = fs.readFileSync("lib/posts.ts","utf8");
+assert.equal((posts.match(new RegExp(`"slug": "${slug}"`,"g"))||[]).length,1);
+const sitemap = fs.readFileSync("app/sitemap.ts","utf8");
+assert(sitemap.includes(`"/blog/${slug}": "2026-12-11"`));
+assert(sitemap.includes(`    "/blog/${slug}",`));
+console.log("PASS: verbatim manuscript, Jeff byline, five lessons, metadata, hero placement, seven assets, blog index and sitemap.");
