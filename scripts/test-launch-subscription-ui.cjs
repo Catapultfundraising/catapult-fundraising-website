@@ -26,6 +26,9 @@ async function render(c){await act(async()=>root.render(h(Panel,{campaign:c,onDe
  await reply(0,503,{error:"Subscription TEST checkout is disabled."});
  assert.equal(button("Review / create secure TEST checkout").disabled,true);
  await click(button("Load saved TEST subscription history"));await reply(1,200,{enrollments:[]});
+ await click(button("Prepare subscription review reference"));
+ assert.equal(calls.length,2,"Reference preparation must not dispatch");
+ assert.match(document.body.textContent,/Proposed subscription reference: [a-f0-9]{64}/);
  await click(button("Review / create secure TEST checkout"));
  assert.match(calls[2].body.id,/^[a-f0-9]{64}$/);
  assert.deepEqual(Object.keys(calls[2].body).sort(),["confirmed","id","op","ref","selection"]);
@@ -44,6 +47,22 @@ async function render(c){await act(async()=>root.render(h(Panel,{campaign:c,onDe
  assert.equal(button("Review / create secure TEST checkout").disabled,true);
  await click(button("Load saved TEST subscription history"));await reply(calls.length-1,403,{error:"Access removed"});assert.equal(denied,1);
  await render({...campaign,access:{...campaign.access,role:"viewer"}});assert.equal(document.querySelector("button"),null);
+ const setupFile=path.join(process.cwd(),"components/campaign-test-checkout.tsx"),sm=new Module(setupFile,module);
+ sm.filename=setupFile;sm.paths=module.paths;
+ sm._compile(ts.transpileModule(fs.readFileSync(setupFile,"utf8"),{fileName:setupFile,compilerOptions:{jsx:ts.JsxEmit.ReactJSX,
+  module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2017,esModuleInterop:true}}).outputText,setupFile);
+ await act(async()=>root.render(h(sm.exports.CampaignTestCheckout,{campaign,onDenied:()=>denied++})));
+ assert.equal(document.querySelector("input[type=checkbox]"),null);
+ assert.equal(button("Review / open secure TEST checkout").disabled,true);
+ const before=calls.length;
+ await click(button("Prepare setup review reference"));
+ assert.equal(calls.length,before,"Setup reference preparation must not dispatch");
+ assert.match(document.body.textContent,/Test request reference: [a-f0-9]{64}/);
+ global.fetch=(url,init)=>new Promise(resolve=>{assert.equal(url,"/api/campaign-platform/checkout");calls.push({body:JSON.parse(init.body),resolve});});
+ await click(button("Review / open secure TEST checkout"));
+ assert.equal(calls[before].body.remoteTraining,false);
+ assert.match(calls[before].body.id,/^[a-f0-9]{64}$/);
+ await reply(before,503,{error:"Test checkout unavailable; preserve earlier request."});
  await act(async()=>root.unmount());
- console.log("PASS rendered real subscription controls: default OFF, separate setup/terms, bounded history/create/reconcile/cancel, no card data, hosted-link privacy, uncertainty, same-mounted A/B deferred response, denial and viewer.");
+ console.log("PASS rendered setup/subscription pre-dispatch reference preparation with zero requests, setup no-training, and real subscription controls: default OFF, separate setup/terms, bounded history/create/reconcile/cancel, no card data, hosted-link privacy, uncertainty, same-mounted A/B deferred response, denial and viewer.");
 })().catch(e=>{console.error(e);process.exitCode=1;});

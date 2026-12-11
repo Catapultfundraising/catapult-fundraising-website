@@ -23,7 +23,7 @@ function SubscriptionControls({campaign,onDenied}:{campaign:TenantRecord;onDenie
     const ticket=++epoch.current,live=()=>ticket===epoch.current&&active.current===scope;
     if(op==="create"){
       if(!window.confirm(`Create a TEST checkout for ${money(subscriptionCents(selection))} ${selection.cadence==="monthly"?"each month":"for 12 prepaid months"}? Guided setup is separate for each new campaign. No live charge or automatic annual renewal.`))return;
-      request.current??=Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,"0")).join("");
+      if(!request.current)return;
     }
     if(op==="cancel"&&!window.confirm("Request cancellation at the end of the already paid period? No unused prepaid refund. An uncertain cancellation must be reconciled, not retried."))return;
     setBusy(true);
@@ -56,7 +56,12 @@ function SubscriptionControls({campaign,onDenied}:{campaign:TenantRecord;onDenie
           onChange={e=>setSelection({...selection,cadence:e.target.value as SubscriptionSelection["cadence"]})}><option value="monthly">Monthly</option><option value="prepaid12">12 months prepaid</option></select></label>
       </div>
       <p>Subscription amount: {money(subscriptionCents(selection))}. Setup and training are not included in this amount.</p>
-      <button className={button} disabled={busy||!loaded||request.current!==null} onClick={()=>void run("create")}>Review / create secure TEST checkout</button>
+      <button className={button} disabled={busy||request.current!==null} onClick={()=>{
+        request.current=Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,"0")).join("");
+        setMessage("Local review reference prepared. No request or checkout has been sent. This exact reference and selection need separate server approval before dispatch.");
+      }}>Prepare subscription review reference</button>
+      {request.current&&<p className="break-all text-xs">Proposed subscription reference: {request.current}. {selection.plan} / {selection.cadence}. This is a local draft, not authority or payment.</p>}
+      <button className={button} disabled={busy||!loaded||request.current===null} onClick={()=>void run("create")}>Review / create secure TEST checkout</button>
       {rows.map(row=><article key={row.id} className="space-y-2 border-t pt-3">
         <h3 className="font-semibold">{row.plan==="hosted"?"With hosting":"Without hosting"} · {row.cadence==="monthly"?"Monthly":"12 months prepaid"} · {money(row.amountCents)}</h3>
         <p>TEST state: {row.projection.state}. Cancellation: {row.cancellation}. {row.projection.serviceEnd?`Paid service ends ${new Date(row.projection.serviceEnd).toLocaleDateString("en-US")}.`:"No paid coverage confirmed."}</p>

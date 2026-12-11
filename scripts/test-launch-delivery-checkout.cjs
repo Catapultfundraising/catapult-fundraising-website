@@ -28,7 +28,7 @@ const {verifyTestCheckoutEvent}=require(path.join(backend,"lib/campaign-platform
 const {parseServiceRegistry,servicesId}=require(path.join(backend,"lib/campaign-platform/services-model.ts"));
 const {aclId}=require(path.join(backend,"lib/campaign-platform/access-model.ts"));
 const owner={email:"deliveryowner@example.invalid",tenantId:"deliverya"},staff={email:"deliverystaff@example.invalid",tenantId:"deliveryb"},other={email:"deliveryother@example.invalid",tenantId:"deliveryc"};
-const ref={tenantId:owner.tenantId,id:"deliveryfixture"};
+let ref={tenantId:owner.tenantId,id:"deliveryfixture"};
 const facts={id:ref.id,name:"Fictional Delivery Center",goal:2500000,prospects:[],gifts:[],constituents:[],info:{private:"PRIVATE48271",survey:{questions:[{id:"q1",text:"Can we help?",options:["Yes","No"],multi:false}],responses:[{private:"PRIVATE48271"}]}}};
 const base={actor:owner,ref,issuedAt:clock-1000,expiresAt:clock+590000,websiteRelease:"a".repeat(40),backendRelease:"b".repeat(40),websiteOrigin:"https://website.example.vercel.app",backendOrigin:"https://backend.example.vercel.app"};
 const webRuntime=()=>({environment:"preview",branch:"campaign-platform-slice",release:"a".repeat(40),origin:base.websiteOrigin});
@@ -130,8 +130,8 @@ const send=id=>dispatchReviewedSurvey(owner,ref,id,{approval:()=>surveyApproval,
  assert.equal(await cp.accessPort.read({tenantId:ref.tenantId,id:servicesId(ref.id)}),retainedRaw,"post-acceptance expiry/replay must not reset any claim or prior history bytes");
  assert.deepEqual((await store.services(owner,{op:"list",ref})).requests.find(q=>q.id===acceptedThenExpired).surveyEmail,acceptedClaim);
  pass("actual provider acceptance then expiry truthfully reports unconfirmed receipt/do-not-resend, retains exact claim and prevents another wire");
- checkoutApproval={...base,purpose:"checkout-test",account:"acct_fictional",setupPrice:"price_setup",remoteTrainingPrice:"price_training",requestId:"1".repeat(64)};
- await check({...command(),amountCents:1},400);await check({...command(),remoteTraining:"yes"},400);
+ checkoutApproval={...base,purpose:"checkout-test",account:"acct_fictional",setupPrice:"price_setup",remoteTrainingPrice:"price_training",requestId:"1".repeat(64),commands:["history","create","status","confirm"],remoteTraining:false};
+ await check({...command(),amountCents:1},400);await check({...command(),remoteTraining:"yes"},403);
  await check(command(),503,other);
  const i=await store.access(owner,{op:"invite",ref,email:staff.email,role:"staff"});await store.access(staff,{op:"redeem",token:i.token});
  await check(command(),503,staff); // pinned approval denies before role/store, not an account-wide grant.
@@ -139,15 +139,15 @@ const send=id=>dispatchReviewedSurvey(owner,ref,id,{approval:()=>surveyApproval,
  checkoutApproval={...checkoutApproval,actor:owner};
  assert.equal(createWires,0);pass("strict server-owned amount/catalog/scope; unrelated account and staff cannot create");
  const race=()=>post(new Request(base.backendOrigin+"/api/campaign-platform",{method:"POST",headers:{authorization:"Bearer "+process.env.PORTAL_WRITE_SECRET,"content-type":"application/json"},
-  body:JSON.stringify({action:"campaignTestCheckout",actor:owner,command:command("1".repeat(64),true)})}));
+  body:JSON.stringify({action:"campaignTestCheckout",actor:owner,command:command("1".repeat(64),false)})}));
  const results=await Promise.all([race(),race()]);
  assert.ok(results.some(r=>r.status===200));assert.ok(results.every(r=>[200,409].includes(r.status)));
  assert.equal(createWires,1);const open=await check(status("1".repeat(64)));assert.equal(open.state,"open");
- await check(command("1".repeat(64),false),409);assert.equal(createWires,1);
+ await check(command("1".repeat(64),true),403);assert.equal(createWires,1);
  assert.doesNotMatch(JSON.stringify(open),/sk_test|providerId|price_setup|"key"|acct_fictional/);
- pass("actual receiver + ACL/body/services CAS serializes test creation, immutable selection, hosted-card only");
+ pass("actual receiver + ACL/body/services CAS serializes setup-only test creation, changed training selection denied, hosted-card only");
  unpaid=true;await check(confirm(open.id),503);unpaid=false;
- const paid=await check(confirm(open.id));assert.equal(paid.state,"confirmed");assert.deepEqual(paid.entitlement,{mode:"test",guidedSetup:true,remoteTraining:true});
+ const paid=await check(confirm(open.id));assert.equal(paid.state,"confirmed");assert.deepEqual(paid.entitlement,{mode:"test",guidedSetup:true,remoteTraining:false});
  await check(confirm(open.id));assert.equal(createWires,1);
  const beforeRegistry=parseServiceRegistry(await cp.accessPort.read({tenantId:ref.tenantId,id:servicesId(ref.id)}),ref);
  const row=beforeRegistry.testCheckouts[0];
@@ -166,33 +166,45 @@ const send=id=>dispatchReviewedSurvey(owner,ref,id,{approval:()=>surveyApproval,
  const liveRaw=JSON.stringify({...event,livemode:true}),liveSig="t="+Math.floor(clock/1000)+",v1="+crypto.createHmac("sha256","whsec_fictional").update(Math.floor(clock/1000)+"."+liveRaw).digest("hex");
  await assert.rejects(runtime.webhook(liveRaw,liveSig),e=>e.code==="invalid");
  pass("tampered/expired/live webhook denied before entitlement mutation");
- checkoutApproval={...checkoutApproval,requestId:"2".repeat(64)};
+ // Independent negative cases need separate fictional campaigns: setup is one claim per campaign.
+ const originalCheckoutRef=ref,independentCases=[];
+ async function freshCheckoutCase(id){
+  ref={tenantId:owner.tenantId,id:"checkoutcase"+id};
+  await store.saveCampaign(owner,{...facts,id:ref.id});
+  independentCases.push({ref,body:await cp.accessPort.read(ref)});
+  const invite=await store.access(owner,{op:"invite",ref,email:staff.email,role:"staff"});
+  await store.access(staff,{op:"redeem",token:invite.token});
+  checkoutApproval={...checkoutApproval,actor:owner,ref,requestId:id.repeat(64)};
+ }
+ await freshCheckoutCase("2");
  live=true;await check(command("2".repeat(64)),503);live=false;
  assert.equal(createWires,1);await check(command("2".repeat(64)));assert.equal(createWires,1);
- checkoutApproval={...checkoutApproval,requestId:"3".repeat(64)};
+ await freshCheckoutCase("3");
  wrongPrice=true;await check(command("3".repeat(64)),503);wrongPrice=false;assert.equal(createWires,1);
  pass("live operator or wrong test price blocked before checkout POST; uncertain attempts never redispatched");
- checkoutApproval={...checkoutApproval,requestId:"4".repeat(64)};
+ await freshCheckoutCase("4");
  unknown=true;await check(command("4".repeat(64)),503);unknown=false;assert.equal(createWires,2);
  await check(command("4".repeat(64)));assert.equal(createWires,2);
  assert.equal((await check(status("4".repeat(64)))).state,"unconfirmed");
  pass("lost create response retains original test idempotency claim, no blind new session");
- checkoutApproval={...checkoutApproval,requestId:"5".repeat(64)};
+ await freshCheckoutCase("5");
  delayCatalog=async()=>{clock=checkoutApproval.expiresAt;};
  await check(command("5".repeat(64)),503);clock=savedClock;delayCatalog=null;assert.equal(createWires,2);
  pass("catalog response after deadline cannot dispatch a test session");
+ await freshCheckoutCase("6");
  // A pinned invited administrator downgraded during catalog validation.
  await store.access(owner,{op:"member",ref,email:staff.email,role:"administrator"});
  checkoutApproval={...checkoutApproval,actor:staff,requestId:"6".repeat(64)};let downgraded=false;
  delayCatalog=async()=>{if(!downgraded){downgraded=true;await store.access(owner,{op:"member",ref,email:staff.email,role:"viewer"});}};
  await check(command("6".repeat(64)),503,staff);delayCatalog=null;assert.equal(createWires,2);
  pass("post-await actual admin role downgrade blocks provider create");
- checkoutApproval={...checkoutApproval,actor:owner,requestId:"7".repeat(64)};
+ await freshCheckoutCase("7");
  delayCatalog=async()=>{checkoutApproval.expiresAt+=1;};
  await check(command("7".repeat(64)),503);delayCatalog=null;assert.equal(createWires,2);
  checkoutApproval={...checkoutApproval,expiresAt:base.expiresAt};
  pass("in-place approval/release mutation during awaited catalog validation cannot widen captured authority");
- checkoutApproval={...checkoutApproval,actor:owner};
+ ref=originalCheckoutRef;checkoutApproval={...checkoutApproval,actor:owner,ref};
+ for(const fixture of independentCases)assert.equal(await cp.accessPort.read(fixture.ref),fixture.body,"independent negative case preserves its complete original campaign body");
  registry=parseServiceRegistry(await cp.accessPort.read({tenantId:ref.tenantId,id:servicesId(ref.id)}),ref);
  const corrupt=structuredClone(registry);corrupt.testCheckouts[0].entitlement.mode="live";assert.throws(()=>parseServiceRegistry(JSON.stringify(corrupt),ref));
  const badUrl=structuredClone(registry);badUrl.testCheckouts[0].url=["https://checkout.stripe.com/c/pay/fictional"];assert.throws(()=>parseServiceRegistry(JSON.stringify(badUrl),ref));
@@ -206,7 +218,7 @@ const send=id=>dispatchReviewedSurvey(owner,ref,id,{approval:()=>surveyApproval,
  assert.throws(()=>parseServiceRegistry(JSON.stringify({...registry,testCheckouts:[...registry.testCheckouts,registry.testCheckouts[0]]}),ref));
  const legacy={...registry};delete legacy.testCheckouts;assert.doesNotThrow(()=>parseServiceRegistry(JSON.stringify(legacy),ref));
  assert.equal(await cp.accessPort.read(ref),before);
- const campaigns=await store.listCampaigns(owner);assert.equal(campaigns.length,1);assert.equal(campaigns[0].id,ref.id);assert.doesNotMatch(JSON.stringify(campaigns),/evt_fictional|cs_test|testCheckouts/);
+ const campaigns=await store.listCampaigns(owner);assert.equal(campaigns.length,1+independentCases.length);assert.deepEqual(campaigns.map(c=>c.id).sort(),[ref.id,...independentCases.map(c=>c.ref.id)].sort());assert.doesNotMatch(JSON.stringify(campaigns),/evt_fictional|cs_test|testCheckouts/);
  pass("legacy compatibility, corrupted TEST entitlement fails closed, source bytes unchanged, sidecar excluded from campaigns/AI");
 
  // Real policy readers now execute against only fictional, process-local settings.
@@ -242,7 +254,7 @@ const send=id=>dispatchReviewedSurvey(owner,ref,id,{approval:()=>surveyApproval,
   {actor:{...owner,email:owner.email.toUpperCase()}},{actor:{...owner,extra:true}},{ref:{...ref,extra:true}}]){
   assert.throws(()=>pkg.sealOperationApproval({...sample,...patch}));
  }
- const checkoutPackage={...pinned,purpose:"checkout-test",requestId:"e".repeat(64),account:"acct_fictional",setupPrice:"price_setup",remoteTrainingPrice:"price_training"};
+ const checkoutPackage={...pinned,purpose:"checkout-test",requestId:"e".repeat(64),account:"acct_fictional",setupPrice:"price_setup",remoteTrainingPrice:"price_training",commands:["history","create","status","confirm"],remoteTraining:false};
  assert.ok(pkg.readOperationApproval(pkg.sealOperationApproval(checkoutPackage),"checkout-test","backend",rt("backend"),clock));
  for(const field of ["account","setupPrice","remoteTrainingPrice"]){const bad={...checkoutPackage,[field]:[checkoutPackage[field]]};assert.throws(()=>pkg.sealOperationApproval(bad));}
  assert.throws(()=>pkg.sealOperationApproval({...checkoutPackage,remoteTrainingPrice:checkoutPackage.setupPrice}));

@@ -21,7 +21,7 @@ const epoch = (v: unknown): v is number => typeof v === "number" && Number.isSaf
 function validApproval(v: unknown): v is Approval {
   if (!object(v)) return false;
   const shared = ["purpose", "actor", "ref", "issuedAt", "expiresAt", "websiteRelease", "backendRelease", "websiteOrigin", "backendOrigin", "requestId"];
-  if (!exact(v, [...shared, ...(v.purpose === "survey-test-send" ? ["mailKey"] : ["account", "setupPrice", "remoteTrainingPrice"])]) ||
+  if (!exact(v, [...shared, ...(v.purpose === "survey-test-send" ? ["mailKey"] : ["account", "setupPrice", "remoteTrainingPrice", "commands", "remoteTraining"])]) ||
     !object(v.actor) || !exact(v.actor, ["email", "tenantId"]) ||
     !match(v.actor.email, /^[^\s@<>\x00-\x1f\x7f]{1,200}@[^\s@<>\x00-\x1f\x7f]{1,100}\.[^\s@<>\x00-\x1f\x7f]{1,60}$/) ||
     v.actor.email.length > 254 || v.actor.email !== v.actor.email.toLowerCase() || !identity(v.actor.tenantId) ||
@@ -32,7 +32,10 @@ function validApproval(v: unknown): v is Approval {
   if (v.purpose === "survey-test-send") return hex(v.requestId, 20) && hex(v.mailKey, 64);
   return v.purpose === "checkout-test" && hex(v.requestId, 64) &&
     match(v.account, /^acct_[A-Za-z0-9]{1,96}$/) && match(v.setupPrice, /^price_[A-Za-z0-9]{1,96}$/) &&
-    match(v.remoteTrainingPrice, /^price_[A-Za-z0-9]{1,96}$/) && v.setupPrice !== v.remoteTrainingPrice;
+    match(v.remoteTrainingPrice, /^price_[A-Za-z0-9]{1,96}$/) && v.setupPrice !== v.remoteTrainingPrice && v.remoteTraining === false &&
+    Array.isArray(v.commands) && v.commands.length > 0 && v.commands.length <= 4 &&
+    new Set(v.commands).size === v.commands.length &&
+    v.commands.every(c => typeof c === "string" && ["history","create","status","confirm"].includes(c));
 }
 function canonical(v: unknown): string {
   if (!object(v)) return JSON.stringify(v);

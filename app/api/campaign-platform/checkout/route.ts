@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { currentSession } from "@/lib/campaign-platform/server";
 import { accessFailure, sameOriginJson } from "@/lib/campaign-platform/access-http";
 import { AccessError } from "@/lib/campaign-platform/access-model";
-import { reviewedCheckoutApproval } from "@/lib/campaign-platform/checkout-policy.server";
+import { reviewedCheckoutApproval, checkoutCommandGate } from "@/lib/campaign-platform/checkout-policy.server";
 import { operationGate } from "@/lib/campaign-platform/operation-policy";
 import { boundedBody } from "@/lib/campaign-platform/bounded-body";
 export const runtime = "nodejs";
@@ -22,7 +22,7 @@ export async function POST(req: Request) {
     if (JSON.stringify(a) !== JSON.stringify(reviewedCheckoutApproval())) throw new AccessError("denied", "Test checkout approval changed.");
   };
   try {
-    gate();
+    gate(); checkoutCommandGate(a,command);
     const secret = process.env.PORTAL_WRITE_SECRET;
     if (!secret) throw new AccessError("unavailable", "Test store transport unavailable.");
     const r = await fetch(`${a.backendOrigin}/api/campaign-platform`, { method: "POST", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(45000),
