@@ -20,6 +20,24 @@ export interface Post {
 
 export const POSTS: Post[] = [
 {
+  "slug": "2027-capital-campaign-goal-achievable",
+  "date": "2026-12-11",
+  "title": "Before You Launch: 5 Checks to Know If Your 2027 Capital Campaign Goal Is Achievable",
+  "description": "Anthony Alonso’s five checks for a realistic 2027 capital campaign goal: actual need, lead prospects, tax-aware giving options, feasibility interviews and board readiness.",
+  "readTime": "12 min read",
+  "image": "/blog/2027-capital-campaign-goal-achievable/hero-summit-v2.jpg",
+  "alt": "A hiker celebrating at a mountain summit at sunrise",
+  "pillars": [
+    "Capital Campaigns",
+    "Feasibility Studies",
+    "Major Gifts"
+  ],
+  "services": [
+    "capital-campaign",
+    "board-development"
+  ]
+},
+{
   "slug": "give-get-or-grow-board-fundraising-retreat",
   "date": "2026-12-07",
   "title": "Give, Get or Grow: A Board Fundraising Framework for Your January Retreat",
