@@ -37,8 +37,8 @@ const jsonLd = {
   "@context": "https://schema.org",
   "@type": "BlogPosting",
   headline: HEADLINE,
-  datePublished: "2026-12-10",
-  dateModified: "2026-12-10",
+  datePublished: "2026-12-11",
+  dateModified: "2026-12-11",
   description: DESCRIPTION,
   image: `${SITE_URL}${IMG}/social-card-v2.png`,
   author: {

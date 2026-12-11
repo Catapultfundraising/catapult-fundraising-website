@@ -22,3 +22,12 @@ console.log("PASS: article metadata, five sections and assets, links, unique lis
 
 assert.ok(!page.includes("hero-planning.jpg"));
 assert.ok(page.includes("mountain summit at sunrise"));
+
+const entry = posts.slice(posts.indexOf(`"slug": "${slug}"`), posts.indexOf("\n},", posts.indexOf(`"slug": "${slug}"`)));
+assert.ok(entry.includes("hero-summit-v2.jpg"), "listing uses approved summit hero");
+assert.ok(!entry.includes("hero-planning.jpg"), "old planning hero absent from listing");
+assert.ok(entry.includes("mountain summit at sunrise"), "listing alt matches hero");
+assert.ok(entry.includes('"date": "2026-12-11"'), "actual publication date");
+assert.ok(page.includes('datePublished: "2026-12-11"'));
+assert.ok(sitemap.includes('"/blog/2027-capital-campaign-goal-achievable": "2026-12-11"'));
+console.log("PASS: approved listing hero, alt and actual publication date");
