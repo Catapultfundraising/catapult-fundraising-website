@@ -77,7 +77,10 @@ export default function ChristmasTamalePost() {
           : "mt-4 text-lg leading-relaxed text-[rgb(var(--ink))]/70"}>{p}</p>)}
       </section>)}
       <p className="mt-8 text-lg"><Link href="/contact" className="font-semibold text-[rgb(var(--navy))] underline underline-offset-4">Let's talk about your 2027 fundraising plans.</Link></p>
-      <p className="mt-4 text-lg"><a href="https://go.catapultfr.com/meetings/jeff-grandy" className="font-semibold text-[rgb(var(--navy))] underline underline-offset-4" target="_blank" rel="noopener noreferrer">Schedule a conversation with Jeff.</a></p>
+      <div>
+        <a className="mt-5 inline-flex rounded-full bg-[rgb(var(--brass))] px-6 py-3 font-semibold text-[rgb(var(--navy))]" href="https://go.catapultfr.com/meetings/jeff-grandy">Book a 30-minute call with Jeff</a>
+        <p className="mt-3 text-sm text-[rgb(var(--ink))]/60">Select “30 mins” on Jeff’s calendar.</p>
+      </div>
       <p className="mt-10 border-t border-[rgb(var(--line))] pt-4 text-xs leading-relaxed text-[rgb(var(--ink))]/60">
         Photo: <a className="underline" href="https://unsplash.com/photos/ikF0P2FJ78o" target="_blank" rel="noopener noreferrer">Krish Parmar / Unsplash</a>.
       </p>

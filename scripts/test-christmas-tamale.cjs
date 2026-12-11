@@ -17,8 +17,12 @@ assert(page.includes("aspect-[4/3]") && page.includes("sm:float-right"));
 assert(!page.includes("not a photograph of Jeff"));
 assert(!page.includes("Tamale photograph used for illustration"));
 assert(page.includes('href="https://go.catapultfr.com/meetings/jeff-grandy"'));
-assert(page.includes("Schedule a conversation with Jeff."));
-assert(page.indexOf("Schedule a conversation with Jeff.") > page.indexOf("</section>)}"));
+const referencePage = fs.readFileSync("app/blog/mission-before-recognition/page.tsx", "utf8");
+const referenceButton = referencePage.match(/<a className="[^"]+" href="https:\/\/go\.catapultfr\.com\/meetings\/jeff-grandy">Book a 30-minute call with Jeff<\/a>/);
+assert(referenceButton, "Reference booking button must exist");
+assert(page.includes(referenceButton[0]), "Booking button must exactly match Mission Before Recognition");
+assert(page.indexOf(referenceButton[0]) > page.indexOf("</section>)}"));
+assert(page.includes("Select “30 mins” on Jeff’s calendar."));
 for(const file of ["hero-tamales.jpg","social-card.png","patience.png","mission.png","team.png","return.png","personal.png"]){
  const stat=fs.statSync(path.join("public/blog",slug,file));
  assert(stat.size>10000,file+" missing or empty");
