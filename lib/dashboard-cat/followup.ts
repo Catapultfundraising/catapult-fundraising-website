@@ -61,7 +61,9 @@ export function standaloneRoutingCore(raw: string): string | null {
   let core = raw.trim();
   core = core.replace(/^please\s+/i, "");
   core = core.replace(/^(?:can|could|would|will)\s+you\s+(?:please\s+)?/i, "");
+  core = core.replace(/^i(?:['’]d| would)\s+like\s+to\s+(?:see|know)\s+/i, "show ");
   core = core.replace(/^tell\s+me\s+/i, "");
+  core = core.replace(/^(?:give\s+me\s+(?:a|the)\s+list\s+of|(?:the\s+)?names\s+of)\s+/i, "show ");
   // Unknown scaffolding and repeated/compound prefixes fail the existing
   // opening check below. No suffix, conjunction, number or negation is removed.
   return core;
@@ -77,7 +79,7 @@ export function isStandaloneQuestion(raw: string): boolean {
   if (/\b(?:list|group|set|selection|results?|matches|subset|cohort|remaining|rest|others|left)\b/i.test(text.replace(/^(?:please\s+)?list\b/i,""))) return false;
   if (/\b(?:they|them|their|those|these|instead|also|too|same|previous|above|below|this|that|it|its|ones|former|latter|remaining)\b|\b(?:from|in|of)\s+(?:the\s+|our\s+)?(?:list|group|set|selection|results?)\b|\blast\s+(?:list|query|results?)\b/i.test(text)) return false;
   return /^(?:please\s+)?(?:how\s+(?:many|much)|who|which|what|list|show)\b/i.test(text) &&
-    /\b(?:donors?|prospects?|portfolios?|solicitors?|campaign|pledges?|gifts?|capacity|CPTID)\b/i.test(text);
+    /\b(?:donors?|prospects?|portfolios?|solicitors?|campaign|pledges?|gifts?|given|gave|donated|contributed|capacity|CPTID)\b/i.test(text);
 }
 export function isAmendmentText(text: string) { return command(text)!==null; }
 export function amendCarriedPlan(base: CarriedPlan, latest: string): {plan:CarriedPlan; change:string} | {clarify:string} {
