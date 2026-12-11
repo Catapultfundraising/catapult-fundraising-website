@@ -1,0 +1,21 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const slug = "2027-capital-campaign-goal-achievable";
+const page = fs.readFileSync(`app/blog/${slug}/page.tsx`, "utf8");
+const posts = fs.readFileSync("lib/posts.ts", "utf8");
+const sitemap = fs.readFileSync("app/sitemap.ts", "utf8");
+assert.equal((posts.match(new RegExp(`"slug": "${slug}"`, "g")) || []).length, 1);
+assert.equal((sitemap.match(new RegExp(`/blog/${slug}`, "g")) || []).length, 2);
+for (const name of ["need", "prospects", "tax", "study", "board"]) {
+  assert.ok(page.includes(`/${name}.webp`));
+  assert.ok(fs.statSync(`public/blog/${slug}/${name}.webp`).size > 10000);
+}
+assert.equal((page.match(/<H2>[1-5]\./g) || []).length, 5);
+assert.equal((page.match(/<li>/g) || []).length, 9); // five study findings + four source entries
+for (const copy of ["76.4%", "2.9%", "6.6%", "1.6%", "0.5%", "$20,000", "January 20, 2027", "11:30 a.m. PT", "not cash available today", "President &amp; CEO", "aspect-[4/3]"]) assert.ok(page.includes(copy), copy);
+for (const href of ["/webinars", "/resources/campaign-readiness-assessment", "/contact"]) assert.ok(page.includes(`href="${href}"`));
+for (const asset of ["hero-planning.jpg", "social-card.png"]) assert.ok(fs.statSync(`public/blog/${slug}/${asset}`).size > 10000);
+assert.ok(!page.includes("irrevocable commitment"));
+assert.ok(!page.includes("all charitable dollars"));
+assert.ok(!page.includes("\u2014"));
+console.log("PASS: article metadata, five sections and assets, links, unique listing, sitemap, tax safeguards");
