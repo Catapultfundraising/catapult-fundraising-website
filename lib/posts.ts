@@ -21,7 +21,7 @@ export interface Post {
 export const POSTS: Post[] = [
 {
   "slug": "christmas-tamale-fundraising-lessons",
-  "date": "2026-12-11",
+  "date": "2026-12-12",
   "title": "Unwrapping the Secrets of Fundraising: Lessons from a Christmas Tamale",
   "description": "Jeff J. Grandy shares five fundraising lessons from his family's Christmas tamale tradition: patience, mission, teamwork, donor loyalty and a personal touch.",
   "readTime": "4 min read",

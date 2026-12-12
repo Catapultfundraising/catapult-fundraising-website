@@ -24,7 +24,7 @@ export const metadata = {
 const jsonLd = {
   "@context": "https://schema.org", "@type": "BlogPosting",
   headline: article.title, description: DESCRIPTION,
-  datePublished: "2026-12-11", dateModified: "2026-12-11",
+  datePublished: "2026-12-12", dateModified: "2026-12-12",
   image: `${SITE}${IMG}/hero-tamales.jpg`,
   author: { "@type": "Person", name: "Jeff J. Grandy",
     jobTitle: "Vice President of Client Development", url: `${SITE}/our-team`,

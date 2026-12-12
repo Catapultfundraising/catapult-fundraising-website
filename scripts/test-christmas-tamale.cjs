@@ -12,7 +12,7 @@ assert.deepEqual(rendered,source,"Preserve Anthony's supplied Jeff Grandy manusc
 assert.equal(article.sections.length,6);
 assert.equal(article.sections.filter(s=>/^\d\. /.test(s.heading)).length,5);
 assert(page.includes('name: "Jeff J. Grandy"'));
-assert(page.includes('datePublished: "2026-12-11"'));
+assert(page.includes('datePublished: "2026-12-12"'));
 assert(page.includes("aspect-[4/3]") && page.includes("sm:float-right"));
 assert(!page.includes("not a photograph of Jeff"));
 assert(!page.includes("Tamale photograph used for illustration"));
@@ -28,8 +28,9 @@ for(const file of ["hero-tamales.jpg","social-card.png","patience.png","mission.
  assert(stat.size>10000,file+" missing or empty");
 }
 const posts = fs.readFileSync("lib/posts.ts","utf8");
+assert(posts.includes('"slug": "christmas-tamale-fundraising-lessons",\n  "date": "2026-12-12"'));
 assert.equal((posts.match(new RegExp(`"slug": "${slug}"`,"g"))||[]).length,1);
 const sitemap = fs.readFileSync("app/sitemap.ts","utf8");
-assert(sitemap.includes(`"/blog/${slug}": "2026-12-11"`));
+assert(sitemap.includes(`"/blog/${slug}": "2026-12-12"`));
 assert(sitemap.includes(`    "/blog/${slug}",`));
 console.log("PASS: verbatim manuscript, Jeff byline, five lessons, metadata, hero placement, seven assets, blog index and sitemap.");
