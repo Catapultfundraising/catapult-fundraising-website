@@ -408,12 +408,20 @@ const post=async(route,c,body)=>{const r=await route.POST(request(c,body));store
    const bad=await post(rt,c,{messages:[user(q)]});assert.match(bad.body.answer,/Unsupported/);assert.equal(reads,denied);auditReply=null;
   }
   // A standalone advice request cannot answer all the old failed donor asks.
-  reply={operation:"knowledge"};const q="Can you give me talking points for an ask visit?",m=calls.length;
-  await post(rt,c,{messages:[user("Give me a list of donors to the campaign?"),assistant("OLD DONOR REFUSAL"),user(q)]});
-  assert.deepEqual(calls.at(-1).messages,[user(q)],"new advice does not receive earlier unrelated donor intent");
-  assert.match(calls.at(-1).system,/Do not volunteer donor-list, privacy or dashboard-access refusals/);
-  assert.ok(calls.at(-1).system.length<=39000,"advice instruction is inside the existing prompt budget");
-  assert.equal(calls.length,m+2);
+  reply=donorPlan();const adviceSeed=await post(rt,c,{messages:[user("How many donors have given to the campaign?")]});
+  assert.ok(adviceSeed.body.contextToken);
+  for(const q of ["Can you give me talking points for an ask visit?","Could you draft talking points for an ask visit?","Prepare a campaign-chair recruitment plan","Explain how to conduct an ask visit","Please suggest questions for a donor visit"]){
+   for(const contextToken of [undefined,adviceSeed.body.contextToken]){
+    reply={operation:"knowledge"};const m=calls.length,n=reads;
+    const x=await post(rt,c,{messages:[user("Give me a list of donors to the campaign?"),assistant("OLD DONOR REFUSAL"),user(q)],...(contextToken?{contextToken}:{})});
+    assert.match(x.body.answer,/Board training/,c+" "+q+" signed="+!!contextToken);
+    assert.equal(x.body.contextToken,null);assert.equal(x.body.proposal,undefined);assert.equal(reads,n,"new advice cannot read stale donor data");
+    assert.deepEqual(calls.at(-1).messages,[user(q)],"new advice does not receive earlier unrelated donor intent");
+    assert.match(calls.at(-1).system,/Do not volunteer donor-list, privacy or dashboard-access refusals/);
+    assert.ok(calls.at(-1).system.length<=39000,"advice instruction is inside the existing prompt budget");
+    assert.equal(calls.length,m+2);
+   }
+  }
  }
  ledger=[];
  // Final auth denial returns no results/context even after an authorized read.

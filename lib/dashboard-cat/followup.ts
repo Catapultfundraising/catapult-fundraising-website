@@ -78,6 +78,11 @@ export function isStandaloneQuestion(raw: string): boolean {
   if (campaignDonorRequest(text) || campaignProspectRequest(text) || assignedProspectRequest(text)) return true;
   if (/\b(?:list|group|set|selection|results?|matches|subset|cohort|remaining|rest|others|left)\b/i.test(text.replace(/^(?:please\s+)?list\b/i,""))) return false;
   if (/\b(?:they|them|their|those|these|instead|also|too|same|previous|above|below|this|that|it|its|ones|former|latter|remaining)\b|\b(?:from|in|of)\s+(?:the\s+|our\s+)?(?:list|group|set|selection|results?)\b|\blast\s+(?:list|query|results?)\b/i.test(text)) return false;
+  // Complete advice/drafting instructions also start a new intent. This is
+  // routing only: original bytes still reach the normal planner, document
+  // admission and independent data-query audit. Dependent result-set words
+  // above remain fenced; no carried query is silently rewritten here.
+  if (/^(?:give\s+me|draft|write|prepare|create|explain|suggest|recommend|help\s+me|connect|adapt|tailor)\b/i.test(text)) return true;
   return /^(?:please\s+)?(?:how\s+(?:many|much)|who|which|what|list|show)\b/i.test(text) &&
     /\b(?:donors?|prospects?|portfolios?|solicitors?|campaign|pledges?|gifts?|given|gave|donated|contributed|capacity|CPTID)\b/i.test(text);
 }
