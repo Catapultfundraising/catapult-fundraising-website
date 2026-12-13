@@ -27,13 +27,13 @@ export const metadata = {
     publishedTime: DATE,
     modifiedTime: DATE,
     authors: ["Anthony R. Alonso"],
-    images: [{ url: `${SITE_URL}${IMG}/social-card.png`, width: 1200, height: 630, alt: "Your Year-End Campaign Is Over. Now What? By Anthony R. Alonso, Catapult Fundraising." }],
+    images: [{ url: `${SITE_URL}${IMG}/social-card-v2.png`, width: 1200, height: 630, alt: "Your Year-End Campaign Is Over. Now What? By Anthony R. Alonso, Catapult Fundraising." }],
   },
   twitter: {
     card: "summary_large_image",
     title: HEADLINE,
     description: DESCRIPTION,
-    images: [`${SITE_URL}${IMG}/social-card.png`],
+    images: [`${SITE_URL}${IMG}/social-card-v2.png`],
   },
 };
 
@@ -44,7 +44,7 @@ const jsonLd = {
   description: DESCRIPTION,
   datePublished: DATE,
   dateModified: DATE,
-  image: `${SITE_URL}${IMG}/social-card.png`,
+  image: `${SITE_URL}${IMG}/social-card-v2.png`,
   author: { "@type": "Person", name: "Anthony R. Alonso", jobTitle: "President & CEO", url: `${SITE_URL}/our-team`, worksFor: { "@id": `${SITE_URL}/#organization` } },
   publisher: { "@id": `${SITE_URL}/#organization` },
   mainEntityOfPage: `${SITE_URL}/blog/${SLUG}`,
@@ -83,7 +83,7 @@ export default function YearEndDonorRetentionPage() {
             WebkitMaskRepeat: "no-repeat",
             maskRepeat: "no-repeat",
           }}>
-            <Image src={`${IMG}/hero.webp`} alt="A navy telephone and thank-you envelopes surrounded by gold New Year’s confetti" fill priority className="object-cover" sizes="(min-width: 768px) 320px, (min-width: 640px) 288px, 100vw" />
+            <Image src={`${IMG}/hero-v2.webp`} alt="A handwritten thank-you card in a white envelope surrounded by red envelopes" fill priority className="object-cover" sizes="(min-width: 768px) 320px, (min-width: 640px) 288px, 100vw" />
           </div>
         </figure>
         <P>{"During the pandemic, clients kept asking us what they could do for their donors from home. We came up with something we call Five by Ten: pick up the phone and thank five donors by 10 a.m. No ask. Just call to say thank you and see how they’re doing."}</P>

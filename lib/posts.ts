@@ -25,8 +25,8 @@ export const POSTS: Post[] = [
   "title": "Your Year-End Campaign Is Over. Now What?",
   "description": "Turn December’s first gifts into lasting donor relationships with a 90-day plan for thank-you calls, impact updates and a thoughtful second ask.",
   "readTime": "4 min read",
-  "image": "/blog/year-end-donor-retention-90-day-plan/hero.webp",
-  "alt": "A navy telephone and thank-you envelopes surrounded by gold New Year’s confetti",
+  "image": "/blog/year-end-donor-retention-90-day-plan/hero-v2.webp",
+  "alt": "A handwritten thank-you card in a white envelope surrounded by red envelopes",
   "pillars": [
     "Annual Fund"
   ],
