@@ -4,8 +4,8 @@ import { bytesHash, canonical, createKnowledgePolicy, knowledgeHash, type Knowle
 export type PublicationStore = {
   snapshot: () => Promise<{ bytes: Uint8Array; etag: string }>;
   read: (hash: string, limit: number) => Promise<Uint8Array | null>;
-  create: (hash: string, bytes: Uint8Array, beforeWrite: () => void) => Promise<void>;
-  swap: (bytes: Uint8Array, etag: string, beforeWrite: () => void) => Promise<void>;
+  create: (hash: string, bytes: Uint8Array, beforeWrite: () => void | Promise<void>) => Promise<void>;
+  swap: (bytes: Uint8Array, etag: string, beforeWrite: () => void | Promise<void>) => Promise<void>;
 };
 export type PublicationApproval = {
   packageHash: string; baselineHash: string; release: string; deployment: string;
@@ -32,7 +32,7 @@ const parse = (b: Uint8Array): unknown => JSON.parse(new TextDecoder("utf-8", { 
  */
 export async function publishReviewedAdvice(raw: unknown, approval: PublicationApproval | RecurringPublicationPolicy,
   contract: KnowledgeContract, store: PublicationStore, runtime: {release: string; deployment: string},
-  now = () => Date.now()) {
+  now = () => Date.now(), recheckAuthority?: () => Promise<void>) {
   const recurring = "mode" in (approval ?? {}) && (approval as RecurringPublicationPolicy).mode === "recurring";
   const authorized = () => {
     if (!(recurring
@@ -50,6 +50,11 @@ export async function publishReviewedAdvice(raw: unknown, approval: PublicationA
       !Number.isSafeInteger(approval.notBefore) || !Number.isSafeInteger(approval.expiresAt) ||
       approval.notBefore <= 0 || approval.expiresAt <= approval.notBefore || (!recurring && approval.expiresAt - approval.notBefore > 900_000) ||
       now() < approval.notBefore || now() >= approval.expiresAt) return deny();
+  };
+  const beforeWrite = async () => {
+    authorized();
+    if (recheckAuthority) await recheckAuthority();
+    authorized(); // fresh policy read itself may outlive the absolute window
   };
   authorized();
   if (!exact(raw, ["kind","baselineHash","release","manifest","artifacts","reviewReceipt"]) ||
@@ -144,10 +149,10 @@ export async function publishReviewedAdvice(raw: unknown, approval: PublicationA
   }
   for (let i = 0; i < blobs.length; i++) {
     authorized();
-    await store.create(proposed.artifacts[i].hash, blobs[i], authorized);
+    await store.create(proposed.artifacts[i].hash, blobs[i], beforeWrite);
   }
   authorized(); // awaited validation/upload cannot carry expired authority to CAS
-  await store.swap(manifestBytes, snapshot.etag, authorized);
+  await store.swap(manifestBytes, snapshot.etag, beforeWrite);
   const final = await store.snapshot();
   if (bytesHash(final.bytes) !== bytesHash(manifestBytes)) return deny();
   return { state: "published" as const, revision: proposed.revision, packageHash };

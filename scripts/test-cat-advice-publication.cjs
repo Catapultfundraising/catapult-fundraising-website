@@ -8,7 +8,7 @@ global.fetch=async()=>{throw Error("network_forbidden")};
 const {knowledgeHash:h,bytesHash:bh,canonical}=require("../lib/shared-advice/approved-knowledge.ts");
 const {EMPLOYEE_ADVICE_CONTRACT:c,employeeAdvicePolicy:p}=require("../lib/dashboard-cat/shared-advice.ts");
 const {publishReviewedAdvice:publish}=require("../lib/shared-advice/publication.ts");
-const {advicePublicationRoute,advicePublicationStatus,privatePublicationStore}=require("../lib/shared-advice/publication-route.server.ts");
+const {advicePublicationRoute,advicePublicationStatus,privatePublicationStore,readPublicationAuthority}=require("../lib/shared-advice/publication-route.server.ts");
 const now=1800000000000,release="a".repeat(40),deployment="dpl_fictional";
 const bytes=x=>Buffer.from(canonical(x)),b64=b=>b.toString("base64"),clone=x=>JSON.parse(JSON.stringify(x));
 const passage=i=>{const text=`Fictional stewardship ${i}: thank supporters promptly.`;return {id:h("id"+i),source:h("source"+i),sourceVersion:h("v"+i),title:"Fictional advice",category:"Stewardship",text,textHash:h(text)}};
@@ -86,12 +86,12 @@ test("expiry after awaited uploads prevents CAS; lost CAS response reconciles ex
 });
 test("HTTP default-off and wrong purpose credential cause zero store/body reads; composed real JSON succeeds",async()=>{
  const env={...process.env};try{
-  let opened=0;const s=store(),route=advicePublicationRoute(()=>{opened++;return s});
+  let opened=0,authorityReads=0;const s=store(),route=advicePublicationRoute(()=>{opened++;return s},async()=>{authorityReads++;return {approval:approval(body()),hash:h("installed")}});
   delete process.env.CAT_ADVICE_PUBLICATION_ENABLED;
-  assert.equal((await route(new Request("https://fictional.invalid",{method:"POST",body:"not json"}))).status,403);assert.equal(opened,0);
+  assert.equal((await route(new Request("https://fictional.invalid",{method:"POST",body:"not json"}))).status,403);assert.equal(opened,0);assert.equal(authorityReads,0);
   process.env.CAT_ADVICE_PUBLICATION_ENABLED="1";process.env.CAT_ADVICE_PUBLICATION_CAPABILITY="f".repeat(40);
   assert.equal((await route(new Request("https://fictional.invalid",{method:"POST",headers:{authorization:"Bearer wrong"}}))).status,403);assert.equal(opened,0);
-  const raw=body();process.env.CAT_ADVICE_PUBLICATION_APPROVAL=JSON.stringify(approval(raw));process.env.VERCEL_GIT_COMMIT_SHA=release;process.env.VERCEL_DEPLOYMENT_ID=deployment;
+  const raw=body();process.env.VERCEL_GIT_COMMIT_SHA=release;process.env.VERCEL_DEPLOYMENT_ID=deployment;
   // Real clock approval for the HTTP owner; artifact fixture clock remains valid by stubbing Date.now.
   const oldNow=Date.now;Date.now=()=>now;
   try {const res=await route(new Request("https://fictional.invalid/api/employee-cat-advice-publication",{method:"POST",headers:{authorization:`Bearer ${"f".repeat(40)}`,"content-type":"application/json"},body:JSON.stringify(raw)}));assert.equal(res.status,200)}finally{Date.now=oldNow}
@@ -123,6 +123,64 @@ test("adapter rechecks authority after delayed provider HEAD immediately before 
   put:async()=>{puts++},
  };
  try{const raw=body();await assert.rejects(()=>publish(raw,approval(raw),c,privatePublicationStore(),runtime,()=>clock));assert.equal(puts,0)}finally{blobImpl=old}
+});
+test("fixed private authority path permits post-deployment installation, never env/caller installation",async()=>{
+ const env={...process.env},old=blobImpl,oldNow=Date.now;let installed=null,reads=0,opened=0;const requests=[];
+ process.env.CAT_ADVICE_PUBLICATION_ENABLED="1";process.env.CAT_ADVICE_PUBLICATION_CAPABILITY="f".repeat(40);
+ process.env.CAT_ADVICE_PUBLICATION_APPROVAL=JSON.stringify(approval(body())); // must be ignored
+ process.env.VERCEL_GIT_COMMIT_SHA=release;process.env.VERCEL_DEPLOYMENT_ID=deployment;Date.now=()=>now;
+ const path=`employee-advice/publication-policy/v1/${deployment}.json`;
+ blobImpl={get:async(name,options)=>{reads++;requests.push(name);assert.equal(options.access,"private");assert.equal(options.useCache,false);if(!installed||name!==path)return null;return {statusCode:200,blob:{pathname:name,size:installed.length},stream:new ReadableStream({start(c){c.enqueue(installed);c.close()}})}}};
+ const s=store(),route=advicePublicationRoute(()=>{opened++;return s});
+ const request=()=>new Request("https://fictional.invalid/api/employee-cat-advice-publication",{method:"POST",headers:{authorization:`Bearer ${"f".repeat(40)}`,"content-type":"application/json"},body:JSON.stringify(body())});
+ try{
+  assert.equal((await route(request())).status,409);assert.equal(opened,0);assert.equal(reads,1);
+  installed=bytes(approval(body())); // independent installation, deployment already exists
+  assert.equal((await route(request())).status,200);assert.ok(requests.every(x=>x===path));
+  process.env.VERCEL_DEPLOYMENT_ID="dpl_sameSHAnewdeployment";
+  assert.equal((await route(request())).status,409);assert.equal(requests.at(-1),"employee-advice/publication-policy/v1/dpl_sameSHAnewdeployment.json");
+  process.env.VERCEL_DEPLOYMENT_ID="../caller-selected";
+  const count=reads;assert.equal((await route(request())).status,409);assert.equal(reads,count);
+ }finally{blobImpl=old;Date.now=oldNow;process.env=env}
+});
+test("private authority reader bounds/fatal-decodes bytes and refuses wrong identity/path without corpus access",async()=>{
+ const old=blobImpl,path=`employee-advice/publication-policy/v1/${deployment}.json`;
+ try{
+  for(const [data,metadata] of [[bytes({...approval(body()),release:"b".repeat(40)}),{}],[bytes(approval(body())),{pathname:"employee-advice/reviewed/v1/active.json"}],[Buffer.from([255]),{}],[Buffer.alloc(8193,32),{}],[bytes(approval(body())),{size:1}]]){
+   blobImpl={get:async()=>({statusCode:200,blob:{pathname:path,size:data.length,...metadata},stream:new ReadableStream({start(c){c.enqueue(data);c.close()}})})};
+   await assert.rejects(()=>readPublicationAuthority(runtime));
+  }
+ }finally{blobImpl=old}
+});
+test("actual HTTP/Blob traversal rechecks installed authority and expiry after fresh read before writes",async()=>{
+ const env={...process.env},old=blobImpl,oldNow=Date.now;
+ try{
+  process.env.CAT_ADVICE_PUBLICATION_ENABLED="1";process.env.CAT_ADVICE_PUBLICATION_CAPABILITY="f".repeat(40);
+  process.env.VERCEL_GIT_COMMIT_SHA=release;process.env.VERCEL_DEPLOYMENT_ID=deployment;
+  for(const outcome of ["success","withdrawn","changed","expired"]){
+   const s=store(),activePath=c.prefix+"active.json",policyPath=`employee-advice/publication-policy/v1/${deployment}.json`;
+   let clock=now,policyReads=0,puts=0;Date.now=()=>clock;class BlobNotFoundError extends Error{}
+   blobImpl={BlobNotFoundError,
+    head:async name=>{const b=name===activePath?s.active:s.blobs.get(name.split("/").pop().slice(0,-5));if(!b)throw new BlobNotFoundError();return {pathname:name,size:b.length,etag:s.etag}},
+    get:async(name,options)=>{
+     let b;
+     if(name===policyPath){
+      policyReads++;assert.equal(options.useCache,false);
+      if(policyReads>1&&outcome==="withdrawn")return null;
+      if(policyReads>1&&outcome==="expired")clock=now+10000;
+      b=bytes(policyReads>1&&outcome==="changed"?{...approval(body()),expiresAt:now+9999}:approval(body()));
+     }else b=name===activePath?s.active:s.blobs.get(name.split("/").pop().slice(0,-5));
+     return b?{statusCode:200,blob:{pathname:name,size:b.length},stream:new ReadableStream({start(c){c.enqueue(b);c.close()}})}:null;
+    },
+    put:async(name,b,options)=>{puts++;if(name===activePath)await s.swap(b,options.ifMatch);else await s.create(name.split("/").pop().slice(0,-5),b)},
+   };
+   const response=await advicePublicationRoute()(new Request("https://fictional.invalid/api/employee-cat-advice-publication",{method:"POST",headers:{authorization:`Bearer ${"f".repeat(40)}`,"content-type":"application/json"},body:JSON.stringify(body())}));
+   assert.equal(response.status,outcome==="success"?200:409);
+   assert.equal(puts,outcome==="success"?2:0);
+   assert.equal(bh(s.active),bh(outcome==="success"?successor:baseline));
+   assert.ok(policyReads>=2);
+  }
+ }finally{blobImpl=old;Date.now=oldNow;process.env=env}
 });
 if(process.env.CAT_PACKAGER_FIXTURE)test("Python packager actual body composes with TypeScript recurring receiver and current consumer",async()=>{
  const f=JSON.parse(fs.readFileSync(process.env.CAT_PACKAGER_FIXTURE,"utf8")),s=store();

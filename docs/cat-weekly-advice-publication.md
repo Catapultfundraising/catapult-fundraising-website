@@ -43,12 +43,56 @@ It does not dispatch a POST, clear a hold, renew anything or adopt an orphan.
 ## Independently installed server authority
 
 Only final human activation may provision the dedicated capability, enable flag
-and `CAT_ADVICE_PUBLICATION_APPROVAL`. No setup or activation was performed.
+and independent private Blob authority document. No setup or activation was performed.
 Both modes bind the server's actual `VERCEL_GIT_COMMIT_SHA` **and unique**
 `VERCEL_DEPLOYMENT_ID` (`dpl_...`), not just a commit or branch alias.
-Provisioning exact deployment authority is a separately reviewed installation
-step after its identity is known; runtime metadata echo is not authority.
-Platform-reported deployment identity must be verified during that installation.
+### Implemented non-self-referential installation
+
+The receiver derives exactly this private Blob path from its platform runtime
+deployment ID, never a request parameter, header, alias, or environment policy:
+
+`employee-advice/publication-policy/v1/<runtime dpl_ID>.json`
+
+This namespace is outside `employee-advice/reviewed/v1/`, so no corpus artifact
+slot or consumer reader changes. The installed Blob SDK uses existing OIDC
+credential resolution. The receiver has **no authority-document write or install
+endpoint**, and `CAT_ADVICE_PUBLICATION_APPROVAL` is ignored.
+
+Bounded activation procedure, to be executed only after exact final approval:
+
+1. Provision the purpose capability and default-off-to-on flag only as separately
+   approved for the reviewed release. Deploy it by the separately approved
+   normal process. With no policy object it still refuses every publication.
+2. Obtain the completed deployment's immutable `dpl_...` identity and commit
+   from the authenticated platform owner. Independently verify both against the
+   reviewed release and expected audience/store. Do not copy either from a
+   publication caller or use an alias as identity.
+3. Prepare a <=8192-byte JSON file containing exactly one of the policy objects
+   below, with those independently verified release/deployment values and
+   explicit bounds. Independently review its exact bytes/hash and authority.
+4. Through the separately approved official private Blob storage controls,
+   create exactly that deployment's path with the reviewed bytes, no random
+   suffix and private access. This happens **after** the deployment exists and
+   does not change its code, environment snapshot or deployment identity.
+5. Independently download/verify that exact private object before the separately
+   approved acceptance POST. No receiver/body/caller can install it.
+
+Every authorized POST reads that fixed object uncached, private, with a2500ms
+timeout, fatal UTF-8 decoding, exact pathname/returned-size checks, and an8192
+byte streaming ceiling. Invalid/missing/wrong-identity objects refuse publication.
+The default-off flag and purpose capability are checked **before** body, policy
+or corpus storage access. A new same-SHA deployment chooses a different absent
+path and cannot inherit old authority.
+
+Immediately before each provider upload/CAS, after awaited metadata, the receiver
+reads the policy again and requires identical exact bytes, then rechecks the
+absolute expiry. Withdrawal, any byte change or expiry blocks the next write.
+Exact reviewed withdrawal is deletion of that deployment's policy object through
+the separately approved official storage owner, plus read-only absence check;
+it never restores a manifest or revokes already accepted content. An already
+accepted in-flight provider write can still need reconciliation. Expiry alone
+is not operator revocation. Review every previously authorized deployment path
+separately; changing the current alias or environment does not withdraw them.
 
 One-release exact mode, useful for first controlled acceptance:
 
