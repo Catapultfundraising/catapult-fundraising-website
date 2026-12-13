@@ -20,6 +20,22 @@ export interface Post {
 
 export const POSTS: Post[] = [
 {
+  "slug": "year-end-donor-retention-90-day-plan",
+  "date": "2026-12-13",
+  "title": "Your Year-End Campaign Is Over. Now What?",
+  "description": "Turn December’s first gifts into lasting donor relationships with a 90-day plan for thank-you calls, impact updates and a thoughtful second ask.",
+  "readTime": "4 min read",
+  "image": "/blog/year-end-donor-retention-90-day-plan/hero.webp",
+  "alt": "A navy telephone and thank-you envelopes surrounded by gold New Year’s confetti",
+  "pillars": [
+    "Annual Fund"
+  ],
+  "services": [
+    "telefundraising",
+    "mid-level-donor-program"
+  ]
+},
+{
   "slug": "christmas-tamale-fundraising-lessons",
   "date": "2026-12-12",
   "title": "Unwrapping the Secrets of Fundraising: Lessons from a Christmas Tamale",
