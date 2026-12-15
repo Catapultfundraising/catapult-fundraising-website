@@ -160,7 +160,9 @@ async function answerKnowledge(client:PortalClient,body:AssistantRequest,questio
   // call this owner. Reuse the existing bounded prompt and completion transport.
   const used = prompt.adviceUsed.length > 0;
   if (used && !await advice.recheck()) throw Error("Shared advice changed");
-  const text = await complete(client, prompt.system, body.messages.filter(m=>m.role === "user"), undefined, deadline);
+  // The planner classified this active request as knowledge. Earlier data
+  // requests are not concurrent tasks and must not provoke stale refusals.
+  const text = await complete(client, prompt.system, [{role:"user",content:question}], undefined, deadline);
   if (used && !await advice.recheck()) throw Error("Shared advice changed");
   const adviceTrace = { state: advice.state, revision: advice.revision, approvedCount: advice.approvedCount, used: prompt.adviceUsed.length, ai: !!text };
   if (text && used) return { answer: text, limited: false, adviceFence: advice.recheck, adviceTrace };

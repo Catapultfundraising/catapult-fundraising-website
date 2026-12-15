@@ -48,7 +48,13 @@ export function assignedProspectRequest(raw: string): ReadPlan | null {
   const place = "(?: (?:to|in) (?:a |any |our |the )?(?:portfolios?|solicitors?|campaign committee|committee))";
   const state = `(?:(?:are|have been) (?:currently )?assigned${place}?|are (?:currently )?in (?:a |any |our )?portfolios?|(?:have|has) (?:a |an )?(?:portfolio|solicitor) assignment)`;
   const count = new RegExp(`^(?:please )?how many ${who} ${state}(?: and (?:list|show) their names)?$`, "i").exec(q);
-  const rows = new RegExp(`^(?:please )?(?:(?:what|which) ${who} ${state}|who (?:is|are) (?:currently )?(?:assigned (?:to|in)|in) (?:a |any |our |the )?portfolios?|(?:list|show)(?: me)?(?: the| all| all the)? ${who}(?: (?:who|that) ${state}| (?:currently )?assigned${place}?))$`, "i").exec(q);
+  // A display tail refers to the explicit prospect subject, not a previous
+  // selection. Consume both clauses together; never strip unknown suffixes.
+  const display = "(?:,? and who (?:are they|is each prospect) assigned to| and their (?:solicitors|portfolio assignments)| with their (?:solicitors|primary and secondary solicitors))";
+  const attributive = `(?:what|which|who) are (?:the |our |all |all the )?(?:currently )?assigned ${who}`;
+  const predicate = `(?:what|which) ${who} ${state}`;
+  const listing = `(?:list|show)(?: me)?(?: the| all| all the)? (?:${who}(?: (?:who|that) ${state}| (?:currently )?assigned${place}?)|(?:currently )?assigned ${who})`;
+  const rows = new RegExp(`^(?:please )?(?:${attributive}|${predicate}|who (?:is|are) (?:currently )?(?:assigned (?:to|in)|in) (?:a |any |our |the )?portfolios?|${listing})(?:${display})?$`, "i").exec(q);
   if (!count && !rows) return null;
   const output = count ? (/ and (?:list|show) their names$/i.test(q) ? "both" : "count") : "rows";
   return { operation: "query", scope: "all", output, fields: ["name", "solicitor", "solicitor2"],
@@ -61,6 +67,8 @@ const exactEntryReason = "Please clarify the exact saved solicitor entry. That n
 /** Complete, intentionally small request grammar. Runs BEFORE planning, never
  * repairs a model candidate. Unconsumed assignment clauses fail closed. */
 export function namedPortfolioRequest(question: string): NamedPortfolioRequest {
+  // Reuse the whole-input collective interpretation before inferring a label.
+  if (assignedProspectRequest(question)) return { kind: "other" };
   const metadata = withoutQuotes(question);
   if (!/\bprospects?\b.*\bassigned to\b/i.test(metadata) ||
       /^(?:how\b(?!\s+many)|where\b|what\s+(?:should|are\s+(?:best|good))\b|help\b)/i.test(metadata.trim()))
@@ -130,6 +138,16 @@ export function committeeIntentProblem(plan: Plan, latest: string): string | nul
   const advice = /^(?:how (?:do|can|should|could|to|would)\b|where (?:do|can)|what (?:should|are (?:best|good))|help\b)/i.test(metadata);
   if (roster) return "That question asks for campaign committee solicitor entries, not prospect rows or campaign totals. A verified solicitor-roster operation is required.";
   const read = plan.operation === "query" || plan.operation === "details" || plan.operation === "periodGiving" ? plan : null;
+  const collective = assignedProspectRequest(latest);
+  if (collective) {
+    const preserves = read?.operation === "query" && read.scope === "all" &&
+      (read.output === collective.output || read.output === "both") && read.offset === 0 && read.limit === 25 &&
+      read.fields.length === collective.fields.length && collective.fields.every(f => read.fields.includes(f)) &&
+      read.groups.length === 1 && read.groups[0].mode === "and" && read.groups[0].filters.length === 1 &&
+      read.groups[0].filters[0].field === "assigned" && read.groups[0].filters[0].op === "eq" && read.groups[0].filters[0].value === true &&
+      read.sort.length === 1 && read.sort[0].field === "name" && read.sort[0].direction === "asc";
+    return preserves ? null : "Assigned prospect questions require the complete assigned selection, names, and both primary and secondary solicitors. No selection or requested display will be omitted.";
+  }
   const assignedCommittee = /\bprospects?\b.*\b(?:assigned to|in) (?:the |our |a |any )?(?:campaign committee|committee|solicitors?|portfolios?)$/i.test(q);
   if (assignedCommittee) {
     const preserves = read && read.scope === "all" && read.groups.some(g => g.mode === "and" && g.filters.some(f => f.field === "assigned" && f.op === "eq" && f.value === true));
