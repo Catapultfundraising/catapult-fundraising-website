@@ -1,0 +1,44 @@
+// Built local HTTPS controls; fictional CSV, deterministic saved-ledger answers. No model/provider.
+const {chromium}=require("/workspace/qa/node_modules/playwright");
+const {spawn}=require("node:child_process"),fs=require("node:fs"),https=require("node:https"),http=require("node:http"),assert=require("node:assert/strict");
+const dir="/workspace/dec2-progress/browser";fs.mkdirSync(dir,{recursive:true});
+const app=spawn(process.execPath,["node_modules/next/dist/bin/next","start","-p","3200"],{env:{...process.env,CP_STORE:"memory",PORTAL_WRITE_SECRET:"fictional-progress-signing-secret-only"},stdio:["ignore","pipe","pipe"]});
+let browser,proxy,page;
+(async()=>{
+ await new Promise((resolve,reject)=>{app.stdout.on("data",d=>{if(String(d).includes("Ready"))resolve()});app.stderr.on("data",d=>fs.appendFileSync(dir+"/server.log",d));app.on("exit",c=>reject(Error("server exit "+c)))});
+ proxy=https.createServer({key:fs.readFileSync("/workspace/access-tls/key.pem"),cert:fs.readFileSync("/workspace/access-tls/cert.pem")},(req,res)=>{const up=http.request({hostname:"127.0.0.1",port:3200,path:req.url,method:req.method,headers:{...req.headers,"x-forwarded-proto":"https"}},r=>{res.writeHead(r.statusCode,r.headers);r.pipe(res)});up.on("error",()=>{res.writeHead(502);res.end()});req.pipe(up)});
+ await new Promise(r=>proxy.listen(3443,r));browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:1000}});
+ page=await context.newPage();page.setDefaultTimeout(30000);const errors=[],answers=[],external=[];
+ page.on("pageerror",e=>errors.push(e.message));
+ page.on("response",async r=>{if(r.url().endsWith("/api/campaign-platform/assistant"))answers.push({status:r.status(),body:await r.json()})});
+ page.on("request",r=>{if(/openai|api\.resend|graph\.microsoft|stripe|donorsearch/i.test(r.url()))external.push(r.url())});
+ await page.goto("https://localhost:3443/campaign-platform-preview");
+ await page.getByRole("button",{name:"Sign in / return to saved campaigns",exact:true}).click();
+ await page.getByLabel("Account email").fill("fictional-progress-ui@example.invalid");await page.getByPlaceholder("Password",{exact:true}).fill("fictional-review-password");
+ await page.getByRole("button",{name:"Create account",exact:true}).click();await page.getByText("Signed in as",{exact:false}).waitFor();
+ await page.getByLabel("Organization",{exact:true}).fill("Fictional Progress Review Center");
+ await page.locator('input[type="file"]').first().setInputFiles({name:"fictional-ledger.csv",mimeType:"text/csv",buffer:Buffer.from("Prospect ID,Addressee / full name,Primary first name,Primary last name,Home city,Home state,Campaign gift or pledge amount,Gift or pledge\nG001,Fictional Cash Example,Fictional Cash,Example,Fictional City,NV,100,Gift\nP001,Fictional Pledge Example,Fictional Pledge,Example,Fictional City,NV,50,Pledge\n")});
+ await page.getByText("2 rows found.",{exact:false}).waitFor();
+ await page.getByRole("button",{name:"Create campaign with this donor file (no screening)",exact:true}).click();
+ await page.getByText("Saved to your account",{exact:true}).first().waitFor();await page.getByRole("button",{name:"Hide setup",exact:true}).click();
+ const ask=async(question,expected)=>{
+  const before=answers.length;await page.getByLabel("Your question for CAT").fill(question);
+  await page.getByRole("button",{name:"Ask CAT",exact:true}).last().click();
+  await page.getByRole("log",{name:"Conversation with CAT"}).getByText(expected).last().waitFor();
+  assert.equal(answers.length,before+1);assert.equal(answers.at(-1).status,200);assert.equal(answers.at(-1).body.limited,false);return answers.at(-1).body.answer;
+ };
+ await page.getByRole("button",{name:"Ask CAT",exact:true}).click();
+ assert.match(await ask("What is our campaign progress?",/Your saved campaign has \$150 committed/),/\$100 received in cash and \$50 still due/);
+ await ask("How much cash have we received?",/\$100 has been received in cash/);
+ await ask("What is our outstanding pledge balance?",/\$50 is still due on pledges/);
+ await ask("What is our campaign progress in 2025?",/I cannot apply dates/);
+ await page.screenshot({path:dir+"/cat-progress-desktop.png",fullPage:true});
+ await page.reload();await page.getByRole("button",{name:"Ask CAT",exact:true}).click();
+ await ask("What is our campaign progress?",/Your saved campaign has \$150 committed/);
+ await page.setViewportSize({width:390,height:1000});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await page.screenshot({path:dir+"/cat-progress-mobile-390.png",fullPage:true});
+ assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
+ fs.writeFileSync(dir+"/result.json",JSON.stringify({passed:true,mode:"actual built local HTTPS signup/CSV/save/reload/CAT controls; fictional memory store",checks:["100cash+50outstanding=150committed","cash and outstanding separately explained","dated progress refuses without dropping date","normal reload same saved totals","390px no overflow","zero provider/mail/charge requests"],answers,errors,external},null,2));
+ console.log("PASS actual built local normal CSV/save/CAT progress+cash+balance/date refusal/reload/mobile; no model/provider.");
+})().catch(async e=>{console.error(e);if(page)await page.screenshot({path:dir+"/failure.png",fullPage:true}).catch(()=>{});process.exitCode=1}).finally(async()=>{if(browser)await browser.close();if(proxy)proxy.close();app.kill()});
