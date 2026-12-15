@@ -20,6 +20,23 @@ export interface Post {
 
 export const POSTS: Post[] = [
 {
+  "slug": "donor-advised-fund-gifts-know-your-donors",
+  "title": "Behind Every Donor-Advised Fund Gift Is a Donor. Do You Know Who They Are?",
+  "description": "Zina Birmingham on connecting DAF gifts to individual donors, protecting giving history, and building relationships through personal conversations.",
+  "date": "2026-12-14",
+  "readTime": "6 min read",
+  "image": "/blog/donor-advised-fund-gifts-know-your-donors/hero.webp",
+  "alt": "A magnifying glass reveals a heart inside a donor gift envelope.",
+  "pillars": [
+    "Annual Fund",
+    "Major Gifts"
+  ],
+  "services": [
+    "telefundraising",
+    "mid-level-donor-program"
+  ]
+},
+{
   "slug": "year-end-donor-retention-90-day-plan",
   "date": "2026-12-13",
   "title": "Your Year-End Campaign Is Over. Now What?",

@@ -140,7 +140,7 @@ export default function ContactPage() {
             </div>
           </div>
 
-          <div className="lg:col-span-2">
+          <div id="contact-form" className="scroll-mt-28 lg:col-span-2">
             <ContactForm />
           </div>
         </div>
