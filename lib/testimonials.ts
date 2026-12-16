@@ -47,7 +47,7 @@ export const TESTIMONIALS: Testimonial[] = [
       "Catapult played an instrumental role in helping us develop and successfully launch a new giving society.",
     name: "Michael Bagley",
     org: "Development Manager, Sustainable Food Center",
-    services: ["donor-engagement", "major-gifts"],
+    services: ["donor-engagement", "major-gifts", "capital-campaign"],
     logo: { src: "/clients/sustainable-food-center.svg", alt: "Sustainable Food Center", width: 120, height: 118 },
   },
   {
