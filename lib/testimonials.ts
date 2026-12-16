@@ -31,12 +31,25 @@ export interface Testimonial {
     | "feasibility-study"
     | "legacy-giving"
     | "donor-engagement"
+    | "major-gifts"
     | "annual-fund"
     | "board-development"
   )[];
 }
 
 export const TESTIMONIALS: Testimonial[] = [
+  {
+    id: "michael-bagley",
+    quote: [
+      "Catapult played an instrumental role in helping us develop and successfully launch a new giving society. Their strategic insights and thoughtful donor engagement helped strengthen donor relationships and create a greater sense of appreciation.",
+    ],
+    excerpt:
+      "Catapult played an instrumental role in helping us develop and successfully launch a new giving society.",
+    name: "Michael Bagley",
+    org: "Development Manager, Sustainable Food Center",
+    services: ["donor-engagement", "major-gifts"],
+    logo: { src: "/clients/sustainable-food-center.svg", alt: "Sustainable Food Center", width: 120, height: 118 },
+  },
   {
     id: "bill-labore",
     quote: [
