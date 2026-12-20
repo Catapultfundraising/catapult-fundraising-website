@@ -1,0 +1,15 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const crypto = require('node:crypto');
+const slug = 'donor-advised-fund-gifts-know-your-donors';
+const page = fs.readFileSync(`app/blog/${slug}/page.tsx`, 'utf8');
+const original = [...page.matchAll(/<(?:P|H2)>\{("(?:[^"\\]|\\.)*")\}<\/(?:P|H2)>/g)].map(m => JSON.parse(m[1]));
+assert.equal(crypto.createHash('sha256').update(original.join('\n')).digest('hex'), 'e57dc2d808e06bbfa2d5b20149c86bbfe283c6d8b8fcca6cee19de747c86095c', 'Every source paragraph and heading must remain verbatim and in order');
+for (const href of ['/services/mid-level-donor-program','/services/telefundraising','https://go.catapultfr.com/meetings/anthonya','/contact#contact-form']) assert(page.includes(`href="${href}"`), href);
+assert(page.includes('rounded-full bg-[rgb(var(--brass))]'));
+assert(page.includes('name: "Zina Birmingham"'));
+for (const name of ['hero.webp','giving-history.webp','engagement.webp','checklist.webp','social-card.png']) assert(fs.statSync(`public/blog/${slug}/${name}`).size > 10000);
+assert(fs.readFileSync('app/contact/page.tsx','utf8').includes('id="contact-form"'));
+assert.equal(fs.readFileSync('app/sitemap.ts','utf8').split(`/blog/${slug}`).length - 1, 2);
+assert.equal(fs.readFileSync('lib/posts.ts','utf8').split(`"slug": "${slug}"`).length - 1, 1);
+console.log(`PASS: ${original.length} verbatim paragraphs/headings, author, graphics, service links, booking button, form anchor, index, sitemap`);

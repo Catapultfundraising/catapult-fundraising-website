@@ -20,6 +20,75 @@ export interface Post {
 
 export const POSTS: Post[] = [
 {
+  "slug": "donor-advised-fund-gifts-know-your-donors",
+  "title": "Behind Every Donor-Advised Fund Gift Is a Donor. Do You Know Who They Are?",
+  "description": "Zina Birmingham on connecting DAF gifts to individual donors, protecting giving history, and building relationships through personal conversations.",
+  "date": "2026-12-14",
+  "readTime": "6 min read",
+  "image": "/blog/donor-advised-fund-gifts-know-your-donors/hero.webp",
+  "alt": "A magnifying glass reveals a heart inside a donor gift envelope.",
+  "pillars": [
+    "Annual Fund",
+    "Major Gifts"
+  ],
+  "services": [
+    "telefundraising",
+    "mid-level-donor-program"
+  ]
+},
+{
+  "slug": "year-end-donor-retention-90-day-plan",
+  "date": "2026-12-13",
+  "title": "Your Year-End Campaign Is Over. Now What?",
+  "description": "Turn December’s first gifts into lasting donor relationships with a 90-day plan for thank-you calls, impact updates and a thoughtful second ask.",
+  "readTime": "4 min read",
+  "image": "/blog/year-end-donor-retention-90-day-plan/hero-v2.webp",
+  "alt": "A handwritten thank-you card in a white envelope surrounded by red envelopes",
+  "pillars": [
+    "Annual Fund"
+  ],
+  "services": [
+    "telefundraising",
+    "mid-level-donor-program"
+  ]
+},
+{
+  "slug": "christmas-tamale-fundraising-lessons",
+  "date": "2026-12-12",
+  "title": "Unwrapping the Secrets of Fundraising: Lessons from a Christmas Tamale",
+  "description": "Jeff J. Grandy shares five fundraising lessons from his family's Christmas tamale tradition: patience, mission, teamwork, donor loyalty and a personal touch.",
+  "readTime": "4 min read",
+  "image": "/blog/christmas-tamale-fundraising-lessons/hero-tamales.jpg",
+  "alt": "Golden tamales opened in their corn husks on a tray",
+  "pillars": [
+    "Major Gifts"
+  ],
+  "services": [
+    "capital-campaign",
+    "mid-level-donor-program",
+    "telefundraising",
+    "planned-giving"
+  ]
+},
+{
+  "slug": "2027-capital-campaign-goal-achievable",
+  "date": "2026-12-11",
+  "title": "Before You Launch: 5 Checks to Know If Your 2027 Capital Campaign Goal Is Achievable",
+  "description": "Anthony Alonso’s five checks for a realistic 2027 capital campaign goal: actual need, lead prospects, tax-aware giving options, feasibility interviews and board readiness.",
+  "readTime": "12 min read",
+  "image": "/blog/2027-capital-campaign-goal-achievable/hero-summit-v2.jpg",
+  "alt": "A hiker celebrating at a mountain summit at sunrise",
+  "pillars": [
+    "Capital Campaigns",
+    "Feasibility Studies",
+    "Major Gifts"
+  ],
+  "services": [
+    "capital-campaign",
+    "board-development"
+  ]
+},
+{
   "slug": "give-get-or-grow-board-fundraising-retreat",
   "date": "2026-12-07",
   "title": "Give, Get or Grow: A Board Fundraising Framework for Your January Retreat",

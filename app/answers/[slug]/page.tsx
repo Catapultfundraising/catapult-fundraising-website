@@ -4,6 +4,8 @@ import { ArrowLeft } from "lucide-react";
 import { CtaBand } from "@/components/cta-band";
 import { AnswerParagraph } from "@/components/answer-paragraph";
 import { ANSWERS, getAnswerBySlug } from "@/lib/answers";
+import { TestimonialQuote } from "@/components/testimonial-quote";
+import { testimonialsFor } from "@/lib/testimonials";
 
 // Heading anchors, so the in-page contents list on the longer answers links
 // to its sections and answer engines can cite a specific section.
@@ -61,6 +63,10 @@ export default async function AnswerPage({
   const { slug } = await params;
   const a = getAnswerBySlug(slug);
   if (!a) notFound();
+
+  const testimonials = a.slug === "how-do-you-build-a-major-gifts-program"
+    ? testimonialsFor("major-gifts")
+    : [];
 
   const lastModified = a.lastModified ?? ANSWERS_LAST_MODIFIED;
   const lastModifiedDisplay = a.lastModified
@@ -211,6 +217,19 @@ export default async function AnswerPage({
               ))}
             </div>
           </>
+        )}
+
+        {testimonials.length > 0 && (
+          <section className="mt-12 border-t border-[rgb(var(--line))] pt-8">
+            <h2 className="font-display text-xl uppercase tracking-[0.25em] text-[rgb(var(--brass))] sm:text-[22.5px]">
+              What Clients Say
+            </h2>
+            <div className="mt-8 space-y-12">
+              {testimonials.map((t) => (
+                <TestimonialQuote key={t.id} t={t} compact />
+              ))}
+            </div>
+          </section>
         )}
 
         {a.related.length > 0 && (
