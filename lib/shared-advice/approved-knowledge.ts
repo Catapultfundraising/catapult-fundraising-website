@@ -88,12 +88,16 @@ function validateArtifact(raw: unknown, now = Date.now()): ApprovedArtifact {
   if (new TextEncoder().encode(canonical(a)).length > MAX_KNOWLEDGE_BYTES) return fail();
   return a;
 }
-function validateManifest(raw: unknown, release: string, now = Date.now()): KnowledgeManifest {
+// Optional fourth argument preserves existing SHA-only callers, notably Launch.
+// The employee runtime supplies its checkout-derived build identity explicitly.
+function validateManifest(raw: unknown, release: string, now = Date.now(), fingerprint?: string | null): KnowledgeManifest {
   if (!exact(raw, ["kind","revision","policy","audience","issuedAt","expiresAt","releases","artifacts","revokedSources"])) return fail();
   const m = raw as unknown as KnowledgeManifest, { revision, ...body } = m;
   if (m.kind !== contract.manifestKind || m.policy !== contract.policy || m.audience !== contract.audience ||
       !epoch(m.issuedAt) || !epoch(m.expiresAt) || m.issuedAt > now || m.expiresAt <= now || m.expiresAt <= m.issuedAt ||
-      !unique(m.releases, 50, x => typeof x === "string" && /^[a-f0-9]{40}$/.test(x)) || !m.releases.includes(release) ||
+      !unique(m.releases, 50, x => typeof x === "string" && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(x)) ||
+      !(typeof release === "string" && /^[a-f0-9]{40}$/.test(release) && m.releases.includes(release) ||
+        hex(fingerprint) && m.releases.includes(fingerprint)) ||
       !unique(m.revokedSources, 8000, hex) || !Array.isArray(m.artifacts) || m.artifacts.length > 4 ||
       !m.artifacts.every(a => exact(a, ["hash","bytes","count"]) && hex(a.hash) && Number.isSafeInteger(a.bytes) && a.bytes > 0 &&
         a.bytes <= MAX_KNOWLEDGE_BYTES && Number.isSafeInteger(a.count) && a.count > 0 && a.count <= 2000) ||
@@ -102,12 +106,12 @@ function validateManifest(raw: unknown, release: string, now = Date.now()): Know
   return m;
 }
 /** Uncached active manifest is authoritative; only immutable hash-named index data is cached. */
-function createApprovedKnowledge(read: KnowledgeReader, release: string, now = () => Date.now()) {
+function createApprovedKnowledge(read: KnowledgeReader, release: string, now = () => Date.now(), fingerprint?: string | null) {
   let cached: { signature: string; expiresAt: number; passages: ApprovedPassage[]; rank: ReturnType<typeof createAdviceRetriever> } | null = null;
   async function manifest() {
     const raw = await read(`${contract.prefix}active.json`, 64_000);
     if (!raw || raw.length > 64_000) return fail();
-    return validateManifest(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw)), release, now());
+    return validateManifest(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw)), release, now(), fingerprint);
   }
   return async function retrieve(question: string): Promise<KnowledgeSelection> {
     try {
