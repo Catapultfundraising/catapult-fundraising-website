@@ -79,7 +79,7 @@ assert.doesNotMatch(page, /CGA_WEBINAR|@\/lib\/webinars|recording|pricing|zoom\.
 console.log("2027 webinar series: 12 dates/Zoom URLs, 36 objectives, DST times, shared presenters/bios, fixed circles, verified Learn more service routes without internal tags, registration/discovery PASS");
 
 assert.equal(WEBINAR_2027_CFRE.sessionLabel, "CFRE approved · 1.0 points");
-assert.equal(WEBINAR_2027_CFRE.bannerLabel, "All sessions CFRE approved · 1.0 points each");
+assert.equal(WEBINAR_2027_CFRE.bannerLabel, "All sessions CFRE approved · 1 point each");
 assert.equal(WEBINAR_2027_CFRE.statement, "All webinars are applicable for 1.0 points each in Category 1.B -Education of the CFRE International application for initial certification and/or recertification.");
 assert.ok(page.includes("All 12 webinars are CFRE approved"));
 assert.ok(page.includes("{WEBINAR_2027_CFRE.statement}"), "Series overview includes the complete approved initial certification/recertification wording");

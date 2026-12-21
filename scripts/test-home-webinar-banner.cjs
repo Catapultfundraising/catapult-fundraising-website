@@ -22,5 +22,9 @@ assert.doesNotMatch(banner, /\b(?:fixed|sticky|absolute)\b|CGA_WEBINAR|cga-webin
 console.log("Homepage webinar banner: copy, canonical CTA, very-top placement above navigation, responsive/accessibility classes and homepage-only scope PASS");
 
 assert.ok(component.includes('import { WEBINAR_2027_CFRE } from "@/lib/webinar-cfre-2027"'));
-assert.ok(banner.includes("{WEBINAR_2027_CFRE.bannerLabel}"), "Banner shows all-session approval and 1.0 points each from the shared series copy");
+assert.ok(banner.includes("{WEBINAR_2027_CFRE.bannerLabel}"), "Banner shows all-session approval and 1 point each from the shared series copy");
 console.log("Homepage banner: shared all-session CFRE approval and points label PASS");
+
+const creditCopy = fs.readFileSync("lib/webinar-cfre-2027.ts", "utf8");
+assert.ok(creditCopy.includes('bannerLabel: "All sessions CFRE approved · 1 point each"'), "Banner uses singular point for a one-point session");
+assert.ok(creditCopy.includes('statement: "All webinars are applicable for 1.0 points each in Category 1.B -Education'), "Preserve the approved formal CFRE wording separately from banner grammar");
