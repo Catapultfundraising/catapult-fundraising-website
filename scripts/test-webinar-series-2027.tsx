@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { WEBINARS_2027, formatWebinarDate } from "../lib/webinar-series-2027";
 import { WebinarRegistration } from "../components/webinar-registration";
 import { TEAM_PRESENTER_PROFILES, presenterProfileFor } from "../lib/team-presenter-profiles";
+import { WEBINAR_2027_CFRE } from "../lib/webinar-cfre-2027";
 
 assert.equal(WEBINARS_2027.length, 12);
 assert.equal(new Set(WEBINARS_2027.map((s) => s.slug)).size, 12);
@@ -74,5 +75,15 @@ assert.ok(team.includes('id={"id" in member ? member.id : undefined}'));
 assert.ok(team.includes('scroll-mt-56'));
 const page = fs.readFileSync("app/webinars/page.tsx", "utf8");
 for (const required of ["PageHero", "CtaBand", "annual giving", "mid-level donors", "h-[88px] w-[88px] flex-none shrink-0", "presenter.photo", "presenter.role", "href={bioHref}", "Learn more:", "session.service_links.map", "Register for each session below.", "11:30am–12:30pm Pacific", "1:30–2:30pm Central", "2:30–3:30pm Eastern"]) assert.ok(page.includes(required));
-assert.doesNotMatch(page, /CGA_WEBINAR|@\/lib\/webinars|CFRE|recording|pricing|zoom\.us|Service connection|next_step/);
+assert.doesNotMatch(page, /CGA_WEBINAR|@\/lib\/webinars|recording|pricing|zoom\.us|Service connection|next_step/);
 console.log("2027 webinar series: 12 dates/Zoom URLs, 36 objectives, DST times, shared presenters/bios, fixed circles, verified Learn more service routes without internal tags, registration/discovery PASS");
+
+assert.equal(WEBINAR_2027_CFRE.sessionLabel, "CFRE approved · 1.0 points");
+assert.equal(WEBINAR_2027_CFRE.bannerLabel, "All sessions CFRE approved · 1.0 points each");
+assert.equal(WEBINAR_2027_CFRE.statement, "All webinars are applicable for 1.0 points each in Category 1.B -Education of the CFRE International application for initial certification and/or recertification.");
+assert.ok(page.includes("All 12 webinars are CFRE approved"));
+assert.ok(page.includes("{WEBINAR_2027_CFRE.statement}"), "Series overview includes the complete approved initial certification/recertification wording");
+assert.ok(page.includes("{WEBINAR_2027_CFRE.sessionLabel}"), "Every mapped session includes its approval/point label");
+assert.ok(page.includes("Each is approved for 1.0 CFRE points."), "Search metadata reflects the approved credit amount");
+assert.doesNotMatch(page, /CFRE.{0,30}(?:pending|applied for)|(?:pending|applied for).{0,30}CFRE/i);
+console.log("2027 CFRE: approved series wording, 1.0 points per session, category 1.B, initial/recertification and metadata PASS");

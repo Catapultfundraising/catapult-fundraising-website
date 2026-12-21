@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowRight } from "lucide-react";
+import { WEBINAR_2027_CFRE } from "@/lib/webinar-cfre-2027";
 
 // Homepage announcement sits above the navigation, like the former CGA bar.
 // Keep it separate from the retired CGA campaign and its date/dismissal state.
@@ -16,6 +17,7 @@ export function HomeWebinarBanner() {
         <p>
           <span className="font-semibold text-[rgb(var(--brass-light))]">Free 2027 Webinar Series</span>
           {" · "}Begins in January
+          <span className="block sm:inline">{" · "}{WEBINAR_2027_CFRE.bannerLabel}</span>
         </p>
         <Link
           href="/webinars"
