@@ -6,6 +6,7 @@ export type CampaignDonorsPlan = {
   output:"count"|"rows"|"both"; offset:number; limit:number;
 };
 export const CAMPAIGN_GIVING_CONTRACT = `CURRENT CAMPAIGN GIVING:
+ANSWER ENTITY BEFORE CAMPAIGN TERMINOLOGY: First identify what the user wants returned. Who/which people/names/list of donors asks for actual giving identities, never gift-chart coverage or campaign progress. Coverage describes prospective seating at saved gift levels; it cannot answer who actually gave. Progress describes amounts, not donor identities. Read giving verbs (given, donated, contributed, pledged) and requested output together; an unfamiliar or misspelled campaign reference does not turn a donor-list question into a chart question. Interpret ordinary language without rewriting the original question. If its substantive meaning is genuinely ambiguous, clarify; never select coverage as a fallback. This distinction applies to planner and identical-candidate independent auditor alike; the auditor must reject a coverage/progress candidate for actual donor identities, not replan it. Preserve every restriction and giving basis under the rules below.
 Unqualified short donor-giving questions such as "Who's given?", "Who has given?", "Who gave?", "Which donors have given?" and "How many donors have given?" mean the CURRENT CAMPAIGN cash-received donor ledger on this campaign dashboard. The deterministic answer must explicitly say campaign donors and cash received, never imply lifetime/all-history giving. A contraction who's means who has only in this giving request. Explicit period, lifetime, named, amount, status, city, assignment, negation or dependent-selection qualifiers must never be dropped; this default applies only to a complete unqualified question.
 Natural "given to the campaign", "made a campaign gift", "donated/contributed to the campaign" means CASH RECEIVED, not pledge commitments and not all prospects. Explicit "pledged" means pledge face value. A positive giving existence condition is >0, not known/not-null or >=0. Keep all other requested conditions or clarify.
 Unqualified campaign DONOR count/list (including "Who has made a campaign gift?") uses ONLY {"operation":"campaignDonors","basis":"received","output":"count","offset":0,"limit":25}; use output rows for who/list, both for count+names; explicit pledged uses basis pledged. This operation counts positive net ledger totals by native Campaign Gifts identity (CPTID, otherwise normalized donor name), including entries without a linked prospect. Exact five keys; no scope/groups/fields/sort. It supports ONLY a complete unqualified campaign count/list. Restricted/named/annual/amount/status/assignment/city ledger selections must clarify or be unsupported, never drop a qualifier. No donor rows are supplied to AI.
@@ -48,6 +49,13 @@ const requiredPositive=(p:ReadPlan,field:"campaignReceived"|"campaignPledged")=>
 /** Denial fences only; unknown phrasing stays with planner + independent audit. */
 export function campaignGivingIntentProblem(plan:Plan,raw:string):string|null {
   if(plan.operation==="clarify"||plan.operation==="unsupported")return null;
+  // Denial only. Do not recognize/correct campaign spellings, construct a
+  // donor candidate, or bypass the original-question independent audit.
+  // Even an otherwise unsupported donor question cannot read a chart instead.
+  if((plan.operation==="coverage"||plan.operation==="progress")&&
+     /(?:\bwho\b|\bwhich\s+(?:donors?|people)\b|\bnames\b|\b(?:list|show)\b.{0,60}\b(?:donors?|people)\b|\bhow many\s+(?:donors?|people)\b)/i.test(raw)&&
+     /\b(?:given|gave|donated|contributed|pledged)\b/i.test(raw))
+    return "This asks for actual donor identities, not gift-chart coverage or campaign progress. No chart aggregate or donor read was executed.";
   const canonical=campaignDonorRequest(raw);
   if(canonical) return plan.operation==="campaignDonors"&&plan.basis===canonical.basis&&plan.output===canonical.output&&plan.offset===canonical.offset&&plan.limit===canonical.limit?null:
     "This asks for campaign donors, including campaign entries without a linked prospect record. A prospect-only count or pledge substitution would not answer it.";

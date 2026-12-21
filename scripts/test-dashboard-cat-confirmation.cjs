@@ -27,6 +27,27 @@ const {signCatIntent,verifyCatIntent,catAuthProof,CAT_NONCE_COOKIE,newCatNonce,C
 const {parseAssistantRequest,packAssistantRequest,MAX_BODY_BYTES,boundedJson}=require("../lib/dashboard-cat/protocol.ts");
 const {trustedPeriodClock}=require("../lib/dashboard-cat/period-giving.ts");
 const clock=trustedPeriodClock(new Date("2026-11-30T20:00:00Z"));
+// Actual provider returned coverage for the unchanged typo question. This
+// regression proves denial/prompt delivery, NOT corrected actual-model output.
+{
+ const G=require("../lib/dashboard-cat/campaign-giving.ts");
+ const S=require("../lib/dashboard-cat/semantic.ts");
+ for(const q of ["Who has given to yeh campiagn","Who has contributed?","List people who donated to our appeal","Which donors pledged before 2025?"]){
+  for(const operation of ["coverage","progress"])
+   assert.ok(G.campaignGivingIntentProblem({operation},q),"donor identities cannot execute a chart aggregate: "+q);
+ }
+ for(const q of ["Show gift-chart coverage","Who is seated at each gift level?","How much have we raised?","How much have donors given?"])
+  assert.equal(G.campaignGivingIntentProblem({operation:/raised|How much/.test(q)?"progress":"coverage"},q),null);
+ const candidate={operation:"campaignDonors",basis:"received",output:"rows",offset:0,limit:25};
+ for(const prompt of [S.PLANNER_SYSTEM,S.verificationPrompt(candidate,"Who has given to yeh campiagn")]){
+  assert.match(prompt,/ANSWER ENTITY BEFORE CAMPAIGN TERMINOLOGY/);
+  assert.match(prompt,/never gift-chart coverage or campaign progress/);
+ }
+ const advice=require("../lib/dashboard-cat/knowledge.server.ts").buildAssistantPrompt([],"").system;
+ assert.match(advice,/If they have supported the organization before/);
+ assert.match(advice,/do not assume prior gifts, a relationship, an agreed ask amount or recognition benefits/);
+ console.log("PASS focused donor-entity denial, shared planner/auditor distinction and conditional generic-advice contract (no inference)");
+}
 const period=(over={})=>({operation:"periodGiving",scope:"all",period:{basis:"calendar",year:null},threshold:{op:"gt",amount:"1000.00"},output:"count",groups:[],sort:[{field:"name",direction:"asc"}],offset:0,limit:25,...over});
 const query=(over={})=>({operation:"query",scope:"all",output:"count",fields:["name","capacityMin"],groups:[{mode:"and",filters:[{field:"capacityMin",op:"gt",value:500000}]}],sort:[{field:"name",direction:"asc"}],offset:0,limit:25,...over});
 const fixed=freezeCarriedPlan("jag",period(),clock),who="At least $1,000 instead, and who are they?";
@@ -398,6 +419,17 @@ const post=async(route,c,body)=>{const r=await route.POST(request(c,body));store
   const aa=await auth(c);jar[c]=`${aa.name}=${aa.value}`;const rt=routeFor(c,aa);
   ledger=[{cptid:1,donor_name:"ZZTEST Received",kind:"gift",amount:25},{cptid:0,donor_name:"ZZTEST Ledger Only",kind:"gift",amount:10},{cptid:2,donor_name:"ZZTEST Pledge Only",kind:"pledge",amount:100}];
   reply=query();const seed=await post(rt,c,{messages:[user("How many prospects have capacity over $500k?")]});
+  // Reproduce genuine double-model wrong-entity agreement: safe denial
+  // before any read, not a silent replacement with a donor candidate.
+  for(const q of ["Who has given to yeh campiagn","Who has given to yeh campiagn but only opted-in donors","Who has given to yeh campiagn in Reno","Who has given to yeh campiagn this year"]){
+   reply={operation:"coverage"};auditReply={operation:"coverage"};
+   const n=reads,m=calls.length,x=await post(rt,c,{messages:[user(q)]});
+   assert.equal(reads,n,"wrong coverage never executes even if both models would agree");
+   assert.match(x.body.answer,/actual donor identities/);
+   assert.equal(calls.length,m+1,"denial does not ask auditor to repair or replace the wrong candidate");
+   assert.deepEqual(calls[m].messages,[user(q)]);
+   auditReply=null;
+  }
   for(const q of ["Give me a list of donors to the campaign?","Who has given to yeh campiagn","Could you tell me the names of our campaign donors?","I'd like to see everyone who contributed to our campaign"]){
    reply=donorPlan({output:"rows"});const n=reads,m=calls.length;
    const x=await post(rt,c,{messages:[user(q)],contextToken:seed.body.contextToken});
