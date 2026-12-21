@@ -1,9 +1,9 @@
-import { campaignDonorRequest, campaignProspectRequest } from "./campaign-giving";
+import { campaignDonorRequest, campaignProspectRequest, campaignDonorClarification, type CampaignDonorsPlan } from "./campaign-giving";
 import { renderCampaignDonors } from "./campaign-giving.server";
 import "server-only";
 import {answerDocuments} from "./documents-answer.server";
 import { renderSolicitors, unknownSolicitorProblem, namedPortfolioRequest, solicitorPlanProblem, assignedProspectRequest } from "./committee";
-import {documentIntentProblem} from "./documents";
+import {documentIntentProblem,genericAskVisitRequest} from "./documents";
 import { dashboardCoverage } from "./chart";
 import { parsePlan, PLANNER_SYSTEM, executePlan, renderPlan, planIntentProblem, verificationPrompt, identicalPlan, canonicalRelativePeriod } from "./semantic";
 import { buildReportRows } from "@/lib/portal-v2/report-route";
@@ -18,7 +18,7 @@ import type { AssistantRequest, ChatMessage } from "./protocol";
 import { executePeriodGiving, renderPeriodGiving, trustedPeriodClock } from "./period-giving";
 import { pvasCanonicalEnabled } from "@/lib/portal-v2/pvas-canonical";
 import { freezeCarriedPlan, isCarriedPlan, type CarriedPlan } from "./followup";
-export type ServerAnswer = { answer:string; limited:boolean; verifiedIntent?:CarriedPlan; sources?:import("./documents").SourceReference[];sourceFence?:()=>Promise<boolean>;adviceTrace?:import("../shared-advice/telemetry.server").AdviceTrace;adviceFence?:()=>Promise<boolean> };
+export type ServerAnswer = { answer:string; limited:boolean; verifiedIntent?:CarriedPlan;clarificationPlan?:CampaignDonorsPlan; sources?:import("./documents").SourceReference[];sourceFence?:()=>Promise<boolean>;adviceTrace?:import("../shared-advice/telemetry.server").AdviceTrace;adviceFence?:()=>Promise<boolean> };
 
 const usd = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
 /** Preserve existing user-only message/count/2000-character transport bounds.
@@ -72,7 +72,7 @@ async function answerWithinDeadline(client: PortalClient, body: AssistantRequest
   const named = knowledgeOnly || assigned ? { kind: "other" as const } : namedPortfolioRequest(question);
   if (named.kind === "blocked") return {answer:`No dashboard data query was executed. Please clarify: ${named.reason}`,limited:false};
   const campaign = knowledgeOnly ? null : assigned ?? campaignDonorRequest(question) ?? campaignProspectRequest(question);
-  const planned = campaign ? JSON.stringify(campaign) : named.kind === "supported" ? JSON.stringify(named.plan) : await complete(client, `${PLANNER_SYSTEM}\n${clock.context}\nCurrent employee dashboard: ${client.toUpperCase()}. Current selectedRecordId: ${body.recordId ?? "none"}.\n${framing}`,
+  const planned = genericAskVisitRequest(question) ? JSON.stringify({operation:"knowledge"}) : campaign ? JSON.stringify(campaign) : named.kind === "supported" ? JSON.stringify(named.plan) : await complete(client, `${PLANNER_SYSTEM}\n${clock.context}\nCurrent employee dashboard: ${client.toUpperCase()}. Current selectedRecordId: ${body.recordId ?? "none"}.\n${framing}`,
     planningMessages, "plan", planningDeadline);
   const parsed = planned ? parsePlan(planned) : null;
   const plan = parsed ? canonicalRelativePeriod(parsed, question, clock) : null;
@@ -82,7 +82,14 @@ async function answerWithinDeadline(client: PortalClient, body: AssistantRequest
   if(sourceProblem)return {answer:sourceProblem,limited:false};
   if(knowledgeOnly&&plan.operation!=="knowledge")return {answer:"This follow-up is outside the supported numeric/names amendments. Choose New question and state the complete data question; no dashboard query was executed.",limited:false};
   const intentProblem = planIntentProblem(plan, planningMessages.map(m=>m.content));
-  if (intentProblem) return { answer: `No dashboard data query was executed. Please clarify: ${intentProblem}`, limited: false };
+  if (intentProblem) {
+    // Keep denial before audit/read. This is a NEW human-reviewed scope, not a
+    // repaired candidate or an assertion that the model interpreted the typo.
+    const clarificationPlan=(plan.operation==="coverage"||plan.operation==="progress")?campaignDonorClarification(question):null;
+    return clarificationPlan
+      ? {answer:"Did you mean campaign donors (cash received)? Review the current campaign scope below, then Confirm, Edit or Cancel. No dashboard data query has run.",limited:false,clarificationPlan}
+      : { answer: `No dashboard data query was executed. Please clarify: ${intentProblem}`, limited: false };
+  }
   if (plan.operation !== "knowledge") {
     const verifiedText = await complete(client, `${verificationPrompt(plan, question)}\n${clock.context}\nCurrent employee dashboard: ${client.toUpperCase()}. Current selectedRecordId: ${body.recordId ?? "none"}.\n${framing}`,
       planningMessages, "plan", planningDeadline);

@@ -32,6 +32,12 @@ export function documentPlan(x:unknown):x is DocumentPlan{
  !Array.isArray(x.sourceKinds)||!x.sourceKinds.length||x.sourceKinds.length>3||x.sourceKinds.some(k=>typeof k!=="string"||!["case","faq","meeting"].includes(k))||new Set(x.sourceKinds).size!==x.sourceKinds.length)return false;
  return x.meetingDates===null||x.sourceKinds.includes("meeting")&&isObject(x.meetingDates)&&exact(x.meetingDates,["from","to"])&&date(x.meetingDates.from)&&date(x.meetingDates.to)&&x.meetingDates.from<=x.meetingDates.to;
 }
+/** Fully consumed source-free advice form. No trailing qualifier, named
+ * campaign, recipient history or data predicate may enter this fast path.
+ * This classifies advice only; it never authorizes a document/data read. */
+export function genericAskVisitRequest(q:string):boolean{
+ return /^(?:(?:can|could|would) you (?:please )?|please )?(?:give me|draft|write|prepare|suggest)(?: some)? talking points for an ask[ -]visit[?.!]?$/i.test(q.trim());
+}
 /** Campaign-specific drafting needs the active client's admitted evidence.
  * No client-name dictionary, source selection or assistant-text carry. */
 export function campaignDocumentIntent(q:string):boolean{
