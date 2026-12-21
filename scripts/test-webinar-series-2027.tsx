@@ -78,12 +78,16 @@ for (const required of ["PageHero", "CtaBand", "annual giving", "mid-level donor
 assert.doesNotMatch(page, /CGA_WEBINAR|@\/lib\/webinars|recording|pricing|zoom\.us|Service connection|next_step/);
 console.log("2027 webinar series: 12 dates/Zoom URLs, 36 objectives, DST times, shared presenters/bios, fixed circles, verified Learn more service routes without internal tags, registration/discovery PASS");
 
-assert.equal(WEBINAR_2027_CFRE.sessionLabel, "CFRE approved · 1.0 points");
+assert.equal(WEBINAR_2027_CFRE.sessionLabel, "CFRE approved · 1 point");
 assert.equal(WEBINAR_2027_CFRE.bannerLabel, "All sessions CFRE approved · 1 point each");
-assert.equal(WEBINAR_2027_CFRE.statement, "All webinars are applicable for 1.0 points each in Category 1.B -Education of the CFRE International application for initial certification and/or recertification.");
+assert.equal(WEBINAR_2027_CFRE.statement, "All webinars are applicable for 1 point each in Category 1.B -Education of the CFRE International application for initial certification and/or recertification.");
 assert.ok(page.includes("All 12 webinars are CFRE approved"));
 assert.ok(page.includes("{WEBINAR_2027_CFRE.statement}"), "Series overview includes the complete approved initial certification/recertification wording");
 assert.ok(page.includes("{WEBINAR_2027_CFRE.sessionLabel}"), "Every mapped session includes its approval/point label");
-assert.ok(page.includes("Each is approved for 1.0 CFRE points."), "Search metadata reflects the approved credit amount");
+assert.ok(page.includes("Each is approved for 1 CFRE point."), "Search metadata reflects the approved credit amount");
 assert.doesNotMatch(page, /CFRE.{0,30}(?:pending|applied for)|(?:pending|applied for).{0,30}CFRE/i);
-console.log("2027 CFRE: approved series wording, 1.0 points per session, category 1.B, initial/recertification and metadata PASS");
+console.log("2027 CFRE: approved series wording, 1 point per session, category 1.B, initial/recertification and metadata PASS");
+
+const cfreCopy = fs.readFileSync("lib/webinar-cfre-2027.ts", "utf8");
+assert.doesNotMatch(cfreCopy, /1(?:\.0)? (?:CFRE )?points\b/, "Use singular point throughout the shared session, banner and credit description copy");
+assert.doesNotMatch(page, /1(?:\.0)? (?:CFRE )?points\b/, "Search and social metadata also use singular point");
