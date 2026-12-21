@@ -110,11 +110,17 @@ test("same validator supports explicit Launch contract without accepting employe
   assert.equal(a.kind,lc.artifactKind);assert.throws(()=>p.validateArtifact(a,now));
 });
 test("enabled runtime still requires exact release and private storage",async()=>{
-  Object.assign(process.env,{VERCEL_ENV:"production",VERCEL_GIT_COMMIT_SHA:release,BLOB_STORE_ID:"fictional",BLOB_READ_WRITE_TOKEN:"fictional",EMPLOYEE_SHARED_ADVICE_RUNTIME:"true"});
+  Object.assign(process.env,{VERCEL_ENV:"production",VERCEL_GIT_COMMIT_SHA:release,CAT_CODE_FINGERPRINT:"c".repeat(64),BLOB_STORE_ID:"fictional",BLOB_READ_WRITE_TOKEN:"fictional",EMPLOYEE_SHARED_ADVICE_RUNTIME:"true"});
   delete process.env.VERCEL_GIT_COMMIT_SHA;
   blobImpl=()=>{throw Error("Runtime must not read without release")};
   assert.equal((await held("quasar0")).state,"inactive");assert.equal(blobCalls,0);
   process.env.VERCEL_GIT_COMMIT_SHA=release;
+  for (const fingerprint of [undefined, "arbitrary", "c".repeat(63)]) {
+    if (fingerprint === undefined) delete process.env.CAT_CODE_FINGERPRINT;
+    else process.env.CAT_CODE_FINGERPRINT=fingerprint;
+    assert.equal((await held("quasar0")).state,"inactive"); assert.equal(blobCalls,0);
+  }
+  process.env.CAT_CODE_FINGERPRINT="c".repeat(64);
   blobImpl=()=>null;
   assert.equal((await held("quasar0")).state,"unavailable");assert.equal(blobCalls,1);
   blobCalls=0;
@@ -126,6 +132,20 @@ test("production runtime composes exact release-bound manifest and real private 
   blobImpl=async(name,options)=>{assert.equal(options.useCache,false);const raw=name.endsWith("active.json")?enc(m):b;return {statusCode:200,blob:{size:raw.length},stream:new ReadableStream({start(s){s.enqueue(raw);s.close()}})}};
   const answer=await held("quasar0");assert.equal(answer.state,"available");assert.equal(answer.approvedCount,6);assert.equal(answer.passages[0].id,passages[0].id);
   assert.equal(await answer.recheck(),true);blobCalls=0;
+});
+test("employee runtime uses build fingerprint despite unrelated deployment SHA and reports it",async()=>{
+  const t=Date.now(),a=p.publishPassages(passages,{...review,expiresAt:t+60000},t),b=enc(a);
+  const body={kind:c.manifestKind,policy:c.policy,audience:c.audience,issuedAt:t-1,expiresAt:t+60000,releases:["b".repeat(40),"c".repeat(64)],artifacts:[{hash:bytesHash(b),bytes:b.length,count:6}],revokedSources:[]};
+  let m={...body,revision:h(body)};
+  blobImpl=async(name,options)=>{assert.equal(options.useCache,false);const raw=name.endsWith("active.json")?enc(m):b;return {statusCode:200,blob:{size:raw.length},stream:new ReadableStream({start(s){s.enqueue(raw);s.close()}})}};
+  const answer=await held("quasar0");assert.equal(answer.state,"available");assert.equal(answer.approvedCount,6);
+  const {recordAdviceSelection}=require("../lib/shared-advice/telemetry.server.ts");
+  const log=console.log,lines=[];let id;
+  try {console.log=x=>lines.push(JSON.parse(x));id=recordAdviceSelection("employee-dashboards",{...answer,used:1,ai:true});}
+  finally {console.log=log;}
+  assert.equal(lines[0].catAdvice.requestId,id);assert.equal(lines[0].catAdvice.fingerprint,"c".repeat(64));assert.equal(lines[0].catAdvice.release,release);
+  const changed={...body,releases:["b".repeat(40),"d".repeat(64)]};m={...changed,revision:h(changed)};
+  assert.equal(await answer.recheck(),false);assert.equal((await held("quasar0")).state,"unavailable");blobCalls=0;
 });
 test("private reader uses uncached private bounded exact employee paths only",async()=>{
   for(const bad of ["https://fictional.invalid","launch-knowledge/preview/v1/active.json",c.prefix+"../active.json",c.prefix+"artifacts/not-a-hash.json"])

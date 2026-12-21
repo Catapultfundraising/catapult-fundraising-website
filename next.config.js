@@ -1,6 +1,11 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Checkout-derived build constant, not deployment metadata or caller input.
+  // next.config runs for direct `next build` too; no prebuild hook to forget.
+  env: {
+    CAT_CODE_FINGERPRINT: require("./scripts/cat-code-fingerprint.cjs").catCodeFingerprint(__dirname).fingerprint,
+  },
   serverExternalPackages: ["@react-pdf/renderer"],
   // @react-pdf/renderer depends on pdfkit, which loads its built-in font
   // files (Helvetica.cjs, etc.) dynamically at runtime rather than via a
