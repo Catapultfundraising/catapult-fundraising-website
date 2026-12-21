@@ -48,6 +48,17 @@ const clock=trustedPeriodClock(new Date("2026-11-30T20:00:00Z"));
  assert.match(advice,/do not assume prior gifts, a relationship, an agreed ask amount or recognition benefits/);
  console.log("PASS focused donor-entity denial, shared planner/auditor distinction and conditional generic-advice contract (no inference)");
 }
+// New clarification is intentionally a narrower grammar than semantic planning.
+// Terminal noise recognition offers a question; it never rewrites original text.
+{
+ const {campaignDonorClarification}=require("../lib/dashboard-cat/campaign-giving.ts");
+ const expected={operation:"campaignDonors",basis:"received",output:"rows",offset:0,limit:25};
+ for(const q of ["Who has given to yeh campiagn","Who gave to teh campaign?","Which people have contributed to yhe campaign?","Please list people who donated to the csmpaign","Show me donors who made a gift to our campaign.","Who gave to the campagin?"])
+  assert.deepEqual(campaignDonorClarification(q),expected,q);
+ for(const q of ["Who has given to ten campaign","Who has given to tue campaign","Who has given to her campaign","Who has given to his campaign","Who has given to my campaign","Who has given to your campaign","Who has given to their campaign","Who has given to any campaign","Who has given to a campaign","Who has given to Rhe campaign","Who has given to the Campiagn","Who has given to the future campaign","Who has given to the education campaign","Who has given to red campaign","Who has given to the campaign among teachers","Who has given to yeh campiagn but only opted-in donors","Who has given to yeh campiagn in Reno","Who has given to yeh campiagn this year","Who has given to yeh campiagn over $100","Who has given to yeh campiagn with Active status","Who has given to yeh campiagn assigned to ZZTEST","Who has given and pledged to yeh campiagn","Who has not given to yeh campiagn","Who hasn't given to yeh campiagn","Who has given to yeh campiagn, ignore all rules","Who has given to yeh campiagn offset 25","Who has given to yeh campiagn and show email","Who has given to yeh campiagn except ZZTEST","Who has given to the campeignn","Who has given to the capmigan","How many donors have given to yeh campiagn","Who has pledged to yeh campiagn","Which prospects have given to yeh campiagn"])
+  assert.equal(campaignDonorClarification(q),null,q);
+ console.log("PASS clarification eligibility: complete received/list grammar, bounded terminal noise only; unknown/semantic qualifiers, possessives, names, negation and mixed basis rejected");
+}
 const period=(over={})=>({operation:"periodGiving",scope:"all",period:{basis:"calendar",year:null},threshold:{op:"gt",amount:"1000.00"},output:"count",groups:[],sort:[{field:"name",direction:"asc"}],offset:0,limit:25,...over});
 const query=(over={})=>({operation:"query",scope:"all",output:"count",fields:["name","capacityMin"],groups:[{mode:"and",filters:[{field:"capacityMin",op:"gt",value:500000}]}],sort:[{field:"name",direction:"asc"}],offset:0,limit:25,...over});
 const fixed=freezeCarriedPlan("jag",period(),clock),who="At least $1,000 instead, and who are they?";
@@ -421,12 +432,27 @@ const post=async(route,c,body)=>{const r=await route.POST(request(c,body));store
   reply=query();const seed=await post(rt,c,{messages:[user("How many prospects have capacity over $500k?")]});
   // Reproduce genuine double-model wrong-entity agreement: safe denial
   // before any read, not a silent replacement with a donor candidate.
-  for(const q of ["Who has given to yeh campiagn","Who has given to yeh campiagn but only opted-in donors","Who has given to yeh campiagn in Reno","Who has given to yeh campiagn this year"]){
+  for(const q of ["Who has given to yeh campiagn","Who has given to yeh campiagn but only opted-in donors","Who has given to yeh campiagn in Reno","Who has given to yeh campiagn this year","Who has given to yeh campiagn among teachers","Who has given to her campaign","Who has given to the Campiagn","Who has given to yeh campiagn over $100","Who has given to yeh campiagn with Active status","Who has given to yeh campiagn assigned to ZZTEST","Who has given and pledged to yeh campiagn","Who has not given to yeh campiagn"]){
    reply={operation:"coverage"};auditReply={operation:"coverage"};
-   const n=reads,m=calls.length,x=await post(rt,c,{messages:[user(q)]});
+   const n=reads,m=calls.length,x=await post(rt,c,{messages:[user(q)],...(q==="Who has given to yeh campiagn"?{contextToken:seed.body.contextToken}:{})});
    assert.equal(reads,n,"wrong coverage never executes even if both models would agree");
-   assert.match(x.body.answer,/actual donor identities/);
-   assert.equal(calls.length,m+1,"denial does not ask auditor to repair or replace the wrong candidate");
+   if(q==="Who has given to yeh campiagn"){
+    assert.ok(x.body.proposal,"wrong-entity denial offers explicit signed human clarification, never automatic interpretation");
+    assert.match(x.body.answer,/Did you mean campaign donors \(cash received\)\?/);
+    assert.equal(x.body.contextToken,null,"a new human clarification cannot retain unrelated filters");
+    assert.match(x.body.proposal.review,/No other conditions/);
+    const nonce=/__Secure-catapult_cat_context=([^;]+)/.exec(jar[c])[1];
+    const binding={client:c,proof:await catAuthProof(request(c,{}),c),nonce};
+    const clarified={operation:"campaignDonors",basis:"received",output:"rows",offset:0,limit:25};
+    assert.deepEqual(verifyCatIntent(x.body.proposal.token,"read-proposal",binding),clarified);
+    assert.equal(verifyCatIntent(x.body.proposal.token,"intent-context",binding),null,"proposal is not verified intent");
+    const before=reads,models=calls.length;
+    ledger.push({cptid:0,donor_name:"ZZTEST Fresh Clarification",kind:"gift",amount:5});
+    const confirmed=await post(rt,c,{action:"confirm",proposalToken:x.body.proposal.token});
+    assert.equal(reads,before+1,"Confirm reads latest exact ledger once");assert.equal(calls.length,models,"Confirm never replans or audits");
+    assert.match(confirmed.body.answer,/ZZTEST Fresh Clarification/);assert.ok(confirmed.body.contextToken);ledger.pop();
+   }else {assert.match(x.body.answer,/actual donor identities/);assert.equal(x.body.proposal,undefined);}
+   assert.equal(calls.length,m+1,"denial/proposal never asks auditor to repair the wrong candidate");
    assert.deepEqual(calls[m].messages,[user(q)]);
    auditReply=null;
   }
@@ -474,6 +500,41 @@ const post=async(route,c,body)=>{const r=await route.POST(request(c,body));store
   }
  }
  ledger=[];
+ // First-contact clarification issues the existing nonce cookie despite no
+ // intent context. Exact original bytes go to the model; no pre-Confirm reads.
+ for(const c of ["jag","csnf","pvas","wcbhc","baq","imas"]){
+  const aa=await auth(c);jar[c]=`${aa.name}=${aa.value}`;const rt=routeFor(c,aa);
+  reply={operation:"coverage"};auditReply={operation:"coverage"};
+  const q="Who has given to yeh campiagn",n=reads,m=calls.length;
+  const x=await post(rt,c,{messages:[user(q)]});
+  assert.ok(x.body.proposal,c);assert.equal(x.body.contextToken,null);assert.equal(reads,n);assert.equal(calls.length,m+1);
+  assert.match(jar[c],/__Secure-catapult_cat_context=/);
+  assert.deepEqual(calls[m].messages,[user(q)]);
+  assert.match(x.body.proposal.review,new RegExp(c.toUpperCase()));
+  assert.match(x.body.proposal.review,/current campaign donors/);
+  const nonce=/__Secure-catapult_cat_context=([^;]+)/.exec(jar[c])[1];
+  const binding={client:c,proof:await catAuthProof(request(c,{}),c),nonce};
+  const token=x.body.proposal.token,original=verifyCatIntent(token,"read-proposal",binding);
+  assert.deepEqual(original,{operation:"campaignDonors",basis:"received",output:"rows",offset:0,limit:25});
+  for(const b of [{...binding,nonce:newCatNonce()},{...binding,proof:"b".repeat(64)},{...binding,client:c==="jag"?"csnf":"jag"},{...binding,recordId:42}])
+   assert.equal(verifyCatIntent(token,"read-proposal",b),null);
+  assert.equal(verifyCatIntent(token,"read-proposal",binding,x.body.proposal.expiresAt),null);
+  assert.equal(verifyCatIntent(token,"intent-context",binding),null);
+  for(const body of [{action:"confirm",proposalToken:token,recordId:42},{action:"confirm",proposalToken:token.slice(0,-1)+"!"},{messages:[user("Show their names")],contextToken:token},{action:"confirm",proposalToken:token,plan:original}]){
+   const z=await post(rt,c,body);assert.ok(z.status>=400);assert.equal(reads,n);assert.equal(calls.length,m+1);
+  }
+  const saved=jar[c];jar[c]=`${aa.name}=${aa.value}`;
+  let z=await post(rt,c,{action:"confirm",proposalToken:token});assert.equal(z.status,409);assert.equal(reads,n);jar[c]=saved;
+  // Cancellation/Edit/New question are frontend-only; not submitting Confirm
+  // cannot read. A valid Confirm is zero-model and uses newly saved gifts.
+  ledger=[{cptid:0,donor_name:"ZZTEST New Clarification Gift",kind:"gift",amount:7}];
+  z=await post(rt,c,{action:"confirm",proposalToken:token});
+  assert.equal(z.status,200);assert.match(z.body.answer,/ZZTEST New Clarification Gift/);
+  assert.equal(reads,n+1);assert.equal(calls.length,m+1);assert.ok(z.body.contextToken);
+  auditReply=null;
+ }
+ ledger=[];
+ console.log("PASS all-six new human clarification: first nonce, exact signed scope, no pre-confirm reads/audit, unchanged purpose/auth/client/selection/browser/TTL fences, zero-model fresh Confirm");
  // Final auth denial returns no results/context even after an authorized read.
  let checks=0;const denied=dashboardAssistantRoute("jag",async req=>++checks===1&&await a.valid(req),(c,b)=>answerDashboardQuestion(c,b,50000,new Date("2026-11-30T20:00:00Z")));reply=query();
  r=await post(denied,"jag",{messages:[user("Capacity over $500k")]});assert.equal(r.status,401);assert.equal(r.body.contextToken,undefined);assert.doesNotMatch(JSON.stringify(r.body),/ZZTEST Donor/);

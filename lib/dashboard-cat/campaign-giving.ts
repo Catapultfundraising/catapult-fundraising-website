@@ -35,6 +35,44 @@ export function campaignDonorRequest(raw:string):CampaignDonorsPlan|null {
   if(!m)return null;
   return {operation:"campaignDonors",basis:/^pledged/i.test(m[1])?"pledged":"received",output:countMatch?(/\band (?:list|show) their names$/i.test(q)?"both":"count"):"rows",offset:0,limit:25};
 }
+/** Clarification eligibility ONLY, never an automatic intent compiler or spelling
+ * rewrite. Consume the entire received/list question. Only the terminal generic
+ * article/campaign words may contain bounded keyboard/transposition noise.
+ * Unknown clauses, qualifiers, possessives and capitalized unfamiliar names fail.
+ * The original question remains unchanged; a human must approve the NEW scope. */
+export function campaignDonorClarification(raw:string):CampaignDonorsPlan|null {
+  if(raw.length>2000)return null;
+  const q=raw.trim();
+  const m=/^(?:please\s+)?(?:who\s+(?:has\s+|have\s+)?|which\s+(?:donors|people)\s+(?:have\s+)?|(?:list|show)(?:\s+me)?\s+(?:the\s+)?(?:donors|people)\s+who\s+(?:have\s+)?)(?:given|gave|donated|contributed|made\s+(?:a\s+|any\s+)?(?:gifts?|donations?))\s+to\s+(?:([a-z]+)\s+)?([a-z]+)[?!.]?$/i.exec(q);
+  if(!m)return null;
+  // No insertions/deletions or arbitrary edit distance. Campaign permits ONE
+  // adjacent transposition OR neighboring-key substitution; "the" permits one
+  // of each. Other legitimate articles remain exact, never fuzzy possessives.
+  const nearKey=(a:string,b:string)=>{
+    const rows=["qwertyuiop","asdfghjkl","zxcvbnm"],offset=[0,0.25,0.75];
+    const point=(c:string)=>{const y=rows.findIndex(r=>r.includes(c));return y<0?null:{x:rows[y].indexOf(c)+offset[y],y};};
+    const x=point(a),y=point(b);
+    return !!x&&!!y&&Math.abs(x.y-y.y)<=1&&Math.abs(x.x-y.x)<=1;
+  };
+  const noisy=(word:string,target:string,combined=false)=>{
+    if(word.toLowerCase()===target)return true;
+    if(word!==word.toLowerCase()||word.length!==target.length)return false;
+    const variants=[target,...Array.from({length:target.length-1},(_,i)=>target.slice(0,i)+target[i+1]+target[i]+target.slice(i+2))];
+    return variants.some((v,i)=>{
+      if(word===v)return true;
+      if(i&&!combined)return false;
+      const changed=Array.from(v).map((c,j)=>c===word[j]?-1:j).filter(j=>j>=0);
+      return changed.length===1&&nearKey(v[changed[0]],word[changed[0]]);
+    });
+  };
+  // Some ordinary count/date words (e.g. ten, tue) are keyboard-close too.
+  // Preserve their semantic role rather than interpreting them as articles.
+  if(m[1]&&/^(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|mon|tue|wed|thu|fri|sat|sun)$/i.test(m[1]))return null;
+  if(m[1]&&!["the","our","this"].some(article=>article==="the"?noisy(m[1],article,true):m[1].toLowerCase()===article))return null;
+  if(!noisy(m[2],"campaign"))return null;
+  const proposal:CampaignDonorsPlan={operation:"campaignDonors",basis:"received",output:"rows",offset:0,limit:25};
+  return campaignGivingIntentProblem(proposal,raw)?null:proposal;
+}
 /** Complete explicit prospect forms share only the consumed language grammar,
  * never the ledger operation or identity source. Qualifiers remain unconsumed. */
 export function campaignProspectRequest(raw:string):ReadPlan|null {
