@@ -20,3 +20,7 @@ assert.ok(banner.includes("flex-col") && banner.includes("sm:flex-row"), "Copy a
 assert.ok(banner.includes("min-h-11") && banner.includes("focus-visible:outline"), "CTA retains a touch target and visible keyboard focus");
 assert.doesNotMatch(banner, /\b(?:fixed|sticky|absolute)\b|CGA_WEBINAR|cga-webinar|zoom\.us/, "Announcement stays in document flow and separate from retired CGA/registration data");
 console.log("Homepage webinar banner: copy, canonical CTA, very-top placement above navigation, responsive/accessibility classes and homepage-only scope PASS");
+
+assert.ok(component.includes('import { WEBINAR_2027_CFRE } from "@/lib/webinar-cfre-2027"'));
+assert.ok(banner.includes("{WEBINAR_2027_CFRE.bannerLabel}"), "Banner shows all-session approval and 1.0 points each from the shared series copy");
+console.log("Homepage banner: shared all-session CFRE approval and points label PASS");

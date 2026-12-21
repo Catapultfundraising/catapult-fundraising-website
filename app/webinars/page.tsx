@@ -7,14 +7,15 @@ import { CtaBand } from "@/components/cta-band";
 import { WEBINARS_2027, formatWebinarDate } from "@/lib/webinar-series-2027";
 import { WebinarRegistration } from "@/components/webinar-registration";
 import { presenterProfileFor } from "@/lib/team-presenter-profiles";
+import { WEBINAR_2027_CFRE } from "@/lib/webinar-cfre-2027";
 
 export const metadata: Metadata = {
   title: "2027 Nonprofit Fundraising Webinar Series",
-  description: "Explore twelve 2027 webinars on capital campaigns, donor engagement, legacy giving and prospect research with Anthony Alonso, Jeff Grandy and Gwen Paxon.",
+  description: "Explore twelve free 2027 fundraising webinars on campaigns, donor engagement, legacy giving and prospect research. Each is approved for 1.0 CFRE points.",
   alternates: { canonical: "/webinars" },
   openGraph: {
     title: "2027 Nonprofit Fundraising Webinar Series",
-    description: "Twelve practical sessions for nonprofit fundraising teams. Explore the schedule and learning objectives.",
+    description: "Twelve free sessions for nonprofit fundraising teams, each approved for 1.0 CFRE points. Explore the schedule and register.",
     url: "https://www.catapultfr.com/webinars",
     type: "website",
   },
@@ -53,6 +54,10 @@ export default function WebinarsPage() {
                 Register for each session below. Each session has its own registration link.
               </p>
             </div>
+          </div>
+          <div aria-labelledby="cfre-approval" className="mt-8 border-l-2 border-[rgb(var(--brass))] bg-[rgb(var(--paper))] px-6 py-5">
+            <h3 id="cfre-approval" className="font-semibold text-[rgb(var(--navy))]">All 12 webinars are CFRE approved</h3>
+            <p className="mt-2 max-w-4xl text-sm leading-relaxed text-[rgb(var(--ink))]/80">{WEBINAR_2027_CFRE.statement}</p>
           </div>
           <nav aria-label="Jump to a webinar month" className="mt-8 flex flex-wrap gap-3">
             {WEBINARS_2027.map((session) => (
@@ -110,7 +115,8 @@ export default function WebinarsPage() {
                     ))}
                   </div>
                 </div>
-                <div className="mt-5"><WebinarRegistration title={session.title} registrationUrl={session.registration_url} /></div>
+                <p className="mt-5 text-sm font-semibold text-[rgb(var(--navy))]">{WEBINAR_2027_CFRE.sessionLabel}</p>
+                <div className="mt-3"><WebinarRegistration title={session.title} registrationUrl={session.registration_url} /></div>
               </div>
             </article>
             );
