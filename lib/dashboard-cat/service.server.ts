@@ -3,7 +3,7 @@ import { renderCampaignDonors } from "./campaign-giving.server";
 import "server-only";
 import {answerDocuments} from "./documents-answer.server";
 import { renderSolicitors, unknownSolicitorProblem, namedPortfolioRequest, solicitorPlanProblem, assignedProspectRequest } from "./committee";
-import {documentIntentProblem} from "./documents";
+import {documentIntentProblem,genericAskVisitRequest} from "./documents";
 import { dashboardCoverage } from "./chart";
 import { parsePlan, PLANNER_SYSTEM, executePlan, renderPlan, planIntentProblem, verificationPrompt, identicalPlan, canonicalRelativePeriod } from "./semantic";
 import { buildReportRows } from "@/lib/portal-v2/report-route";
@@ -72,7 +72,7 @@ async function answerWithinDeadline(client: PortalClient, body: AssistantRequest
   const named = knowledgeOnly || assigned ? { kind: "other" as const } : namedPortfolioRequest(question);
   if (named.kind === "blocked") return {answer:`No dashboard data query was executed. Please clarify: ${named.reason}`,limited:false};
   const campaign = knowledgeOnly ? null : assigned ?? campaignDonorRequest(question) ?? campaignProspectRequest(question);
-  const planned = campaign ? JSON.stringify(campaign) : named.kind === "supported" ? JSON.stringify(named.plan) : await complete(client, `${PLANNER_SYSTEM}\n${clock.context}\nCurrent employee dashboard: ${client.toUpperCase()}. Current selectedRecordId: ${body.recordId ?? "none"}.\n${framing}`,
+  const planned = genericAskVisitRequest(question) ? JSON.stringify({operation:"knowledge"}) : campaign ? JSON.stringify(campaign) : named.kind === "supported" ? JSON.stringify(named.plan) : await complete(client, `${PLANNER_SYSTEM}\n${clock.context}\nCurrent employee dashboard: ${client.toUpperCase()}. Current selectedRecordId: ${body.recordId ?? "none"}.\n${framing}`,
     planningMessages, "plan", planningDeadline);
   const parsed = planned ? parsePlan(planned) : null;
   const plan = parsed ? canonicalRelativePeriod(parsed, question, clock) : null;

@@ -404,22 +404,40 @@ const post=async(route,c,body)=>{const r=await route.POST(request(c,body));store
    assert.ok(x.body.contextToken,c+" "+q);assert.equal(reads,n+1);assert.equal(calls.length,m+2,"semantic planner and independent audit");
    assert.match(x.body.answer,/ZZTEST Ledger Only/);assert.doesNotMatch(x.body.answer,/ZZTEST Pledge Only/);
    for(const call of calls.slice(m))assert.deepEqual(call.messages,[user(q)],"original typo and complete wording reach both models");
+   const audit=calls.at(-1);
+   assert.deepEqual(JSON.parse(audit.system.split("PROPOSED PLAN DATA:\n")[1].split("\n")[0]),reply,"independent auditor is bound to this actual candidate");
+   if(process.env.CAT_LIVE_REPAIR_PROBE_DIR&&c==="wcbhc"&&q==="Who has given to yeh campiagn"){
+    fs.mkdirSync(process.env.CAT_LIVE_REPAIR_PROBE_DIR,{recursive:true});
+    fs.writeFileSync(path.join(process.env.CAT_LIVE_REPAIR_PROBE_DIR,"typo-plan.json"),JSON.stringify(calls[m],null,2));
+    fs.writeFileSync(path.join(process.env.CAT_LIVE_REPAIR_PROBE_DIR,"typo-audit-FIXTURE-CANDIDATE.json"),JSON.stringify(audit,null,2));
+   }
    auditReply={operation:"unsupported",reason:"Unverified requested condition"};const denied=reads;
    const bad=await post(rt,c,{messages:[user(q)]});assert.match(bad.body.answer,/Unsupported/);assert.equal(reads,denied);auditReply=null;
   }
+  for(const q of ["Who has given to yeh campiagn but only opted-in donors","Who has given to yeh campiagn in Reno","Who has given to yeh campiagn this year"]){
+   reply=donorPlan({output:"rows"});auditReply={operation:"unsupported",reason:"The candidate omits the requested restriction"};
+   const n=reads,m=calls.length,x=await post(rt,c,{messages:[user(q)]});
+   assert.equal(reads,n,"no omitted qualifier can execute the full donor ledger");
+   assert.ok(x.body.limited||/No dashboard data query|Unsupported/.test(x.body.answer));
+   for(const call of calls.slice(m))assert.deepEqual(call.messages,[user(q)]);
+   auditReply=null;
+  }
   // A standalone advice request cannot answer all the old failed donor asks.
-  reply=donorPlan();const adviceSeed=await post(rt,c,{messages:[user("How many donors have given to the campaign?")]});
+  reply=donorPlan({output:"rows"});const adviceSeed=await post(rt,c,{messages:[user("Give me a list of donors to the campaign?")]});
   assert.ok(adviceSeed.body.contextToken);
   for(const q of ["Can you give me talking points for an ask visit?","Could you draft talking points for an ask visit?","Prepare a campaign-chair recruitment plan","Explain how to conduct an ask visit","Please suggest questions for a donor visit"]){
    for(const contextToken of [undefined,adviceSeed.body.contextToken]){
-    reply={operation:"knowledge"};const m=calls.length,n=reads;
-    const x=await post(rt,c,{messages:[user("Give me a list of donors to the campaign?"),assistant("OLD DONOR REFUSAL"),user(q)],...(contextToken?{contextToken}:{})});
+    // Reproduce the live wrong-document planner outcome for the exact generic
+    // form. The source-free route must own this choice, not a canned good plan.
+    const generic=["Can you give me talking points for an ask visit?","Could you draft talking points for an ask visit?"].includes(q);
+    reply=generic?{operation:"documents",task:"draft",sourceKinds:["case"],meetingDates:null}:{operation:"knowledge"};const m=calls.length,n=reads;
+    const x=await post(rt,c,{messages:[user("Give me a list of donors to the campaign?"),assistant(adviceSeed.body.answer),user(q)],...(contextToken?{contextToken}:{})});
     assert.match(x.body.answer,/Board training/,c+" "+q+" signed="+!!contextToken);
     assert.equal(x.body.contextToken,null);assert.equal(x.body.proposal,undefined);assert.equal(reads,n,"new advice cannot read stale donor data");
     assert.deepEqual(calls.at(-1).messages,[user(q)],"new advice does not receive earlier unrelated donor intent");
     assert.match(calls.at(-1).system,/Do not volunteer donor-list, privacy or dashboard-access refusals/);
     assert.ok(calls.at(-1).system.length<=39000,"advice instruction is inside the existing prompt budget");
-    assert.equal(calls.length,m+2);
+    assert.equal(calls.length,m+(generic?1:2));
    }
   }
  }
