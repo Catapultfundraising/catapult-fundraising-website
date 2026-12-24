@@ -42,6 +42,7 @@ function frequencyFor(route: string): "weekly" | "monthly" {
 // this map whenever a route's content actually changes rather than relying
 // on the fallback.
 const ROUTE_LAST_MODIFIED: Record<string, string> = {
+  "/blog/one-mission-two-cases-for-support": "2026-12-24",
   "/blog/donor-advised-fund-gifts-know-your-donors": "2026-12-14",
   "": "2026-09-12",
   "/about": "2026-09-12",
@@ -161,6 +162,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/insights/case-studies/af-connect-special-olympics-indiana",
     "/insights/case-studies/salvation-army-southern-nevada-capital-campaign",
     "/blog",
+    "/blog/one-mission-two-cases-for-support",
     "/blog/donor-advised-fund-gifts-know-your-donors",
     "/blog/christmas-tamale-fundraising-lessons",
     "/blog/2027-capital-campaign-goal-achievable",
