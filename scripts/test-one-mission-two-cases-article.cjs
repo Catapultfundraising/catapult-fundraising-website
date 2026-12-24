@@ -1,0 +1,18 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const crypto = require('node:crypto');
+const slug = 'one-mission-two-cases-for-support';
+const page = fs.readFileSync(`app/blog/${slug}/page.tsx`, 'utf8');
+const original = [...page.matchAll(/<(?:P|H2|Q)>\{("(?:[^"\\]|\\.)*")\}<\/(?:P|H2|Q)>/g)].map(m => JSON.parse(m[1]));
+assert.equal(original.length, 48);
+assert.equal(crypto.createHash('sha256').update(original.join('\n')).digest('hex'), '406ede70a80af1c3ce6eba1b9ef3a834378aefd5d3058b75aa498fbd4c8d6d91', 'Every approved paragraph and heading must remain verbatim and in order');
+assert(page.includes('By Anthony Alonso, President and CEO'));
+assert(page.includes('const AUTHOR = "Anthony Alonso"') && page.includes('const AUTHOR_TITLE = "President and CEO"'));
+assert(page.includes('Consider a hypothetical nonprofit'));
+assert(page.includes('Mike Bird / Pexels') && page.includes('pexels.com/photo/closed-blue-and-red-wooden-doors-350626'));
+assert.equal((page.match(/<Figure /g) || []).length, 6, 'one supporting graphic per section');
+for (const href of ['/services/feasibility-study','/services/capital-campaign','https://go.catapultfr.com/meetings/anthonya','/contact#contact-form']) assert(page.includes(`href="${href}"`), href);
+for (const name of ['hero.webp','sizzle-and-steak.webp','funding-routes.webp','two-openings.webp','show-the-gap.webp','same-promise.webp','listen-first.webp','social-card.png']) assert(fs.statSync(`public/blog/${slug}/${name}`).size > 10000, name);
+assert.equal(fs.readFileSync('app/sitemap.ts','utf8').split(`/blog/${slug}`).length - 1, 2);
+assert.equal(fs.readFileSync('lib/posts.ts','utf8').split(`"slug": "${slug}"`).length - 1, 1);
+console.log(`PASS: ${original.length} verbatim paragraphs/headings, byline, hero credit, 6 graphics, CTAs, index, sitemap`);

@@ -20,6 +20,23 @@ export interface Post {
 
 export const POSTS: Post[] = [
 {
+  "slug": "one-mission-two-cases-for-support",
+  "title": "One Mission, Two Cases for Support: Talking to Companies and Foundations",
+  "description": "Anthony Alonso on tailoring the case for support to companies and foundations: know the funding route, show what is missing, and keep one consistent promise.",
+  "date": "2026-12-24",
+  "readTime": "6 min read",
+  "image": "/blog/one-mission-two-cases-for-support/hero.webp",
+  "alt": "A blue wooden door and a red wooden door side by side in a brick wall.",
+  "pillars": [
+    "Feasibility Studies",
+    "Major Gifts"
+  ],
+  "services": [
+    "feasibility-study",
+    "capital-campaign"
+  ]
+},
+{
   "slug": "donor-advised-fund-gifts-know-your-donors",
   "title": "Behind Every Donor-Advised Fund Gift Is a Donor. Do You Know Who They Are?",
   "description": "Zina Birmingham on connecting DAF gifts to individual donors, protecting giving history, and building relationships through personal conversations.",
