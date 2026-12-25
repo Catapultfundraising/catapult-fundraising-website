@@ -32,15 +32,15 @@ const req = (method = "POST", value: any = { client_code: "ABC/JG", prospect_nam
 let passed = 0;
 async function test(name: string, fn: () => unknown) { await fn(); passed++; console.log(`PASS ${name}`); }
 async function main() {
-  await test("additive route/default PIR owners unchanged by this feature", () => {
+  await test("new routes have no mail/paid paths and concrete binding is gated", () => {
     const runtime = fs.readFileSync("lib/research-draft-api/runtime.ts", "utf8");
-    assert.ok(!runtime.includes("store:"));
+    assert.match(runtime, /RESEARCH_DRAFT_API_ENABLED === "true" \? \{ store: draftBlobStore\(\) \}/);
     for (const f of fs.readdirSync("lib/research-draft-api")) {
       const source = fs.readFileSync(`lib/research-draft-api/${f}`, "utf8");
       assert.doesNotMatch(source, /email-pdf|sendEmail|sendMail|donoratlas|donorsearch/i);
     }
   });
-  await test("disabled routes 404; configured but unbound routes 503; no persistence", async () => {
+  await test("disabled routes 404; missing dependency fails closed; no persistence", async () => {
     const before = JSON.stringify(state);
     assert.equal((await handle(req(), { create: "individual" }, { ...deps, enabled: false })).status, 404);
     const held = await handle(req(), { create: "individual" }, { ...deps, store: undefined });

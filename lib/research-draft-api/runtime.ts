@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { handle, type Dependencies } from "./handler";
+import { draftBlobStore } from "./blob-store";
 /** Read-only reuse of existing PDF owners. No HTTP call, no profile save, no mail. */
 async function render(type: "individual" | "foundation", data: Record<string, any>) {
   const owner = type === "individual"
@@ -14,8 +15,8 @@ export function runtimeDependencies(): Dependencies {
     enabled: process.env.RESEARCH_DRAFT_API_ENABLED === "true",
     keys: process.env.RESEARCH_DRAFT_API_KEYS,
     render,
-    // Intentionally UNBOUND. A reviewed, atomic legacy-owner bridge is required.
-    // Do not wire saveProfile: its two unconditional writes violate the v1 contract.
+    // The API and opt-in human-owner bridge share this exact atomic ledger.
+    ...(process.env.RESEARCH_DRAFT_API_ENABLED === "true" ? { store: draftBlobStore() } : {}),
   };
 }
 export { handle };

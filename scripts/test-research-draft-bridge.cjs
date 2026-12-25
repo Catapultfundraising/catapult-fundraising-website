@@ -1,0 +1,205 @@
+// Actual legacy store + new HTTP handler + concrete Blob transport with synthetic storage.
+// No live network, secrets, storage or paid calls. Blob methods are replaced at their import seam.
+const assert = require("node:assert/strict");
+const fs = require("node:fs"), path = require("node:path"), Module = require("node:module"), ts = require("typescript");
+const { scryptSync } = require("node:crypto");
+for (const ext of [".ts", ".tsx"]) require.extensions[ext] = (m, f) => {
+  m._compile(ts.transpileModule(fs.readFileSync(f, "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2017, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
+  }).outputText, f);
+};
+class BlobNotFoundError extends Error {}
+class BlobPreconditionFailedError extends Error {}
+const objects = new Map(), trace = [];
+let sequence = 0, paused = null, injectedError = null;
+const LEDGER = "research-draft-api/v1/ledger.json";
+const INDEX = "research-profiles/index.json";
+function putObject(p, value) {
+  const bytes = Buffer.from(typeof value === "string" ? value : JSON.stringify(value));
+  objects.set(p, { bytes, etag: `"test-${++sequence}"` });
+}
+const blob = {
+  BlobNotFoundError, BlobPreconditionFailedError,
+  async head(p) {
+    trace.push(["head", p]);
+    const o = objects.get(p); if (!o) throw new BlobNotFoundError();
+    return { pathname: p, size: o.bytes.length, etag: o.etag };
+  },
+  async get(p, options) {
+    trace.push(["get", p]); assert.equal(options.access, "private"); assert.equal(options.useCache, false);
+    const o = objects.get(p); if (!o) return null;
+    return { stream: new Response(Buffer.from(o.bytes)).body, blob: { pathname: p, etag: `W/${o.etag}` } };
+  },
+  async put(p, bytes, options) {
+    trace.push(["put", p, { ...options }]);
+    if (injectedError) { const e = injectedError; injectedError = null; throw e; }
+    if (p === LEDGER && paused && paused.predicate(JSON.parse(bytes))) {
+      const hook = paused; paused = null; hook.signal(); await hook.release;
+    }
+    const old = objects.get(p);
+    if (options.ifMatch !== undefined) {
+      assert.ok(!options.ifMatch.startsWith("W/"), "must retain canonical HEAD token, not get CDN validator");
+      if (!old || options.ifMatch !== old.etag) throw new BlobPreconditionFailedError();
+    } else if (old && !options.allowOverwrite) throw new BlobPreconditionFailedError();
+    putObject(p, bytes); return { pathname: p, etag: objects.get(p).etag };
+  },
+};
+const load = Module._load;
+Module._load = function(n, parent, main) {
+  if (n === "@vercel/blob") return blob;
+  const filename = n.startsWith("@/") ? path.join(process.cwd(), n.slice(2)) : n;
+  if (filename.endsWith("/lib/research-auth")) return { isResearchAuthed: async () => true };
+  return load.call(this, filename, parent, main);
+};
+const owner = require("../lib/research-profiles-store.ts");
+const saveRoute = require("../app/api/research-profiles/route.ts");
+const idRoute = require("../app/api/research-profiles/[id]/route.ts");
+const { handle } = require("../lib/research-draft-api/handler.ts");
+const { runtimeDependencies } = require("../lib/research-draft-api/runtime.ts");
+const legacyId = "00000000-0000-4000-8000-000000000010";
+const legacyPath = `research-profiles/data/${legacyId}.json`;
+const raw = "fictional-owner-bridge-offline-test-key";
+const salt = "03".repeat(16);
+const keys = JSON.stringify([{ id: "bridge-test", salt, hash: scryptSync(raw, Buffer.from(salt, "hex"), 32).toString("hex"),
+  scopes: ["research:draft:create", "research:draft:update", "research:draft:read"] }]);
+function ledger() { return JSON.parse(objects.get(LEDGER).bytes); }
+const apiReq = (method, value) => new Request("https://www.catapultfr.com/api/v1/research/drafts/individual", {
+  method, headers: { authorization: `Bearer ${raw}`, "content-type": "application/json" },
+  ...(method === "GET" ? {} : { body: JSON.stringify(value) }),
+});
+const humanReq = value => new Request("https://www.catapultfr.com/api/research-profiles", {
+  method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(value),
+});
+async function humanSave(id, data, status = "draft", type) {
+  return saveRoute.POST(humanReq({ id, name: data.name, status, type, data }));
+}
+let count = 0;
+async function check(name, fn) { await fn(); count++; console.log(`PASS ${name}`); }
+function pauseWrite(predicate) {
+  let signal, unblock;
+  const reached = new Promise(r => { signal = r; });
+  const release = new Promise(r => { unblock = r; });
+  paused = { predicate, signal, release };
+  return { reached, unblock };
+}
+async function main() {
+  delete process.env.RESEARCH_DRAFT_API_ENABLED; delete process.env.RESEARCH_DRAFT_API_KEYS;
+  const old = { id: legacyId, name: "Fictional Legacy", status: "draft", type: "individual",
+    createdAt: "2026-12-01T00:00:00Z", updatedAt: "2026-12-01T00:00:00Z" };
+  putObject(INDEX, [old]);
+  putObject(legacyPath, { name: old.name, status: old.status, type: old.type, data: { name: old.name, customLegacy: "preserve" }, updatedAt: old.updatedAt });
+  await check("FLAG ABSENT actual legacy get/list/save/delete preserve paths, shapes and orphan behavior", async () => {
+    assert.equal((await owner.getProfile(legacyId)).data.customLegacy, "preserve");
+    assert.deepEqual(await owner.listProfiles(), [old]);
+    const saved = await owner.saveProfile({ id: legacyId, name: "Legacy Edited", status: "approved", data: { name: "Legacy Edited", unknownLegacy: "retained" } });
+    assert.equal(saved.createdAt, old.createdAt); assert.equal(saved.status, "approved"); assert.ok(!Object.hasOwn(saved, "apiRevision"));
+    assert.equal(JSON.parse(objects.get(legacyPath).bytes).data.unknownLegacy, "retained");
+    await owner.deleteProfile(legacyId);
+    assert.deepEqual(JSON.parse(objects.get(INDEX).bytes), []); assert.ok(objects.has(legacyPath));
+    assert.ok(!trace.some(t => t[1] === LEDGER), "zero API ledger IO on flag-absent legacy operations");
+    assert.ok(!objects.has(LEDGER));
+    const fresh = await owner.saveProfile({ name: "New Legacy Foundation", status: "sent_for_approval", type: "foundation",
+      data: { name: "New Legacy Foundation", projectLeadEmail: "fictional@example.com", arbitraryLegacyField: "unchanged" } });
+    assert.equal(fresh.type, "foundation"); assert.equal(fresh.status, "sent_for_approval");
+    const freshData = JSON.parse(objects.get(`research-profiles/data/${fresh.id}.json`).bytes).data;
+    assert.equal(freshData.projectLeadEmail, "fictional@example.com"); assert.equal(freshData.arbitraryLegacyField, "unchanged");
+    assert.ok(!Object.hasOwn(fresh, "apiRevision")); assert.ok(!trace.some(t => t[1] === LEDGER));
+    // Restore the legacy fixture without invoking a new code path.
+    putObject(INDEX, [old]);
+  });
+  process.env.RESEARCH_DRAFT_API_ENABLED = "true"; process.env.RESEARCH_DRAFT_API_KEYS = keys;
+  let id, foundationId;
+  await check("concrete bound runtime creates both types; actual My Profiles/get owners return normal builders", async () => {
+    assert.ok(runtimeDependencies().store, "not a hardcoded unbound runtime");
+    for (const kind of ["individual", "foundation"]) {
+      const input = { client_code: "ABC/JG", [kind === "individual" ? "prospect_name" : "foundation_name"]: `Fictional ${kind}`,
+        rating: { catapult_rating: "6A", stars: 2 }, ...(kind === "individual" ? { additional_information: "**Prospect:**\nOriginal", stock_value: "$1 M" }
+          : { address: ["100 Example St", "Suite 200"], financial_data: "**Assets:** $5 M" }) };
+      const r = await handle(apiReq("POST", input), { create: kind }, runtimeDependencies());
+      assert.equal(r.status, 201); const result = await r.json();
+      if (kind === "individual") id = result.id; else foundationId = result.id;
+      const profile = await owner.getProfile(result.id);
+      assert.equal(profile.status, "draft"); assert.equal(profile.type, kind); assert.equal(profile.data.__draftApiRevision, 1);
+      assert.equal(profile.data.projectLeadEmail, "");
+    }
+    const list = await owner.listProfiles();
+    assert.ok(list.some(e => e.id === legacyId)); assert.ok(list.some(e => e.id === id)); assert.ok(list.some(e => e.id === foundationId));
+    assert.ok(!objects.has(`research-profiles/data/${id}.json`), "no legacy copy or index rewrite for API create");
+    assert.equal(JSON.parse(objects.get(INDEX).bytes).length, 1);
+  });
+  await check("actual human save route returns next token, reconciles fields, and rejects two sequential stale tabs", async () => {
+    const tabA = (await owner.getProfile(id)).data, tabB = structuredClone(tabA);
+    tabA.additionalInformation = "**Prospect:**\nHUMAN_EDIT\n__Keep underline__";
+    const first = await humanSave(id, tabA);
+    assert.equal(first.status, 200); const saved = await first.json();
+    assert.equal(saved.profile.apiRevision, 2);
+    const stale = await humanSave(id, { ...tabB, stockValue: "$stale" });
+    assert.equal(stale.status, 412); assert.equal(ledger().records[id].data.stockValue, "$1 M");
+    // Simulate the existing builders' new conditional response-token update.
+    tabA.__draftApiRevision = saved.profile.apiRevision; tabA.estimatedNetWorth = "$8 M";
+    const second = await humanSave(id, tabA);
+    assert.equal(second.status, 200); assert.equal((await second.json()).profile.apiRevision, 3);
+    const patched = await handle(apiReq("PATCH", { stock_value: "$2 M" }), { id }, runtimeDependencies());
+    assert.equal(patched.status, 200);
+    assert.equal(ledger().records[id].data.additionalInformation, tabA.additionalInformation);
+    assert.equal(ledger().records[id].fields.additional_information, tabA.additionalInformation);
+    assert.equal(ledger().records[id].data.estimatedNetWorth, "$8 M");
+  });
+  await check("Foundation human save reconciles financial data without duplicated rating or lost newline", async () => {
+    const human = (await owner.getProfile(foundationId)).data;
+    human.financialData += "\n\nHUMAN_FINANCIAL_EDIT";
+    assert.equal((await humanSave(foundationId, human, "draft", "foundation")).status, 200);
+    const before = ledger().records[foundationId].data.financialData;
+    assert.equal((await handle(apiReq("PATCH", { phone: "555-0101" }), { id: foundationId }, runtimeDependencies())).status, 200);
+    assert.equal(ledger().records[foundationId].data.financialData, before);
+    assert.equal((before.match(/Wealth Rating/g) || []).length, 1);
+    assert.equal(ledger().records[foundationId].data.address, "100 Example St\nSuite 200");
+  });
+  await check("real Blob CAS: human approval during API write wins; API cannot restore Draft", async () => {
+    const human = (await owner.getProfile(id)).data;
+    const hook = pauseWrite(s => s.records[id]?.data.stockValue === "API_RACE_SENTINEL");
+    const pending = handle(apiReq("PATCH", { stock_value: "API_RACE_SENTINEL" }), { id }, runtimeDependencies());
+    await hook.reached;
+    assert.equal((await humanSave(id, human, "approved")).status, 200);
+    hook.unblock();
+    assert.equal((await pending).status, 409);
+    assert.equal(ledger().records[id].status, "approved"); assert.notEqual(ledger().records[id].data.stockValue, "API_RACE_SENTINEL");
+    assert.equal((await handle(apiReq("PATCH", { stock_value: "no" }), { id }, runtimeDependencies())).status, 409);
+    // A human may deliberately return it to Draft; use the current token.
+    assert.equal((await humanSave(id, (await owner.getProfile(id)).data, "draft")).status, 200);
+  });
+  await check("real Blob CAS: API edit during human save wins; stale human body cannot overwrite it", async () => {
+    const human = (await owner.getProfile(id)).data;
+    human.estimatedNetWorth = "HUMAN_RACE_SENTINEL";
+    const hook = pauseWrite(s => s.records[id]?.data.estimatedNetWorth === "HUMAN_RACE_SENTINEL");
+    const pending = humanSave(id, human);
+    await hook.reached;
+    assert.equal((await handle(apiReq("PATCH", { stock_value: "$3 M" }), { id }, runtimeDependencies())).status, 200);
+    hook.unblock(); assert.equal((await pending).status, 412);
+    assert.equal(ledger().records[id].data.stockValue, "$3 M");
+    assert.notEqual(ledger().records[id].data.estimatedNetWorth, "HUMAN_RACE_SENTINEL");
+  });
+  await check("API-owned DELETE explicitly 409; legacy DELETE remains unchanged; no unsafe fallback", async () => {
+    const before = objects.get(LEDGER).bytes.toString();
+    const denied = await idRoute.DELETE(new Request("https://www.catapultfr.com/x", { method: "DELETE" }), { params: Promise.resolve({ id }) });
+    assert.equal(denied.status, 409); assert.equal(objects.get(LEDGER).bytes.toString(), before);
+    assert.equal((await owner.getProfile("constructor")), null, "prototype names cannot be mistaken for API records");
+    const removed = await idRoute.DELETE(new Request("https://www.catapultfr.com/x", { method: "DELETE" }), { params: Promise.resolve({ id: legacyId }) });
+    assert.equal(removed.status, 200); assert.deepEqual(JSON.parse(objects.get(INDEX).bytes), []); assert.ok(objects.has(legacyPath));
+  });
+  await check("provider failure cannot partially update a profile; disabled API tokens cannot create legacy copies", async () => {
+    const before = ledger().records[id];
+    const human = (await owner.getProfile(id)).data; human.stockValue = "FAIL_SENTINEL";
+    injectedError = new Error("synthetic provider failure");
+    assert.equal((await humanSave(id, human)).status, 500);
+    assert.deepEqual(ledger().records[id], before);
+    delete process.env.RESEARCH_DRAFT_API_ENABLED;
+    const start = trace.length;
+    assert.equal((await humanSave(id, human)).status, 409);
+    assert.equal((await handle(apiReq("POST", { client_code: "ABC", prospect_name: "off" }), { create: "individual" }, runtimeDependencies())).status, 404);
+    assert.ok(!trace.slice(start).some(t => t[1] === LEDGER));
+    assert.ok(!objects.has(`research-profiles/data/${id}.json`));
+  });
+  console.log(`PASS ${count} actual-owner bridge check groups; concrete Blob adapter exercised with synthetic provider only.`);
+}
+main().catch(e => { console.error(e); process.exitCode = 1; });

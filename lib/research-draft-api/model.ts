@@ -178,6 +178,7 @@ const maps: Record<Kind, Record<string, string>> = {
   foundation: {
     client_code: "clientProfiler", date_created: "dateCreated", foundation_name: "name", cptid: "catapultId", client_id: "clientId",
     ein: "ein", address: "address", phone: "phone", website: "website", relationship_to_client: "relationshipToOrg",
+    giving_capacity_5yr: "givingCapacity",
     giving_history_to_client: "givingHistoryToClient", mission_purpose: "missionPurpose", history: "history",
     officers_directors: "officersDirectors", financial_data: "financialData", geographic_focus: "geographicFocus",
     fields_of_interest: "fieldsOfInterest", program_areas: "programAreas", types_of_support: "typesOfSupport",
@@ -220,7 +221,7 @@ export function mergeFields(previous: Fields, patch: Fields): Fields {
   return next;
 }
 export function toStored(kind: Kind, f: Fields): Fields {
-  const d: Fields = { projectLeadEmail: "" };
+  const d: Fields = { projectLeadEmail: "", catapultRating: f.rating?.catapult_rating || "" };
   for (const [api, stored] of Object.entries(maps[kind])) d[stored] = f[api] ?? "";
   if (Array.isArray(d.address)) d.address = d.address.join("\n");
   // Codes are metadata only; never inserted into narratives or PDF strings.
@@ -258,4 +259,57 @@ export function toStored(kind: Kind, f: Fields): Fields {
       .map((g: Fields) => ({ year: g.year || "", grantee: `${g.status === "approved_for_future_payment" ? "Approved for future payment: " : ""}${g.grantee_note || ""}`, amount: g.amount || "" }));
   }
   return d;
+}
+
+/** Reconcile a human builder save back to canonical API names, never stale API input. */
+export function fromStored(kind: Kind, d: Fields, previous: Fields): Fields {
+  const f: Fields = {};
+  for (const [api, stored] of Object.entries(maps[kind])) f[api] = d[stored] ?? "";
+  function img(v: unknown) {
+    if (!v) return null;
+    if (typeof v !== "string" || !v.startsWith("data:image/jpeg;base64,"))
+      invalid("image", "API-owned images must be JPEG data URLs");
+    return { content_type: "image/jpeg", data_base64: v.slice("data:image/jpeg;base64,".length) };
+  }
+  const rows = (key: string): Fields[] => {
+    if (!Array.isArray(d[key])) invalid(key, "must be an array");
+    return d[key];
+  };
+  if (kind === "individual") {
+    f.wealth_rating_code = d.wealthRating || "";
+    if (f.wealth_rating_code) f.rating = {
+      stars: 6 - Number(f.wealth_rating_code.slice(2)),
+      ...(d.catapultRating ? { catapult_rating: d.catapultRating } : {}),
+    };
+    f.profile_photo = img(d.photo); f.spouse_photo = img(d.photo2);
+    f.phones = rows("phones").map(r => ({ type: r.type, custom_label: r.customType, number: r.number }));
+    f.emails = rows("emails").map(r => ({ type: r.type, custom_label: r.customType, address: r.address }));
+    f.children = rows("childrenRows").map(r => ({ name: r.name, age: r.age, other_info: r.otherInfo }));
+    f.education = rows("educationEntries").map(r => ({ institution: r.institution, degree: r.degree, year: r.year }));
+    f.giving_history_to_org = rows("givingHistoryRows").map(r => ({ year: r.year, amount: r.amount, comments: r.comments }));
+    f.real_estate = rows("realEstate").map(r => ({ address: r.address, description: r.description, value: r.value, purchase_info: r.purchaseInfo, photo: img(r.photo) }));
+    f.other_assets = rows("otherAssets").map(r => ({ asset: r.name, type: r.type, value: r.value }));
+    f.philanthropic_history = rows("otherGiving").map(r => ({ recipient: r.recipient, category: r.giving, year: r.year, amount: r.amount }));
+    f.political_contributions = rows("fecGiving").map(r => ({ organization: r.org, year: r.year, amount: r.amount }));
+  } else {
+    f.logo = img(d.photo);
+    f.executives = rows("executives").map(r => ({ name: r.name, title: r.title, contact_info: r.contactInfo, bio: r.bio, headshot: img(r.photo) }));
+    f.selected_grants = rows("selectedGrants").map(r => ({
+      year: r.year, amount: r.amount,
+      grantee_note: (r.grantee || "").replace(/^Approved for future payment: /, ""),
+      status: (r.grantee || "").startsWith("Approved for future payment: ") ? "approved_for_future_payment" : "paid",
+    }));
+    // The builder has no dedicated Foundation stars control. Preserve its internal
+    // metadata; narrative edits remain independent and are never rewritten on an
+    // unrelated PATCH.
+    const stars = previous.rating?.stars || previous.star_rating;
+    if (stars) f.rating = { stars, ...(d.catapultRating ? { catapult_rating: d.catapultRating } : {}) };
+    const line = [
+      stars ? `**Wealth Rating:** (${stars} of 5 Stars)` : "",
+      f.giving_capacity_5yr ? `Estimated 5-Year Giving Capacity: ${f.giving_capacity_5yr}` : "",
+    ].filter(Boolean).join(" | ");
+    if (line && f.financial_data.startsWith(line))
+      f.financial_data = f.financial_data.slice(line.length).replace(/^\n\n/, "");
+  }
+  return validate(kind, JSON.parse(JSON.stringify(f)), false).fields;
 }

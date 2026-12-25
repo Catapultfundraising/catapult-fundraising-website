@@ -17,6 +17,7 @@ function json(value: unknown, status = 200, extra: Record<string, string> = {}) 
   return Response.json(value, { status, headers: { ...headers, ...extra } });
 }
 function canonical(value: any): string {
+  if (value === undefined) return "undefined";
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
   if (value && typeof value === "object") return `{${Object.keys(value).sort().map(k => `${JSON.stringify(k)}:${canonical(value[k])}`).join(",")}}`;
   return JSON.stringify(value);
@@ -123,7 +124,15 @@ export async function handle(req: Request, target: Target, deps: Dependencies): 
         if (r.revision !== existing.revision || (match && match !== `"${r.revision}"`))
           throw new ApiError(412, "revision_mismatch", "Profile changed. Read back before editing.");
         const next = mergeFields(r.fields, normalized);
-        const data = toStored(r.type, next);
+        const projected = toStored(r.type, next);
+        const previousProjection = toStored(r.type, r.fields);
+        // Preserve human fields/formatting not targeted by this PATCH, including
+        // unknown future builder fields. Re-project only effective mapped changes.
+        const data = { ...r.data };
+        for (const [k, value] of Object.entries(projected))
+          if (canonical(value) !== canonical(previousProjection[k])) data[k] = value;
+        // API operations always keep lead email blank, even after a human edit.
+        data.projectLeadEmail = "";
         if (canonical(next) !== canonical(r.fields) || canonical(data) !== canonical(r.data)) {
           r.fields = next; r.data = data; r.updated_at = now.toISOString(); r.revision++;
         }

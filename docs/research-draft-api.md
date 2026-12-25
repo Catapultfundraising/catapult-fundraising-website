@@ -1,121 +1,127 @@
-# Research Draft API: review-only implementation
+# Research Draft API: opt-in review branch
 
-**Not activated, not deployed and not a complete production feature.** Existing Create
-PIR tasks, skills, routines, routes, forms, profile saves and PDF defaults are unchanged.
-All files in this change are additive. No credentials or infrastructure were provisioned.
+**Not activated or merged.** The default Create PIR task and legacy profile behavior
+remain unchanged when `RESEARCH_DRAFT_API_ENABLED` is absent. No task skills/routines,
+credentials, storage objects or deployment configuration were provisioned.
 
-## What is implemented
+## Implemented
 
-- Four new route files expose Individual/Foundation POST, ID GET/PATCH and ID/PDF GET.
-- Strict schema validation and portal-key mapping, rich-text/newline preservation, arrays
-  replacing lists, scalar/image null clearing, computed Individual totals matching the
-  current builder, first-save inverted star codes and optional internal tier metadata.
-- Foundation address arrays, executive contact composition, numeric star fallback,
-  future-payment grant prefixes, capacity metadata and replaceable narrative helpers.
-- HTTP errors, bounded streaming 25 MiB bodies and 8 MiB images, JPEG normalization
-  using the actual Individual builder's 1000-pixel / quality 82 settings, pixel limits,
-  canonical-body idempotency, shared rate counters, quoted If-Match and no-op PATCH.
-- Scoped Bearer authentication with up to two salted scrypt hashes, and HTTPS checking.
-  Config format is `RESEARCH_DRAFT_API_KEYS`, a JSON array of objects with `id`,
-  `salt` (16 random bytes as 32 lowercase hex characters), `hash` (32-byte scrypt
-  digest as 64 lowercase hex characters), and `scopes`. Hash derivation uses Node's
-  default scrypt parameters: `scryptSync(rawKey, Buffer.from(salt,"hex"),32)`.
-  Caller bearer values are 32-256 URL-safe alphanumeric/hyphen/underscore characters.
-  Only hashes belong in server configuration. No key-generation or provisioning action
-  has been performed. Synthetic test values are not real credentials.
-- Current-revision PDF adapter invokes the existing render owners directly, with no
-  save or email path. Cache prevention and revision/status response headers are added
-  only on the new endpoints.
+- Additive Individual/Foundation POST, ID GET/PATCH and ID/PDF GET endpoints.
+- Strict schema/portal-key mappings; Draft-only machine writes; blank lead email;
+  no email or paid-provider dependency; immutable record type; internal audit/revisions.
+- Rich-text and line-break preservation, list replacement, scalar/image clearing,
+  helper-block replacement, inverted first-save stars and current-builder currency totals.
+- Foundation address arrays, executive contacts, numeric-star fallback, capacity metadata,
+  paid/future-payment grant ordering/prefixes and optional narrative helpers.
+- Canonical actual-body idempotency receipts, shared 60/minute/key counters, quoted
+  If-Match, competing-edit protection and no-op PATCH.
+- Bounded 25 MiB streaming request bodies and 8 MiB base64 images. JPEG normalization
+  uses the actual Individual builder's 1000-pixel / quality 82 settings, a white
+  background and a 40-million-pixel decode ceiling. Image byte/type mismatches reject.
+- Reuse of unchanged real PDF owners, current saved revision only, no email/save call,
+  private no-store responses and revision/status QA headers.
 
-## Two independent holds
+## Concrete persistence and normal portal integration
 
-1. `RESEARCH_DRAFT_API_ENABLED` is unset/off by default, giving 404.
-2. Even with that flag and a valid scoped key, runtime dependencies deliberately contain
-   **no store**, giving 503 `activation_required` before any write or renderer call.
-   There is no environment switch that binds a store.
+With the feature flag absent, new endpoints return 404 and the legacy store owners do
+no API-ledger I/O. With the flag explicitly `true`, runtime binds `draftBlobStore()`:
+the private Blob ledger `research-draft-api/v1/ledger.json`. There is no in-memory
+production fallback and no reuse of the legacy two-write save for API records.
 
-Do not remove this hold by calling the legacy `saveProfile`. Its unconditional
-profile write followed by a separate shared-index write cannot satisfy this contract.
-Human saves also lack revision coordination. Merely adding a lock in the new API would
-not protect against those existing writers.
+One conditional ledger write atomically commits API records, their list/index, revisions,
+idempotency receipts and rate counters. The adapter uses the canonical HEAD ETag unchanged,
+bounded uncached byte reads, digest/HEAD verification and CAS retries. A 32 MiB ledger
+ceiling fails closed before writing. The provider's CDN GET validator is not used as
+the write precondition. Missing storage credentials/errors fail closed.
 
-## Concrete proposed atomic adapter, separately held
+The legacy owner bridge is gated by that same flag:
 
-`store.ts` implements an optimistic transaction coordinator against a CAS transport.
-`blob-proposal.ts` supplies a concrete private Vercel Blob transport at the NEW path
-`research-draft-api/v1/ledger.json`. One conditional ledger write commits records,
-the API-owned list/index, revision metadata and idempotency receipts together. It uses
-the provider's canonical HEAD ETag unchanged, verified uncached bytes, a second
-digest/HEAD check, bounded reads and a 32 MiB ledger ceiling. It never writes the
-legacy `research-profiles/index.json` or legacy data paths.
+- `getProfile`: API-owned IDs load from the ledger; all other IDs use legacy storage.
+- `listProfiles`: union the API-owned list with the legacy index without rewriting it.
+- `saveProfile`: only an already API-owned ID uses the coordinator; ordinary new and
+  existing legacy profiles retain their original save path. Human status changes are
+  permitted in the normal UI and atomically advance the revision. API access to a
+  promoted non-draft subsequently returns 409.
+- Human builder loads include reserved data marker `__draftApiRevision`. Only API-owned
+  save responses include `apiRevision`; the two forms conditionally refresh that marker.
+  A stale/missing marker rejects with 412. Two sequential stale tabs cannot silently
+  overwrite each other. API-tagged saves cannot fall back to creating a legacy copy if
+  the feature is disabled or the API record is missing.
+- Human data is reconciled back to canonical API fields on save. A later PATCH updates
+  only effective mapped changes, preserving unrelated human rich text and future fields.
+- With the bridge enabled, deleting an API-owned record through the existing UI returns
+  explicit 409 `api_delete_held`. Legacy deletion is unchanged, including retained
+  orphan data. API profiles are unavailable while the feature is disabled.
+- Only for API-tagged records, a failed human save stops that Generate PDF attempt,
+  rather than rendering/emailing an uncommitted stale body. Untagged legacy PDF/save
+  behavior and the actual PDF/mail owners remain unchanged.
 
-This is proposal code, not a production-backed integration. It is NOT imported by
-runtime routes. The transaction coordinator is tested with a deterministic CAS
-transport, including conflicts and competing edits. The actual Blob transport has
-not been exercised against a provisioned store; provider error/commit ambiguity,
-bootstrap collisions and operational bounds require a separately authorized review.
-No credentials, Blob objects or database tables were created.
+## Authentication and operational setup (not performed)
 
-### Smallest later existing-owner changes
+Set `RESEARCH_DRAFT_API_KEYS` to a JSON array of one or two objects with:
+`id`, `salt` (16 random bytes as 32 lowercase hex characters),
+`hash` (32-byte scrypt output as 64 lowercase hex characters), and `scopes`.
+Derivation is Node's default `scryptSync(rawKey, Buffer.from(salt,"hex"),32)`.
+Bearer values are 32-256 URL-safe alphanumeric/hyphen/underscore characters. Only
+hashes belong in server configuration; callers keep their key in a vault.
 
-These changes are **not in this PR** and require separate approval because the current
-request explicitly preserves the save workflow:
+Scopes are `research:draft:create`, `research:draft:update`, `research:draft:read`.
+Both active hashes are checked and configuration is reread per request. HTTPS required.
+Use the existing private Vercel Blob store credentials/OIDC capability; no new service
+or subscription is required by the code. Neither flag nor key configuration was changed.
 
-1. In `getProfile`, check the new atomic ledger for API-created IDs, otherwise retain
-   the unchanged legacy read path.
-2. In `listProfiles`, union the ledger's API-created index with the existing index
-   without rewriting that shared index. Keep legacy records in legacy storage.
-3. In `saveProfile`, route only IDs already owned by the API ledger through the same
-   CAS coordinator. Human edits/status changes must atomically increment the revision,
-   update timestamps and replace/reconcile canonical API fields. Never copy an API
-   record to legacy storage. Define deletion visibility with the same owner before
-   allowing existing UI deletion of these new records.
-4. Add focused real-owner UI/API race tests, especially a human approval during a PATCH,
-   and two stale human tabs. Canonical API fields must be regenerated/reconciled on
-   human saves so a subsequent PATCH cannot restore stale values.
-5. Review/engine-test Blob's actual CAS errors and post-commit uncertainty. Choose a
-   scale/retention strategy: this bounded single-ledger proposal is intentionally not
-   suitable for an unlimited archive of image-heavy profiles or idempotency receipts.
-6. Use an authoritative, uncached key registry if immediate revocation across already
-   deployed immutable URLs is required. Environment changes alone cannot revoke old
-   Vercel deployment snapshots. Add invalid-key abuse throttling at the trusted edge.
-7. Only after the bridge, data-integrity/revocation reviews and explicit activation
-   approval, bind the store in `runtime.ts` and configure a nonproduction environment
-   for the normal My Profiles/create/open/edit/PDF acceptance walk.
+Before authorizing activation:
+
+1. Review ledger capacity/retention against expected profile/image volume. This small
+   bounded single-ledger release is not an unlimited image-heavy archive.
+2. Exercise real provider create/CAS errors and post-commit/network uncertainty in an
+   explicitly authorized nonproduction store. Synthetic tests exercise the concrete
+   transport but are not a substitute for provider integration testing.
+3. Configure authoritative deployment-independent key revocation and trusted-edge
+   invalid-key abuse throttling if immediate global revocation is required. Environment
+   changes alone cannot revoke already deployed immutable Vercel URL snapshots.
+4. Walk the normal My Profiles/open/edit/save/approval/PDF path in an authorized
+   nonproduction environment with the product's own controls. No such live walk has
+   occurred; mocked HTTP-owner tests do not establish a deployed feature as live.
 
 ## Intentional deviations and remaining limitations
 
-- **Standing stars-only rule wins:** raw Catapult tier codes remain internal metadata.
-  They are never auto-appended below stars or into Foundation financial narratives.
-  Rich-text fields containing raw tier tokens are rejected with instructions to use
-  `rating.catapult_rating`. The API PDF adapter removes internal tier metadata before
-  invoking the renderer. Foundation uses `(N of 5 Stars)`, not unsupported star glyphs.
-- Remote HTTPS image URL intake is held, not fetched. Supply base64 image objects.
-  This avoids introducing SSRF-sensitive DNS/redirect/egress configuration without
-  authorization. Logos are normalized on white, but the Foundation browser's separate
-  square-compositing behavior is not reproduced.
-- Only current revisions are retained; requesting a different PDF revision returns
-  422. The optional historical-revision feature and optional Corporate endpoint are
-  omitted. New read responses include normalized submitted API fields plus metadata;
-  omitted optional builder defaults are persisted in `data` but are not all echoed.
-- Filenames come from the existing render owner, retaining the standing space-separated
-  naming rule rather than the specification's underscore example.
-- Existing renderer dependencies (including remote branding assets) and default PDF
-  behavior remain untouched. Infrastructure may impose a body limit below 25 MiB
-  (notably Vercel's function ingress); no hosting-limit changes are included.
-- Unknown/forbidden fields are rejected before profile writes. After an uncertain
-  storage/network failure, the API reports reconciliation guidance rather than falsely
-  promising that no commit happened. Never blindly retry without read-back or the
-  original idempotency key.
-- No live My Profiles visibility, normal-builder editing, live authenticated requests,
-  paid provider integration or deployment has been verified. These cannot pass while
-  the integration holds remain in place.
+- **Standing stars-only rule wins:** raw Catapult tiers are internal metadata, never
+  auto-printed under stars or in financial narratives. Rich-text fields containing raw
+  tier tokens reject with instructions to use `rating.catapult_rating`. Internal tier
+  metadata is removed before the new PDF adapter invokes the unchanged renderer.
+  Foundation uses `(N of 5 Stars)`, not unsupported star glyphs.
+- Remote HTTPS image URLs reject; callers must supply base64. No SSRF-sensitive
+  DNS/redirect/egress setup was introduced. Foundation square-logo browser compositing
+  is not reproduced; logos normalize onto white.
+- Only current revisions retained; another requested PDF revision returns 422.
+  Optional Corporate endpoint is omitted. Read responses echo normalized canonical
+  API fields; not every omitted optional builder default is echoed until a human save.
+- Filenames retain the existing space-separated rule, not the spec's underscore example.
+- Hosting may impose a body limit below the 25 MiB handler limit, notably Vercel ingress.
+- A record/replay/rate ledger is bounded at 32 MiB. Full/changed/corrupt storage fails
+  closed. Under contention a stable-read/CAS failure can return an error rather than
+  silently overwrite; read back and use the original idempotency key for reconciliation.
+- A post-commit network failure cannot honestly promise “nothing saved.” The API returns
+  safe reconciliation guidance rather than raw provider messages. Do not blindly replay.
+- Human UI can intentionally promote a record and add a lead email as it does today.
+  Machine API calls always force Draft and blank lead email and never send mail.
 
-## Focused checks
+## Verification commands
 
-`npx tsx scripts/test-research-draft-api.ts`
+```
+npx tsx scripts/test-research-draft-api.ts
+node scripts/test-research-draft-bridge.cjs
+node scripts/test-research-draft-pdf.cjs
+node scripts/test-pir-stars-only.cjs
+npx tsc --noEmit --pretty false
+npm run build
+```
 
-Exercises the real HTTP handler/model/coordinator using synthetic data and no external
-storage. `node scripts/test-pir-stars-only.cjs` remains the existing renderer regression.
-There is no `npm test` full-suite command in this repository; do not run unrelated
-standalone integration scripts blindly against production-connected resources.
+The bridge test exercises the actual legacy store, existing save/delete HTTP owners,
+new handler and concrete Blob adapter with a synthetic provider at the SDK seam.
+It proves flag-absent legacy preservation, My Profiles/read visibility, canonical
+human roundtrips, stale tabs, competing human/API writes and approval races.
+No actual Blob write, deployed authenticated request, paid call or production change
+has been performed. There is no `npm test` full-suite entry. The existing `npm run lint`
+opens first-time interactive ESLint setup; no global lint configuration was added.

@@ -1,4 +1,6 @@
 import { put, get } from "@vercel/blob";
+import { ApiError } from "./research-draft-api/model";
+const apiBridgeEnabled = () => process.env.RESEARCH_DRAFT_API_ENABLED === "true";
 
 export type ProfileStatus = "draft" | "sent_for_approval" | "approved";
 // Which builder created this profile. Defaults to "individual" everywhere
@@ -40,7 +42,10 @@ async function writeIndex(entries: ProfileIndexEntry[]): Promise<void> {
 }
 
 export async function listProfiles(): Promise<ProfileIndexEntry[]> {
-  const entries = await readIndex();
+  const legacy = await readIndex();
+  const api = apiBridgeEnabled() ? await (await import("./research-draft-api/portal-bridge")).apiProfiles() : [];
+  const owned = new Set(api.map(e => e.id));
+  const entries = [...legacy.filter(e => !owned.has(e.id)), ...api];
   return entries.sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
 }
 
@@ -53,6 +58,10 @@ export interface ProfileEnvelope {
 }
 
 export async function getProfile(id: string): Promise<ProfileEnvelope | null> {
+  if (apiBridgeEnabled()) {
+    const api = await (await import("./research-draft-api/portal-bridge")).apiProfile(id);
+    if (api) return api;
+  }
   const envelope = await fetchJsonBlob<ProfileEnvelope>(dataPath(id));
   if (!envelope) return null;
   return { ...envelope, type: envelope.type || "individual" };
@@ -65,6 +74,14 @@ export async function saveProfile(params: {
   type?: ProfileType;
   data: any;
 }): Promise<ProfileIndexEntry> {
+  // Missing flag keeps the legacy path byte-for-byte below; API tokens never
+  // fall back into a legacy copy if an operator temporarily disables the flag.
+  if (apiBridgeEnabled() && params.id) {
+    const api = await (await import("./research-draft-api/portal-bridge")).saveApiProfile(params);
+    if (api) return api;
+  } else if (params.data?.__draftApiRevision !== undefined) {
+    throw new ApiError(409, "api_disabled", "API-created profiles are unavailable while the feature is disabled.");
+  }
   const id = params.id || crypto.randomUUID();
   const now = new Date().toISOString();
   const type: ProfileType = params.type || "individual";
@@ -102,6 +119,7 @@ export async function saveProfile(params: {
 }
 
 export async function deleteProfile(id: string): Promise<void> {
+  if (apiBridgeEnabled()) await (await import("./research-draft-api/portal-bridge")).rejectApiDelete(id);
   const entries = await readIndex();
   await writeIndex(entries.filter((e) => e.id !== id));
   // Note: the underlying data blob is intentionally left in place (cheap,

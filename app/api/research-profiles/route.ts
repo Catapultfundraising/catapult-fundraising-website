@@ -1,3 +1,4 @@
+import { ApiError } from "@/lib/research-draft-api/model";
 import { NextRequest, NextResponse } from "next/server";
 import { isResearchAuthed } from "@/lib/research-auth";
 import { listProfiles, saveProfile, type ProfileType } from "@/lib/research-profiles-store";
@@ -38,6 +39,7 @@ export async function POST(req: NextRequest) {
     });
     return NextResponse.json({ ok: true, profile: entry });
   } catch (err) {
+    if (err instanceof ApiError) return NextResponse.json({ error: err.message, code: err.code }, { status: err.status });
     console.error("research-profiles POST error", err);
     return NextResponse.json({ error: "Failed to save profile." }, { status: 500 });
   }
