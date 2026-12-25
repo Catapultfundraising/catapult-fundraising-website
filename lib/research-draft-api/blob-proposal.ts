@@ -1,0 +1,83 @@
+/**
+ * REVIEW ONLY. Not imported by routes. This adapter writes a NEW isolated ledger,
+ * never research-profiles/{index,data}. It cannot be activated until the legacy
+ * read/list/save owners bridge API records into the same transactional coordinator.
+ */
+import { get, head, put, BlobNotFoundError, BlobPreconditionFailedError } from "@vercel/blob";
+import { createHash } from "node:crypto";
+import { atomicStore, emptyState, type CasTransport, type State } from "./store";
+const PATH = "research-draft-api/v1/ledger.json";
+const LIMIT = 32 * 1024 * 1024;
+function stateFrom(bytes: Uint8Array): State {
+  const s = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  // This is a proposed storage format, not a legacy migration or permissive reader.
+  if (s?.version !== 1 || !s.records || !s.receipts || !s.rate ||
+    [s.records, s.receipts, s.rate].some(v => typeof v !== "object" || Array.isArray(v)))
+    throw new Error("invalid draft ledger");
+  for (const [id, r] of Object.entries(s.records) as [string, any][]) {
+    if (!/^[a-f0-9-]{36}$/.test(id) || r.id !== id || r.created_via !== "api" ||
+      !["individual", "foundation"].includes(r.type) || !["draft", "approved", "sent_for_approval"].includes(r.status) ||
+      !Number.isSafeInteger(r.revision) || r.revision < 1 || !r.fields || !r.data ||
+      !Number.isFinite(Date.parse(r.created_at)) || !Number.isFinite(Date.parse(r.updated_at)))
+      throw new Error("invalid draft ledger record");
+  }
+  return s;
+}
+const transport: CasTransport = {
+  async read() {
+    try {
+      const before = await head(PATH);
+      if (before.pathname !== PATH || before.size > LIMIT) throw new Error("invalid draft ledger size");
+      const result = await get(PATH, { access: "private", useCache: false });
+      if (!result?.stream) throw new Error("missing draft ledger stream");
+      const reader = result.stream.getReader();
+      const chunks: Uint8Array[] = []; let size = 0;
+      try {
+        while (true) {
+          const part = await reader.read();
+          if (part.done) break;
+          size += part.value.byteLength;
+          if (size > LIMIT) throw new Error("draft ledger exceeds limit");
+          chunks.push(part.value);
+        }
+      } finally { await reader.cancel(); }
+      const bytes = Buffer.concat(chunks);
+      const after = await head(PATH);
+      if (before.etag !== after.etag || before.size !== size || after.size !== size ||
+        after.pathname !== PATH) throw new Error("draft ledger changed during read");
+      // Read twice to bind uncached bytes to the unchanged canonical HEAD token.
+      const second = await get(PATH, { access: "private", useCache: false });
+      if (!second?.stream) throw new Error("missing draft ledger verification stream");
+      // Bounded first read + provider HEAD size gate; get token is NOT used as ifMatch.
+      const verifyReader = second.stream.getReader(); const verifyChunks: Uint8Array[] = []; let verifySize = 0;
+      try {
+        while (true) {
+          const p = await verifyReader.read(); if (p.done) break;
+          verifySize += p.value.byteLength; if (verifySize > LIMIT) throw new Error("draft ledger exceeds limit");
+          verifyChunks.push(p.value);
+        }
+      } finally { await verifyReader.cancel(); }
+      const final = await head(PATH);
+      if (final.etag !== after.etag || final.pathname !== PATH || final.size !== verifySize ||
+        createHash("sha256").update(bytes).digest("hex") !== createHash("sha256").update(Buffer.concat(verifyChunks)).digest("hex"))
+        throw new Error("draft ledger changed during verification");
+      return { token: final.etag, state: stateFrom(bytes) };
+    } catch (e) {
+      if (e instanceof BlobNotFoundError) return { token: null, state: emptyState() };
+      throw e;
+    }
+  },
+  async replace(token, state) {
+    const bytes = JSON.stringify(state);
+    if (Buffer.byteLength(bytes) > LIMIT) throw new Error("draft ledger full; operator review required");
+    try {
+      await put(PATH, bytes, { access: "private", contentType: "application/json",
+        addRandomSuffix: false, allowOverwrite: token !== null, ...(token ? { ifMatch: token } : {}) });
+      return true;
+    } catch (e) {
+      if (e instanceof BlobPreconditionFailedError) return false;
+      throw e;
+    }
+  },
+};
+export const proposedBlobStore = () => atomicStore(transport);
