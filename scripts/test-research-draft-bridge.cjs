@@ -176,7 +176,7 @@ async function main() {
     headHook = null;
     assert.equal(heads, 16); assert.equal(callbacks, 0);
     for (const fault of ["size", "path", "bytes", "json", "provider"]) {
-      let calls = 0;
+      let calls = 0, applied = false;
       headHook = async (p, meta) => {
         calls++;
         if (fault === "provider") throw new Error("synthetic read fault");
@@ -194,9 +194,10 @@ async function main() {
         return bytes;
       };
       const puts = trace.filter(t => t[0] === "put").length;
-      await assert.rejects(() => draftBlobStore().transact(() => { throw new Error("must not apply"); }),
+      await assert.rejects(() => draftBlobStore().transact(() => { applied = true; }),
         e => !(e.status === 503));
       assert.equal(trace.filter(t => t[0] === "put").length, puts);
+      assert.equal(applied, false);
       assert.ok(calls <= 3, `${fault} must fail without retry`);
       headHook = null; getHook = null;
     }
