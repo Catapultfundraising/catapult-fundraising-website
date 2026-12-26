@@ -1095,6 +1095,9 @@ function ResearchProfileFormInner() {
       skipReloadIdRef.current = json.profile.id;
       setProfileId(json.profile.id);
       setLastSavedAt(json.profile.updatedAt);
+      if (Number.isSafeInteger(json.profile.apiRevision)) {
+        setData(d => ({ ...d, __draftApiRevision: json.profile.apiRevision }));
+      }
       // { scroll: false } -- without this, Next.js's router.replace jumps
       // the page back to the top on every call. persistProfile runs as
       // part of every "Generate PDF" click (it auto-saves first), so
@@ -1339,6 +1342,8 @@ function ResearchProfileFormInner() {
       // Auto-save the profile every time a PDF is generated, so it's always
       // reopenable from "My Profiles" without a separate manual save step.
       const resolvedProfileId = await persistProfile(profileId);
+      if (!resolvedProfileId && (data as unknown as { __draftApiRevision?: number }).__draftApiRevision !== undefined)
+        throw new Error("Profile changed. Reload and save before generating its PDF.");
 
       const res = await fetch("/api/research-pdf", {
         method: "POST",

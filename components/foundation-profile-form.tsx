@@ -424,6 +424,9 @@ function FoundationProfileFormInner() {
       skipReloadIdRef.current = json.profile.id;
       setProfileId(json.profile.id);
       setLastSavedAt(json.profile.updatedAt);
+      if (Number.isSafeInteger(json.profile.apiRevision)) {
+        setData(d => ({ ...d, __draftApiRevision: json.profile.apiRevision }));
+      }
       router.replace(`/research/new/foundation?id=${json.profile.id}`);
       return json.profile.id as string;
     } catch (err: any) {
@@ -701,6 +704,8 @@ function FoundationProfileFormInner() {
     setEmailStatus(null);
     try {
       const resolvedProfileId = await persistProfile(profileId);
+      if (!resolvedProfileId && (data as unknown as { __draftApiRevision?: number }).__draftApiRevision !== undefined)
+        throw new Error("Profile changed. Reload and save before generating its PDF.");
       const res = await fetch("/api/research-pdf-foundation", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

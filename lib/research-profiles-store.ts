@@ -1,4 +1,6 @@
 import { put, get } from "@vercel/blob";
+import { ApiError } from "./research-draft-api/model";
+const apiBridgeEnabled = () => process.env.RESEARCH_DRAFT_API_ENABLED === "true";
 
 export type ProfileStatus = "draft" | "sent_for_approval" | "approved";
 // Which builder created this profile. Defaults to "individual" everywhere
@@ -39,9 +41,30 @@ async function writeIndex(entries: ProfileIndexEntry[]): Promise<void> {
   });
 }
 
+export interface ProfileListing {
+  profiles: ProfileIndexEntry[];
+  apiProfilesUnavailable?: true;
+}
+/** Only this explicit interface permits a partial list; legacy read errors still throw. */
+export async function profileListing(): Promise<ProfileListing> {
+  const legacy = await readIndex();
+  const sort = (entries: ProfileIndexEntry[]) => entries.sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
+  if (!apiBridgeEnabled()) return { profiles: sort(legacy) };
+  try {
+    const api = await (await import("./research-draft-api/portal-bridge")).apiProfiles();
+    const owned = new Set(legacy.map(e => e.id));
+    return { profiles: sort([...legacy, ...api.filter(e => !owned.has(e.id))]) };
+  } catch {
+    // Do not turn API storage failure into a claim that API records do not exist.
+    return { profiles: sort(legacy), apiProfilesUnavailable: true };
+  }
+}
+/** Strict callers must opt into availability metadata before using a partial list. */
 export async function listProfiles(): Promise<ProfileIndexEntry[]> {
-  const entries = await readIndex();
-  return entries.sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
+  const listing = await profileListing();
+  if (listing.apiProfilesUnavailable)
+    throw new ApiError(503, "api_profiles_unavailable", "API-created profiles are temporarily unavailable.");
+  return listing.profiles;
 }
 
 export interface ProfileEnvelope {
@@ -52,7 +75,21 @@ export interface ProfileEnvelope {
   updatedAt: string;
 }
 
+/** The legacy-only data namespace is authoritative for genuine legacy ownership. */
+async function legacyProfile(id: string): Promise<ProfileEnvelope | null> {
+  const envelope = await fetchJsonBlob<ProfileEnvelope>(dataPath(id));
+  if (!envelope) return null;
+  if (envelope.data?.__draftApiRevision !== undefined)
+    throw new ApiError(409, "profile_identity_conflict", "API-tagged data cannot be treated as a legacy profile.");
+  return { ...envelope, type: envelope.type || "individual" };
+}
 export async function getProfile(id: string): Promise<ProfileEnvelope | null> {
+  if (apiBridgeEnabled()) {
+    const legacy = await legacyProfile(id);
+    if (legacy) return legacy;
+    // Unknown identities remain fail-closed if API ownership cannot be established.
+    return (await import("./research-draft-api/portal-bridge")).apiProfile(id);
+  }
   const envelope = await fetchJsonBlob<ProfileEnvelope>(dataPath(id));
   if (!envelope) return null;
   return { ...envelope, type: envelope.type || "individual" };
@@ -65,6 +102,17 @@ export async function saveProfile(params: {
   type?: ProfileType;
   data: any;
 }): Promise<ProfileIndexEntry> {
+  const tagged = params.data?.__draftApiRevision !== undefined;
+  if (tagged && (!apiBridgeEnabled() || !params.id))
+    throw new ApiError(409, "api_disabled", "API-created profiles are unavailable while the feature is disabled or their ID is missing.");
+  if (apiBridgeEnabled() && params.id) {
+    // An incoming API token always wins over legacy lookup, including stale tokens.
+    // Untagged, positively known legacy records never depend on API storage health.
+    if (tagged || !(await legacyProfile(params.id))) {
+      const api = await (await import("./research-draft-api/portal-bridge")).saveApiProfile(params);
+      if (api) return api;
+    }
+  }
   const id = params.id || crypto.randomUUID();
   const now = new Date().toISOString();
   const type: ProfileType = params.type || "individual";
@@ -102,6 +150,8 @@ export async function saveProfile(params: {
 }
 
 export async function deleteProfile(id: string): Promise<void> {
+  if (apiBridgeEnabled() && !(await legacyProfile(id)))
+    await (await import("./research-draft-api/portal-bridge")).rejectApiDelete(id);
   const entries = await readIndex();
   await writeIndex(entries.filter((e) => e.id !== id));
   // Note: the underlying data blob is intentionally left in place (cheap,

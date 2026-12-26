@@ -246,6 +246,7 @@ function RosterUploadCard() {
 export default function ResearchProfilesPage() {
   const [profiles, setProfiles] = useState<ProfileIndexEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [apiUnavailable, setApiUnavailable] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<"all" | ProfileStatus>("all");
   const [search, setSearch] = useState("");
@@ -260,6 +261,7 @@ export default function ResearchProfilesPage() {
       if (!res.ok) throw new Error("Failed to load profiles.");
       const json = await res.json();
       setProfiles(json.profiles || []);
+      setApiUnavailable(json.apiProfilesUnavailable === true);
     } catch (err: any) {
       setError(err?.message || "Something went wrong loading profiles.");
     } finally {
@@ -381,12 +383,19 @@ export default function ResearchProfilesPage() {
       <div className="mt-6">
         {loading && <p className="text-sm text-[rgb(var(--ink))]/50">Loading profiles...</p>}
         {error && <p className="text-sm text-red-600">{error}</p>}
+        {!loading && !error && apiUnavailable && (
+          <p role="status" className="mb-4 rounded-xl border border-[rgb(var(--brass))] bg-[rgb(var(--paper))] p-4 text-sm text-[rgb(var(--navy))]">
+            API-created profiles are temporarily unavailable. Existing profiles are shown below.
+            This list may be incomplete. You can continue creating and editing existing profiles.
+            <button type="button" onClick={load} className="ml-2 underline">Try again</button>
+          </p>
+        )}
 
         {!loading && !error && filtered.length === 0 && (
           <div className="rounded-2xl border border-dashed border-[rgb(var(--line))] px-6 py-14 text-center">
             <p className="text-sm text-[rgb(var(--ink))]/50">
               {profiles.length === 0
-                ? "No profiles saved yet. Click “New Profile” to get started."
+                ? (apiUnavailable ? "No existing profiles to show. API-created profiles could not be loaded." : "No profiles saved yet. Click “New Profile” to get started.")
                 : "No profiles match your filters."}
             </p>
           </div>

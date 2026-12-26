@@ -1,3 +1,4 @@
+import { ApiError } from "@/lib/research-draft-api/model";
 import { NextRequest, NextResponse } from "next/server";
 import { isResearchAuthed } from "@/lib/research-auth";
 import { deleteProfile, getProfile } from "@/lib/research-profiles-store";
@@ -30,6 +31,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     await deleteProfile(id);
     return NextResponse.json({ ok: true });
   } catch (err) {
+    if (err instanceof ApiError) return NextResponse.json({ error: err.message, code: err.code }, { status: err.status });
     console.error("research-profiles/[id] DELETE error", err);
     return NextResponse.json({ error: "Failed to delete profile." }, { status: 500 });
   }
