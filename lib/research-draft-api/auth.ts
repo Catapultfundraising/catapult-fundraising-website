@@ -3,7 +3,10 @@ import { ApiError } from "./model";
 export type Scope = "research:draft:create" | "research:draft:update" | "research:draft:read";
 export interface KeyRecord { id: string; salt: string; hash: string; scopes: Scope[]; }
 const scopes: Scope[] = ["research:draft:create", "research:draft:update", "research:draft:read"];
-/** Configuration is re-read for every request. Removing a key revokes it on the next request. */
+/** Read from this deployment's environment for each request.
+ * Immutable deployments retain their old configuration; env edits/new deployments
+ * do not revoke keys at older URLs. See docs/research-draft-api.md for retirement.
+ */
 export function parseKeys(raw: string | undefined): KeyRecord[] {
   let keys: unknown;
   try { keys = JSON.parse(raw || "null"); } catch { return []; }

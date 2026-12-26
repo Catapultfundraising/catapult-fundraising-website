@@ -61,7 +61,7 @@ const saveRoute = require("../app/api/research-profiles/route.ts");
 const idRoute = require("../app/api/research-profiles/[id]/route.ts");
 const { handle } = require("../lib/research-draft-api/handler.ts");
 const { draftBlobStore } = require("../lib/research-draft-api/blob-store.ts");
-const { atomicStore } = require("../lib/research-draft-api/store.ts");
+const { atomicStore, emptyState } = require("../lib/research-draft-api/store.ts");
 const { runtimeDependencies } = require("../lib/research-draft-api/runtime.ts");
 const legacyId = "00000000-0000-4000-8000-000000000010";
 const legacyPath = `research-profiles/data/${legacyId}.json`;
@@ -89,6 +89,49 @@ function pauseWrite(predicate) {
   paused = { predicate, signal, release };
   return { reached, unblock };
 }
+async function legacyWhileEnabled(label, degraded = false, kind = "foundation") {
+  const beforeLedger = objects.get(LEDGER)?.bytes.toString();
+  const beforeIndex = JSON.parse(objects.get(INDEX).bytes);
+  const start = trace.length;
+  const data = { name: `Legacy ${label}`, projectLeadEmail: "fictional@example.com",
+    arbitraryLegacyField: { nested: ["preserved", "line1\\nline2"] } };
+  const created = await humanSave(undefined, data, "sent_for_approval", kind);
+  assert.equal(created.status, 200);
+  const first = (await created.json()).profile;
+  assert.equal(first.type, kind); assert.equal(first.status, "sent_for_approval");
+  assert.ok(!Object.hasOwn(first, "apiRevision"));
+  assert.deepEqual((await owner.getProfile(first.id)).data, data);
+  const reopened = await idRoute.GET(new Request("https://www.catapultfr.com/x"),
+    { params: Promise.resolve({ id: first.id }) });
+  assert.equal(reopened.status, 200);
+  assert.deepEqual((await reopened.json()).data.data, data);
+  assert.ok(!trace.slice(start).some(t => t[1] === LEDGER), "legacy create/read require no ledger IO");
+  const response = await saveRoute.GET(new Request("https://www.catapultfr.com/api/research-profiles"));
+  assert.equal(response.status, 200);
+  const listing = await response.json();
+  assert.ok(listing.profiles.some(e => e.id === first.id));
+  if (degraded) assert.equal(listing.apiProfilesUnavailable, true);
+  else assert.ok(!listing.apiProfilesUnavailable);
+  const edited = { ...data, name: `${data.name} edited`, customFuture: "retained" };
+  const editStart = trace.length;
+  const updated = await humanSave(first.id, edited, "approved", kind);
+  assert.equal(updated.status, 200);
+  const second = (await updated.json()).profile;
+  assert.equal(second.createdAt, first.createdAt); assert.equal(second.status, "approved");
+  assert.ok(!Object.hasOwn(second, "apiRevision"));
+  assert.deepEqual((await owner.getProfile(first.id)).data, edited);
+  assert.ok(!trace.slice(editStart).some(t => t[1] === LEDGER), "known legacy update/read require no ledger IO");
+  const deleted = await idRoute.DELETE(new Request("https://www.catapultfr.com/x", { method: "DELETE" }),
+    { params: Promise.resolve({ id: first.id }) });
+  assert.equal(deleted.status, 200);
+  assert.ok(!trace.slice(editStart).some(t => t[1] === LEDGER), "known legacy delete requires no ledger IO");
+  const afterListing = await (await saveRoute.GET(new Request("https://www.catapultfr.com/api/research-profiles"))).json();
+  assert.ok(!afterListing.profiles.some(e => e.id === first.id));
+  assert.ok(objects.has(`research-profiles/data/${first.id}.json`), "legacy orphan behavior preserved");
+  assert.deepEqual(JSON.parse(objects.get(INDEX).bytes), beforeIndex);
+  assert.equal(objects.get(LEDGER)?.bytes.toString(), beforeLedger, "legacy actions never mutate the API ledger");
+  assert.ok(!trace.slice(start).some(t => t[0] === "put" && t[1] === LEDGER));
+}
 async function main() {
   delete process.env.RESEARCH_DRAFT_API_ENABLED; delete process.env.RESEARCH_DRAFT_API_KEYS;
   const old = { id: legacyId, name: "Fictional Legacy", status: "draft", type: "individual",
@@ -115,6 +158,13 @@ async function main() {
     putObject(INDEX, [old]);
   });
   process.env.RESEARCH_DRAFT_API_ENABLED = "true"; process.env.RESEARCH_DRAFT_API_KEYS = keys;
+  await check("FLAG ON missing and empty ledger: actual legacy new/save/read/list/delete unchanged", async () => {
+    assert.ok(!objects.has(LEDGER));
+    for (const kind of ["individual", "foundation", "corporate"]) await legacyWhileEnabled("missing ledger", false, kind);
+    putObject(LEDGER, emptyState());
+    for (const kind of ["individual", "foundation", "corporate"]) await legacyWhileEnabled("empty ledger", false, kind);
+    objects.delete(LEDGER); // Restore missing-ledger create/bootstrap fixture.
+  });
   let id, foundationId;
   await check("concrete bound runtime creates both types; actual My Profiles/get owners return normal builders", async () => {
     assert.ok(runtimeDependencies().store, "not a hardcoded unbound runtime");
@@ -133,6 +183,49 @@ async function main() {
     assert.ok(list.some(e => e.id === legacyId)); assert.ok(list.some(e => e.id === id)); assert.ok(list.some(e => e.id === foundationId));
     assert.ok(!objects.has(`research-profiles/data/${id}.json`), "no legacy copy or index rewrite for API create");
     assert.equal(JSON.parse(objects.get(INDEX).bytes).length, 1);
+  });
+  await check("FLAG ON populated ledger: actual legacy new/save/read/list/delete unchanged", async () => {
+    for (const kind of ["individual", "foundation", "corporate"]) await legacyWhileEnabled("populated ledger", false, kind);
+  });
+  await check("FLAG ON API corruption/outage/oversize cannot block legacy, but API-tagged and unknown IDs fail closed", async () => {
+    const saved = objects.get(LEDGER);
+    const unknown = "00000000-0000-4000-8000-000000000099";
+    for (const fault of ["corruption", "outage", "oversize"]) {
+      if (fault === "corruption") putObject(LEDGER, "invalid ledger");
+      else headHook = async (p, meta) => {
+        if (p !== LEDGER) return meta;
+        if (fault === "outage") throw new Error("synthetic API ledger outage");
+        return { ...meta, size: 32 * 1024 * 1024 + 1 };
+      };
+      assert.ok(await owner.getProfile(legacyId), "known legacy read must not depend on API ledger");
+      for (const kind of ["individual", "foundation", "corporate"]) await legacyWhileEnabled(fault, true, kind);
+      await assert.rejects(() => owner.listProfiles(), "strict callers must not mistake partial list for complete");
+      const index = objects.get(INDEX).bytes.toString(), start = trace.length;
+      for (const target of [id, unknown]) {
+        await assert.rejects(() => owner.getProfile(target));
+        await assert.rejects(() => owner.deleteProfile(target));
+        assert.equal((await humanSave(target, { name: "must not copy", __draftApiRevision: 1 })).status, 500);
+        assert.equal((await humanSave(target, { name: "must not copy" })).status, 500);
+        assert.ok(!objects.has(`research-profiles/data/${target}.json`));
+      }
+      // Even a known legacy ID cannot erase an incoming reserved API token.
+      assert.equal((await humanSave(legacyId, { name: "must not erase marker", __draftApiRevision: 1 })).status, 500);
+      assert.equal(objects.get(INDEX).bytes.toString(), index);
+      assert.ok(!trace.slice(start).some(t => t[0] === "put"), "denied identities never write either store");
+      headHook = null; objects.set(LEDGER, saved);
+    }
+    const healthy = await (await saveRoute.GET(new Request("https://www.catapultfr.com/api/research-profiles"))).json();
+    assert.ok(!healthy.apiProfilesUnavailable, "recovery clears the degraded-list marker");
+    assert.ok(healthy.profiles.some(e => e.id === id));
+    getHook = async (p, bytes) => {
+      if (p === INDEX) throw new Error("synthetic legacy index failure");
+      return bytes;
+    };
+    await assert.rejects(() => owner.profileListing(), "legacy index errors must not be disguised as partial success");
+    getHook = null;
+    const view = fs.readFileSync("app/research/page.tsx", "utf8");
+    assert.match(view, /json.apiProfilesUnavailable/);
+    assert.match(view, /API-created profiles are temporarily unavailable/);
   });
   await check("HEAD movement during either read stage rereads: concurrent same-revision PATCH is 200/412", async () => {
     const original = structuredClone(ledger());

@@ -9,7 +9,7 @@ function validDate(s: unknown): boolean {
 }
 function stateFrom(bytes: Uint8Array): State {
   const s = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-  // This is a proposed storage format, not a legacy migration or permissive reader.
+  // This API-only storage format is not a legacy migration or permissive reader.
   if (s?.version !== 1 || !s.records || !s.receipts || !s.rate ||
     [s.records, s.receipts, s.rate].some(v => typeof v !== "object" || Array.isArray(v)))
     throw new Error("invalid draft ledger");

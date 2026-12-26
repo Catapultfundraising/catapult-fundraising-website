@@ -70,9 +70,9 @@ export async function handle(req: Request, target: Target, deps: Dependencies): 
       return json({ error: { code: "method_not_allowed", message: "Method not allowed.", details: [] } }, 405);
     const scope: Scope = create ? "research:draft:create" : req.method === "PATCH" ? "research:draft:update" : "research:draft:read";
     const key = authenticate(req, scope, parseKeys(deps.keys));
-    // Deliberately no environment-selected/in-memory production fallback.
-    // The checked-in routes cannot write, even if someone sets the enable flag.
-    if (!deps.store) throw new ApiError(503, "activation_required", "Draft API is held pending atomic portal integration.");
+    // Runtime binds the shared atomic ledger only when explicitly enabled.
+    // Missing dependency fails closed; never fall back to legacy or in-memory saves.
+    if (!deps.store) throw new ApiError(503, "activation_required", "Draft API storage is unavailable.");
     const store = deps.store;
     const now = (deps.now || (() => new Date()))();
     if (!create && !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(target.id))
