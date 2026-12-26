@@ -19,12 +19,22 @@ export interface CasTransport {
   read(): Promise<{ token: string | null; state: State }>;
   replace(token: string | null, state: State): Promise<boolean>;
 }
+/** Only a changed canonical generation during a read is safe to reread.
+ * Integrity failures, provider errors and ambiguous writes must never use this.
+ */
+export class ReadContentionError extends Error {}
 /** Concrete transactional coordinator. change MUST be synchronous and side-effect free. */
 export function atomicStore(transport: CasTransport): AtomicStore {
   return {
     async transact<T>(change: (state: State) => T): Promise<T> {
       for (let n = 0; n < 8; n++) {
-        const { token, state } = await transport.read();
+        let snapshot;
+        try { snapshot = await transport.read(); }
+        catch (e) {
+          if (e instanceof ReadContentionError) continue;
+          throw e;
+        }
+        const { token, state } = snapshot;
         const next = structuredClone(state);
         const result = change(next);
         if (JSON.stringify(next) === JSON.stringify(state)) return result;

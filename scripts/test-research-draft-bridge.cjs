@@ -12,6 +12,7 @@ class BlobNotFoundError extends Error {}
 class BlobPreconditionFailedError extends Error {}
 const objects = new Map(), trace = [];
 let sequence = 0, paused = null, injectedError = null;
+let headHook = null, getHook = null, afterCommitError = null;
 const LEDGER = "research-draft-api/v1/ledger.json";
 const INDEX = "research-profiles/index.json";
 function putObject(p, value) {
@@ -23,12 +24,14 @@ const blob = {
   async head(p) {
     trace.push(["head", p]);
     const o = objects.get(p); if (!o) throw new BlobNotFoundError();
-    return { pathname: p, size: o.bytes.length, etag: o.etag };
+    const meta = { pathname: p, size: o.bytes.length, etag: o.etag };
+    return headHook ? await headHook(p, meta) : meta;
   },
   async get(p, options) {
     trace.push(["get", p]); assert.equal(options.access, "private"); assert.equal(options.useCache, false);
     const o = objects.get(p); if (!o) return null;
-    return { stream: new Response(Buffer.from(o.bytes)).body, blob: { pathname: p, etag: `W/${o.etag}` } };
+    const bytes = getHook ? await getHook(p, Buffer.from(o.bytes)) : Buffer.from(o.bytes);
+    return { stream: new Response(bytes).body, blob: { pathname: p, etag: `W/${o.etag}` } };
   },
   async put(p, bytes, options) {
     trace.push(["put", p, { ...options }]);
@@ -41,7 +44,9 @@ const blob = {
       assert.ok(!options.ifMatch.startsWith("W/"), "must retain canonical HEAD token, not get CDN validator");
       if (!old || options.ifMatch !== old.etag) throw new BlobPreconditionFailedError();
     } else if (old && !options.allowOverwrite) throw new BlobPreconditionFailedError();
-    putObject(p, bytes); return { pathname: p, etag: objects.get(p).etag };
+    putObject(p, bytes);
+    if (afterCommitError) { const e = afterCommitError; afterCommitError = null; throw e; }
+    return { pathname: p, etag: objects.get(p).etag };
   },
 };
 const load = Module._load;
@@ -55,6 +60,8 @@ const owner = require("../lib/research-profiles-store.ts");
 const saveRoute = require("../app/api/research-profiles/route.ts");
 const idRoute = require("../app/api/research-profiles/[id]/route.ts");
 const { handle } = require("../lib/research-draft-api/handler.ts");
+const { draftBlobStore } = require("../lib/research-draft-api/blob-store.ts");
+const { atomicStore } = require("../lib/research-draft-api/store.ts");
 const { runtimeDependencies } = require("../lib/research-draft-api/runtime.ts");
 const legacyId = "00000000-0000-4000-8000-000000000010";
 const legacyPath = `research-profiles/data/${legacyId}.json`;
@@ -63,8 +70,8 @@ const salt = "03".repeat(16);
 const keys = JSON.stringify([{ id: "bridge-test", salt, hash: scryptSync(raw, Buffer.from(salt, "hex"), 32).toString("hex"),
   scopes: ["research:draft:create", "research:draft:update", "research:draft:read"] }]);
 function ledger() { return JSON.parse(objects.get(LEDGER).bytes); }
-const apiReq = (method, value) => new Request("https://www.catapultfr.com/api/v1/research/drafts/individual", {
-  method, headers: { authorization: `Bearer ${raw}`, "content-type": "application/json" },
+const apiReq = (method, value, headers = {}) => new Request("https://www.catapultfr.com/api/v1/research/drafts/individual", {
+  method, headers: { authorization: `Bearer ${raw}`, "content-type": "application/json", ...headers },
   ...(method === "GET" ? {} : { body: JSON.stringify(value) }),
 });
 const humanReq = value => new Request("https://www.catapultfr.com/api/research-profiles", {
@@ -126,6 +133,94 @@ async function main() {
     assert.ok(list.some(e => e.id === legacyId)); assert.ok(list.some(e => e.id === id)); assert.ok(list.some(e => e.id === foundationId));
     assert.ok(!objects.has(`research-profiles/data/${id}.json`), "no legacy copy or index rewrite for API create");
     assert.equal(JSON.parse(objects.get(INDEX).bytes).length, 1);
+  });
+  await check("HEAD movement during either read stage rereads: concurrent same-revision PATCH is 200/412", async () => {
+    const original = structuredClone(ledger());
+    for (const stage of [2, 3, 8, 9]) {
+      const before = structuredClone(ledger()), revision = before.records[id].revision;
+      let heads = 0, winner;
+      headHook = async (p, meta) => {
+        if (p !== LEDGER || ++heads !== stage) return meta;
+        headHook = null; // Winner traverses the same actual handler/Blob owner.
+        winner = await handle(apiReq("PATCH", { stock_value: `WINNER-${stage}` },
+          { "if-match": `"${revision}"` }), { id }, runtimeDependencies());
+        const o = objects.get(p);
+        return { pathname: p, size: o.bytes.length, etag: o.etag };
+      };
+      const loser = await handle(apiReq("PATCH", { stock_value: `LOSER-${stage}` },
+        { "if-match": `"${revision}"` }), { id }, runtimeDependencies());
+      assert.equal(winner.status, 200);
+      assert.equal(loser.status, 412);
+      assert.equal((await loser.json()).error.code, "revision_mismatch");
+      const after = ledger();
+      assert.equal(after.records[id].revision, revision + 1);
+      assert.equal(after.records[id].data.stockValue, `WINNER-${stage}`);
+      assert.deepEqual(Object.keys(after.records), Object.keys(before.records));
+      assert.deepEqual(after.records[foundationId], before.records[foundationId]);
+      assert.deepEqual(after.receipts, before.receipts);
+      console.log(`  HEAD ${stage}: winner=200 loser=412 revision=${revision}->${after.records[id].revision}; no losing overwrite`);
+    }
+    // Keep the preexisting owner checks' fixture unchanged.
+    putObject(LEDGER, original);
+  });
+  await check("read contention is bounded; stable-token byte/size/path corruption and provider faults do not retry", async () => {
+    let heads = 0, callbacks = 0;
+    headHook = async (p, meta) => {
+      if (p !== LEDGER) return meta;
+      if (++heads % 2 === 0) putObject(p, ledger()); // Simulate another canonical generation.
+      const o = objects.get(p);
+      return { pathname: p, size: o.bytes.length, etag: o.etag };
+    };
+    await assert.rejects(() => draftBlobStore().transact(() => { callbacks++; }),
+      e => e.status === 503 && e.code === "store_busy");
+    headHook = null;
+    assert.equal(heads, 16); assert.equal(callbacks, 0);
+    for (const fault of ["size", "path", "bytes", "json", "provider"]) {
+      let calls = 0;
+      headHook = async (p, meta) => {
+        calls++;
+        if (fault === "provider") throw new Error("synthetic read fault");
+        if (calls === 2 && fault === "size") return { ...meta, size: meta.size + 1 };
+        if (calls === 2 && fault === "path") return { ...meta, pathname: "wrong/path" };
+        return meta;
+      };
+      let gets = 0;
+      getHook = async (p, bytes) => {
+        gets++;
+        if (fault === "bytes" && gets === 2) {
+          const changed = Buffer.from(bytes); changed[0] = 32; return changed;
+        }
+        if (fault === "json") { const bad = Buffer.alloc(bytes.length, 32); return bad; }
+        return bytes;
+      };
+      const puts = trace.filter(t => t[0] === "put").length;
+      await assert.rejects(() => draftBlobStore().transact(() => { throw new Error("must not apply"); }),
+        e => !(e.status === 503));
+      assert.equal(trace.filter(t => t[0] === "put").length, puts);
+      assert.ok(calls <= 3, `${fault} must fail without retry`);
+      headHook = null; getHook = null;
+    }
+  });
+  await check("ambiguous accepted writes and generic read errors are not replayed", async () => {
+    let reads = 0, changes = 0, writes = 0;
+    const fault = new Error("ambiguous provider write");
+    const store = atomicStore({
+      async read() { reads++; return { token: "canonical", state: ledger() }; },
+      async replace() { writes++; throw fault; },
+    });
+    await assert.rejects(() => store.transact(s => { changes++; s.rate = {}; }), e => e === fault);
+    assert.deepEqual([reads, changes, writes], [1, 1, 1]);
+    const before = ledger().rate["bridge-test"].count;
+    afterCommitError = fault;
+    const puts = trace.filter(t => t[0] === "put").length;
+    await assert.rejects(() => draftBlobStore().transact(s => { s.rate["bridge-test"].count++; }), e => e === fault);
+    assert.equal(trace.filter(t => t[0] === "put").length, puts + 1);
+    assert.equal(ledger().rate["bridge-test"].count, before + 1, "accepted write retained, never blindly replayed");
+    reads = 0;
+    await assert.rejects(() => atomicStore({
+      async read() { reads++; throw fault; }, async replace() { throw new Error("must not write"); },
+    }).transact(() => {}), e => e === fault);
+    assert.equal(reads, 1);
   });
   await check("actual human save route returns next token, reconciles fields, and rejects two sequential stale tabs", async () => {
     const tabA = (await owner.getProfile(id)).data, tabB = structuredClone(tabA);

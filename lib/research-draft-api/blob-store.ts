@@ -1,7 +1,7 @@
 /** Gated private Blob ledger. Never writes the legacy profile/index paths. */
 import { get, head, put, BlobNotFoundError, BlobPreconditionFailedError } from "@vercel/blob";
 import { createHash } from "node:crypto";
-import { atomicStore, emptyState, type CasTransport, type State } from "./store";
+import { atomicStore, emptyState, ReadContentionError, type CasTransport, type State } from "./store";
 const PATH = "research-draft-api/v1/ledger.json";
 const LIMIT = 32 * 1024 * 1024;
 function validDate(s: unknown): boolean {
@@ -59,8 +59,10 @@ const transport: CasTransport = {
       } finally { await reader.cancel(); }
       const bytes = Buffer.concat(chunks);
       const after = await head(PATH);
-      if (before.etag !== after.etag || before.size !== size || after.size !== size ||
-        after.pathname !== PATH) throw new Error("draft ledger changed during read");
+      if (after.pathname !== PATH || after.size > LIMIT) throw new Error("invalid draft ledger metadata");
+      if (before.etag !== after.etag) throw new ReadContentionError("draft ledger generation changed during read");
+      if (before.size !== size || after.size !== size)
+        throw new Error("draft ledger size mismatch");
       // Read twice to bind uncached bytes to the unchanged canonical HEAD token.
       const second = await get(PATH, { access: "private", useCache: false });
       if (!second?.stream) throw new Error("missing draft ledger verification stream");
@@ -74,9 +76,11 @@ const transport: CasTransport = {
         }
       } finally { await verifyReader.cancel(); }
       const final = await head(PATH);
-      if (final.etag !== after.etag || final.pathname !== PATH || final.size !== verifySize ||
+      if (final.pathname !== PATH || final.size > LIMIT) throw new Error("invalid draft ledger metadata");
+      if (final.etag !== after.etag) throw new ReadContentionError("draft ledger generation changed during verification");
+      if (final.size !== verifySize ||
         createHash("sha256").update(bytes).digest("hex") !== createHash("sha256").update(Buffer.concat(verifyChunks)).digest("hex"))
-        throw new Error("draft ledger changed during verification");
+        throw new Error("draft ledger byte verification mismatch");
       return { token: final.etag, state: stateFrom(bytes) };
     }
   },
