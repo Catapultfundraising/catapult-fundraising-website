@@ -65,7 +65,7 @@ const FAQS = [
   {
     question: "How much of the campaign goal should the budget be?",
     answer:
-      "Industry commentary often cites campaign costs as a modest share of the goal, commonly discussed in a range of roughly 5 to 15 percent depending on scope, staffing, and whether the public phase is included. That is a general planning range, not a Catapult fee and not a quote.",
+      "I tell boards to plan on roughly 5 to 10 percent of the goal for capital campaign costs. The share depends on scope, staffing, and whether the public phase is included. That is a planning figure I use with clients, not a Catapult fee and not a quote.",
   },
   {
     question: "When do campaign costs start?",
@@ -188,7 +188,7 @@ export default function CampaignBudgetGuide() {
 
         <BlogArticleH2>Budgeting as a share of the goal</BlogArticleH2>
         <BlogArticleP>
-          Industry commentary often describes campaign costs as a modest share of the dollar goal. A range commonly cited in that general discussion is roughly 5 to 15 percent, depending on campaign size, geography, staffing, and whether the public phase is included. Treat that as a planning conversation starter attributed to industry practice, not as a Catapult fee, a bid, or a promise.
+          I tell boards to plan on roughly 5 to 10 percent of the goal for capital campaign costs. The share depends on campaign size, geography, staffing, and whether the public phase is included. That is what I tell clients, not a Catapult fee, a bid, or a promise.
         </BlogArticleP>
         <BlogArticleP>
           Smaller goals can look expensive as a percentage because some costs do not shrink in proportion. Larger goals can absorb a full team more easily and still land in a lower share. The useful question is whether each line is required for this campaign, not whether the total matches a slogan.
