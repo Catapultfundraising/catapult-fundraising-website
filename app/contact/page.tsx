@@ -1,11 +1,14 @@
 import { PageHero } from "@/components/page-hero";
 import { ContactForm } from "@/components/contact-form";
 import { Phone, Mail, MapPin, CalendarCheck, ArrowRight } from "lucide-react";
+import { socialTags } from "@/lib/seo";
 import {
   FIRM_PHONE,
   FIRM_PHONE_HREF,
   FIRM_EMAIL,
   FIRM_ADDRESS_LINES,
+  TOTOWA_ADDRESS_LINES,
+  CORPUS_CHRISTI_LOCATION,
   MEETING_LINK,
 } from "@/lib/constants";
 
@@ -21,6 +24,11 @@ export const metadata = {
     "Henderson NV fundraising firm",
   ],
   alternates: { canonical: "/contact" },
+  ...socialTags({
+    title: "Contact Our Fundraising Consultants",
+    description: "Start a conversation about capital campaign counsel, annual fund calling, mid-level donor engagement, or legacy giving with Catapult Fundraising.",
+    path: "/contact",
+  }),
 };
 
 const FAQS = [
@@ -135,6 +143,16 @@ export default function ContactPage() {
                       {line}
                     </span>
                   ))}
+                </p>
+                <p className="mt-4 font-display text-lg text-[rgb(var(--navy))]">
+                  {TOTOWA_ADDRESS_LINES.map((line) => (
+                    <span key={line} className="block">
+                      {line}
+                    </span>
+                  ))}
+                </p>
+                <p className="mt-4 font-display text-lg text-[rgb(var(--navy))]">
+                  {CORPUS_CHRISTI_LOCATION}
                 </p>
               </div>
             </div>

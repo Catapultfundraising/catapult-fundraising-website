@@ -9,11 +9,11 @@ const SITE_URL = "https://www.catapultfr.com";
 const SLUG = "give-get-or-grow-board-fundraising-retreat";
 const IMG = `/blog/${SLUG}`;
 const HEADLINE = "Give, Get or Grow: A Board Fundraising Framework for Your January Retreat";
-const DESCRIPTION = "Most board members want to help raise money but aren't always sure what is expected of them. Give, Get or Grow is a practical framework for setting clear fundraising expectations.";
+const DESCRIPTION = "Give, Get or Grow is a practical framework for setting clear board fundraising expectations before a retreat.";
 const DATE = "2026-12-07";
 
 export const metadata = {
-  title: { absolute: "Give, Get or Grow: A Board Fundraising Framework for Your January Retreat | Catapult Fundraising" },
+  title: { absolute: "Give, Get or Grow: Board Retreat Framework | Catapult" },
   description: DESCRIPTION,
   keywords: ["board fundraising", "nonprofit board retreat", "give get or grow", "board fundraising expectations"],
   alternates: { canonical: `/blog/${SLUG}` },

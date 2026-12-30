@@ -3,6 +3,7 @@ import Image from "next/image";
 import { PageHero } from "@/components/page-hero";
 import { CtaBand } from "@/components/cta-band";
 import { Building, Users, Award } from "lucide-react";
+import { socialTags } from "@/lib/seo";
 
 const SITE_URL = "https://www.catapultfr.com";
 
@@ -156,7 +157,7 @@ const VALUES = [
 export const metadata = {
   title: "Our Team of Fundraising Consultants",
   description:
-    "Meet the Catapult Fundraising leadership team: strategists, campaign managers, and Engagement Officers with 30+ years of experience.",
+    "Meet the Catapult Fundraising leadership team: strategists, campaign managers, and Engagement Officers with 40+ years of experience.",
   keywords: [
     "nonprofit fundraising consultant",
     "capital campaign consulting firm",
@@ -165,6 +166,11 @@ export const metadata = {
     "Anthony Alonso fundraising",
   ],
   alternates: { canonical: "/our-team" },
+  ...socialTags({
+    title: "Our Team of Fundraising Consultants",
+    description: "Meet the Catapult Fundraising leadership team: strategists, campaign managers, and Engagement Officers with 40+ years of experience.",
+    path: "/our-team",
+  }),
 };
 
 const jsonLd = {
@@ -176,7 +182,7 @@ const jsonLd = {
       url: `${SITE_URL}/our-team`,
       name: "Our Team | Catapult Fundraising Leadership",
       description:
-        "Meet the Catapult Fundraising leadership team: fundraising strategists, campaign managers, and Engagement Officers with over 30 years of combined capital campaign and donor engagement experience.",
+        "Meet the Catapult Fundraising leadership team: fundraising strategists, campaign managers, and Engagement Officers with more than 40 years of combined capital campaign and donor engagement experience.",
       isPartOf: { "@id": `${SITE_URL}/#organization` },
       about: { "@id": `${SITE_URL}/#organization` },
       breadcrumb: { "@id": `${SITE_URL}/our-team#breadcrumb` },

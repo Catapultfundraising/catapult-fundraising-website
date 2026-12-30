@@ -6,6 +6,7 @@ import { ContentBlocks } from "@/components/content-blocks";
 import { CtaBand } from "@/components/cta-band";
 import { RelatedReading } from "@/components/related-reading";
 import { CASE_STUDIES, getCaseStudyBySlug } from "@/lib/case-studies";
+import { socialTags } from "@/lib/seo";
 
 const SITE_URL = "https://www.catapultfr.com";
 // Case studies don't carry their own edit history the way blog posts do
@@ -31,6 +32,12 @@ export async function generateMetadata({
     title: { absolute: `${cs.metaTitle} | Catapult` },
     description: cs.metaDescription,
     alternates: { canonical: `/insights/case-studies/${cs.slug}` },
+    ...socialTags({
+      title: `${cs.metaTitle} | Catapult`,
+      description: cs.metaDescription,
+      path: `/insights/case-studies/${cs.slug}`,
+      type: "article",
+    }),
   };
 }
 

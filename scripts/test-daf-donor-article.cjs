@@ -10,6 +10,7 @@ assert(page.includes('rounded-full bg-[rgb(var(--brass))]'));
 assert(page.includes('name: "Zina Birmingham"'));
 for (const name of ['hero.webp','giving-history.webp','engagement.webp','checklist.webp','social-card.png']) assert(fs.statSync(`public/blog/${slug}/${name}`).size > 10000);
 assert(fs.readFileSync('app/contact/page.tsx','utf8').includes('id="contact-form"'));
-assert.equal(fs.readFileSync('app/sitemap.ts','utf8').split(`/blog/${slug}`).length - 1, 2);
+assert.ok(fs.readFileSync('app/sitemap.ts','utf8').includes(`/blog/${slug}`));
+assert.ok(fs.readFileSync('lib/public-routes.ts','utf8').includes('blogRoutes'));
 assert.equal(fs.readFileSync('lib/posts.ts','utf8').split(`"slug": "${slug}"`).length - 1, 1);
 console.log(`PASS: ${original.length} verbatim paragraphs/headings, author, graphics, service links, booking button, form anchor, index, sitemap`);

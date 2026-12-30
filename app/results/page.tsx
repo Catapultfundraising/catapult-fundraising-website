@@ -3,6 +3,7 @@ import { PageHero } from "@/components/page-hero";
 import { CtaBand } from "@/components/cta-band";
 import { TestimonialStrip } from "@/components/testimonial-strip";
 import { RelatedReading } from "@/components/related-reading";
+import { socialTags } from "@/lib/seo";
 
 const SITE_URL = "https://www.catapultfr.com";
 
@@ -17,6 +18,11 @@ export const metadata = {
     "donor engagement results",
   ],
   alternates: { canonical: "/results" },
+  ...socialTags({
+    title: "Results & Case Studies",
+    description: "Representative outcomes from Catapult's capital campaign, annual fund, donor engagement, and legacy giving programs nationwide.",
+    path: "/results",
+  }),
 };
 
 const SERVICE_RESULTS = [

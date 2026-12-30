@@ -29,7 +29,7 @@ const manrope = Manrope({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Catapult Fundraising | Capital Campaign and Donor Engagement Consultants",
+    default: "Capital Campaign & Fundraising Consultants | Catapult",
     template: "%s | Catapult Fundraising",
   },
   description:
@@ -366,7 +366,7 @@ export const metadata: Metadata = {
     locale: "en_US",
     url: SITE_URL,
     siteName: "Catapult Fundraising",
-    title: "Catapult Fundraising | Capital Campaign and Donor Engagement Consultants",
+    title: "Capital Campaign & Fundraising Consultants | Catapult",
     description:
       "Full-service capital campaign counsel, annual fund calling, mid-level donor engagement, and legacy giving, all from one accountable nonprofit fundraising partner.",
     images: [{ url: OG_IMAGE, width: 1200, height: 630, alt: "Catapult Fundraising" }],
@@ -388,6 +388,7 @@ const jsonLd = {
   image: OG_IMAGE,
   description:
     "Catapult Fundraising is a full-service fundraising consulting firm guiding nonprofits from feasibility study through public-phase calling, specializing in capital campaigns, annual fund calling, mid-level donor engagement, and legacy and planned giving.",
+  foundingDate: "1996",
   telephone: FIRM_PHONE,
   email: FIRM_EMAIL,
   // Confirms to search engines that the LinkedIn and Facebook profiles are
@@ -410,8 +411,26 @@ const jsonLd = {
     name: "United States",
   },
   additionalLocations: [
-    { "@type": "Place", address: { "@type": "PostalAddress", addressRegion: "NJ", addressCountry: "US" } },
-    { "@type": "Place", address: { "@type": "PostalAddress", addressRegion: "TX", addressCountry: "US" } },
+    {
+      "@type": "Place",
+      address: {
+        "@type": "PostalAddress",
+        streetAddress: "999 Riverview Dr, Suite 252",
+        addressLocality: "Totowa",
+        addressRegion: "NJ",
+        postalCode: "07512",
+        addressCountry: "US",
+      },
+    },
+    {
+      "@type": "Place",
+      address: {
+        "@type": "PostalAddress",
+        addressLocality: "Corpus Christi",
+        addressRegion: "TX",
+        addressCountry: "US",
+      },
+    },
   ],
   priceRange: "$$$",
   // Client testimonials stay visible on the homepage

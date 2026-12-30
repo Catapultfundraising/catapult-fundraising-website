@@ -22,7 +22,7 @@ export const metadata = {
   // pushed this search-result title past the ~60-character truncation point.
   title: { absolute: "Make a Will Month: The Ask You Keep Avoiding" },
   description:
-    "Anthony R. Alonso on why National Make a Will Month is the perfect low-pressure moment to start the planned giving conversation, and the two-tier calling model that turns loyal donors into legacy donors.",
+    "National Make a Will Month is a low-pressure moment to start the planned giving conversation with loyal donors considering a bequest.",
   keywords: [
     "National Make a Will Month",
     "planned giving strategy",

@@ -10,14 +10,19 @@ import { presenterProfileFor } from "@/lib/team-presenter-profiles";
 import { WEBINAR_2027_CFRE } from "@/lib/webinar-cfre-2027";
 
 export const metadata: Metadata = {
-  title: "2027 Nonprofit Fundraising Webinar Series",
+  title: { absolute: "2027 Fundraising Webinar Series | Catapult" },
   description: "Explore twelve free 2027 fundraising webinars on campaigns, donor engagement, legacy giving and prospect research. Each is approved for 1 CFRE point.",
   alternates: { canonical: "/webinars" },
   openGraph: {
-    title: "2027 Nonprofit Fundraising Webinar Series",
+    title: "2027 Fundraising Webinar Series | Catapult",
     description: "Twelve free sessions for nonprofit fundraising teams, each approved for 1 CFRE point. Explore the schedule and register.",
     url: "https://www.catapultfr.com/webinars",
     type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "2027 Fundraising Webinar Series | Catapult",
+    description: "Twelve free sessions for nonprofit fundraising teams, each approved for 1 CFRE point. Explore the schedule and register.",
   },
 };
 

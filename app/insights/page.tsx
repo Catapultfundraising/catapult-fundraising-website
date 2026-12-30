@@ -4,6 +4,7 @@ import { PageHero } from "@/components/page-hero";
 import { CtaBand } from "@/components/cta-band";
 import { CaseStudyCard } from "@/components/case-study-card";
 import { CASE_STUDIES } from "@/lib/case-studies";
+import { socialTags } from "@/lib/seo";
 
 const SITE_URL = "https://www.catapultfr.com";
 
@@ -12,6 +13,11 @@ export const metadata = {
   description:
     "Articles and case studies on capital campaigns, telefundraising, and donor engagement from the Catapult Fundraising team.",
   alternates: { canonical: "/insights" },
+  ...socialTags({
+    title: "Nonprofit Fundraising Insights",
+    description: "Articles and case studies on capital campaigns, telefundraising, and donor engagement from the Catapult Fundraising team.",
+    path: "/insights",
+  }),
 };
 
 const jsonLd = {

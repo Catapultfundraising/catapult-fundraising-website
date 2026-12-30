@@ -20,7 +20,7 @@ const GRAPHICS: Record<string, { file: string; alt: string }> = {
 };
 
 export const metadata = {
-  title: { absolute: "Charitable Gift Annuities: Start With Loyal Donors | Catapult" },
+  title: { absolute: "Charitable Gift Annuities: Loyal Donors | Catapult" },
   description: DESCRIPTION,
   keywords: ["charitable gift annuity", "CGA calling services", "planned giving donor outreach", "gift annuity administration", "Endowment Partners"],
   alternates: { canonical: `/blog/${SLUG}` },

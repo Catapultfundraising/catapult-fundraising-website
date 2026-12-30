@@ -43,8 +43,9 @@ test("registers a dated article in discovery and sitemap", () => {
   const posts = fs.readFileSync("lib/posts.ts", "utf8");
   assert.ok(posts.includes(SLUG));
   const sitemap = fs.readFileSync("app/sitemap.ts", "utf8");
-  assert.equal(sitemap.split(`/blog/${SLUG}`).length - 1, 2);
-  assert.ok(sitemap.includes('"/blog/charitable-gift-annuities-loyal-donors": "2026-11-06"'));
+  assert.ok(sitemap.includes(`/blog/${SLUG}`));
+  assert.ok(fs.readFileSync("lib/public-routes.ts", "utf8").includes("blogRoutes"));
+  assert.ok(sitemap.includes('"/blog/charitable-gift-annuities-loyal-donors": "2026-12-30"'));
   const page = fs.readFileSync(path.join(route, "page.tsx"), "utf8");
   assert.match(page, /"BlogPosting"/);
   assert.match(page, /datePublished: DATE/);

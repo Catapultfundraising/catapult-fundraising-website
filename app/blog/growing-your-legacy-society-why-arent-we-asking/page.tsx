@@ -9,7 +9,7 @@ const SITE_URL = "https://www.catapultfr.com";
 const SLUG = "growing-your-legacy-society-why-arent-we-asking";
 
 export const metadata = {
-  title: "Growing Your Legacy Society: A Legacy Giving Guide",
+  title: { absolute: "Growing Your Legacy Society | Catapult Fundraising" },
   description:
     "Anthony Alonso on who your best legacy giving prospects really are, and the two-step call process that closes bequests.",
   keywords: [

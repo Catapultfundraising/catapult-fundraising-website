@@ -6,6 +6,7 @@ import { AnswerParagraph } from "@/components/answer-paragraph";
 import { ANSWERS, getAnswerBySlug } from "@/lib/answers";
 import { TestimonialQuote } from "@/components/testimonial-quote";
 import { testimonialsFor } from "@/lib/testimonials";
+import { socialTags } from "@/lib/seo";
 
 // Heading anchors, so the in-page contents list on the longer answers links
 // to its sections and answer engines can cite a specific section.
@@ -52,6 +53,11 @@ export async function generateMetadata({
     title: { absolute: a.metaTitle ?? a.question },
     description: a.metaDescription ?? a.answer[0],
     alternates: { canonical: `/answers/${a.slug}` },
+    ...socialTags({
+      title: a.metaTitle ?? a.question,
+      description: a.metaDescription ?? a.answer[0],
+      path: `/answers/${a.slug}`,
+    }),
   };
 }
 

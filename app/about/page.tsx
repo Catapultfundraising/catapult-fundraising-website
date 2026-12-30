@@ -5,6 +5,7 @@ import { QaLinksSection } from "@/components/qa-links-section";
 import { CtaBand } from "@/components/cta-band";
 import { RelatedReading } from "@/components/related-reading";
 import { ArrowRight, Building, Users, Award } from "lucide-react";
+import { socialTags } from "@/lib/seo";
 
 const SITE_URL = "https://www.catapultfr.com";
 
@@ -23,6 +24,11 @@ export const metadata = {
     "Catapult Fundraising",
   ],
   alternates: { canonical: "/about" },
+  ...socialTags({
+    title: "About Catapult Fundraising | 30+ Years of Campaigns",
+    description: "Catapult Fundraising is the nation's full-service fundraising firm, built on 30+ years of capital campaign and donor engagement experience.",
+    path: "/about",
+  }),
 };
 
 const ABOUT_FAQS = [
@@ -148,7 +154,7 @@ export default function AboutPage() {
             </h2>
             <div className="mt-6 space-y-6 text-lg leading-relaxed text-[rgb(var(--ink))]/75">
           <p>
-            Catapult Fundraising&rsquo;s leadership has spent more than 40 years in the
+            Catapult Fundraising was founded in 1996. Leadership has spent more than 40 years in the
             fundraising profession, dating back to 1991, when our founders ran the
             first-ever service academy phone program in the country. That early work
             evolved into a firm built on a simple conviction: nonprofits deserve one

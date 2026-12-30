@@ -15,7 +15,7 @@ const DESCRIPTION =
 export const metadata = {
   title: { absolute: "The Annual Fund and Donor Relationships | Catapult" },
   description:
-    "How to run an annual fund that builds relationships: donor data, segmentation, lapsed donors, recurring gifts, pledge follow-up, stewardship, and upgrade signals.",
+    "How to run an annual fund that builds relationships: donor data, segmentation, lapsed donors, recurring gifts, stewardship, and upgrade signals.",
   keywords: [
     "annual fund",
     "annual giving program",

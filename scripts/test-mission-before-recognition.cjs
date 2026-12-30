@@ -22,7 +22,8 @@ for (const heading of [
   "Keep the promise after the gift",
 ]) assert(page.includes(heading), `Missing source section: ${heading}`);
 assert(posts.includes(`"slug": "${slug}"`), "Shared index entry missing");
-assert.equal(sitemap.split(`"/blog/${slug}"`).length - 1, 2, "Sitemap route and date required");
+assert.ok(sitemap.includes(`"/blog/${slug}"`), "Sitemap date required");
+assert.ok(fs.readFileSync("lib/public-routes.ts", "utf8").includes("blogRoutes"), "Sitemap builds blog routes from page folders");
 for (const name of ["mission-first.svg", "listen-before-asking.svg", "keep-the-promise.svg", "social-card.svg", "social-card.png"]) {
   assert(fs.statSync(path.join("public/blog", slug, name)).size > 500, `Graphic missing: ${name}`);
 }

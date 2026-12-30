@@ -81,7 +81,7 @@ export const ANSWERS: Answer[] = [
       "Unlike an annual fund, which repeats every year for unrestricted operating support, a capital campaign has a defined start, a defined dollar goal, and a defined end.",
     ],
     related: [
-      { label: "Feasibility Studies", href: "/services/feasibility-study" },
+      { label: "Capital campaign feasibility study", href: "/services/feasibility-study" },
       { label: "Capital Campaign Consulting", href: "/services/capital-campaign" },
       { label: "How Much Does a Capital Campaign Cost?", href: "/blog/how-much-does-a-capital-campaign-cost" },
     ],
@@ -267,7 +267,7 @@ export const ANSWERS: Answer[] = [
     related: [
       { label: "Free Gift Chart Calculator", href: "/resources/gift-chart-calculator" },
       { label: "Capital Campaigns for Schools and Universities", href: "/services/capital-campaign/education" },
-      { label: "Feasibility Studies", href: "/services/feasibility-study" },
+      { label: "Capital campaign feasibility study", href: "/services/feasibility-study" },
       { label: "Planning a Capital Campaign Gift Chart & Quiet Phase", href: "/blog/planning-a-capital-campaign-gift-chart-quiet-phase" },
       { label: "Capital Campaign Consulting", href: "/services/capital-campaign" },
     ],
@@ -345,10 +345,9 @@ export const ANSWERS: Answer[] = [
       },
     ],
     related: [
-      { label: "Feasibility Studies", href: "/services/feasibility-study" },
+      { label: "Capital campaign feasibility study", href: "/services/feasibility-study" },
       { label: "Capital Campaign Consulting", href: "/services/capital-campaign" },
       { label: "How Much Does a Capital Campaign Cost?", href: "/blog/how-much-does-a-capital-campaign-cost" },
-      { label: "Catapult vs. Other Fundraising Consultants", href: "/blog/catapult-vs-fundraising-consultants" },
     ],
   },
   {
@@ -377,7 +376,7 @@ export const ANSWERS: Answer[] = [
       },
       {
         heading: "How the feasibility study is run",
-        serviceLink: { lead: "Review the interview process and board-report deliverables in Catapult’s", label: "feasibility study service", href: "/services/feasibility-study" },
+        serviceLink: { lead: "Review the interview process and board-report deliverables in Catapult’s", label: "capital campaign feasibility study", href: "/services/feasibility-study" },
         body: [
           "A real study is built on confidential interviews, not a survey link. Ask how many interviews are included, who conducts them, and what the final report contains. You should come out of it with a confirmed or corrected goal, a gift chart built from your actual prospects, and a timeline you can defend to the board.",
         ],
@@ -412,7 +411,6 @@ export const ANSWERS: Answer[] = [
       { label: "Capital Campaign Consulting", href: "/services/capital-campaign" },
       { label: "How Much Does a Capital Campaign Consultant Cost?", href: "/answers/how-much-does-a-capital-campaign-consultant-cost" },
       { label: "Capital Campaign Phases: How to Plan and Run One", href: "/answers/how-do-you-plan-and-conduct-a-capital-campaign" },
-      { label: "Catapult vs. Other Fundraising Consultants", href: "/blog/catapult-vs-fundraising-consultants" },
     ],
   },
   {
@@ -441,7 +439,7 @@ export const ANSWERS: Answer[] = [
       },
       {
         heading: "Why it has to be an outside consultant",
-        serviceLink: { lead: "When you are ready to commission independent donor interviews rather than assess readiness internally, explore Catapult’s", label: "feasibility study service", href: "/services/feasibility-study" },
+        serviceLink: { lead: "When you are ready to commission independent donor interviews rather than assess readiness internally, explore Catapult’s", label: "capital campaign feasibility study", href: "/services/feasibility-study" },
         body: [
           "This is the part organizations most often try to save money on, and the part where doing it internally quietly destroys the value. A longtime donor will not tell the executive director that they have doubts about the board, or that they think the building is the wrong project, or that their real capacity is triple what they have been giving. They will tell a neutral third party who is not going to ask them for the gift.",
           "The same holds inside the building. Board members and staff are far more candid about internal readiness, staffing gaps and past campaign fatigue when the interviewer does not report to anyone in the room.",
@@ -476,7 +474,7 @@ export const ANSWERS: Answer[] = [
     ],
     related: [
       { label: "Why a Feasibility Study Matters Before a Capital Campaign", href: "/blog/why-a-feasibility-study-matters-before-a-capital-campaign" },
-      { label: "Feasibility Studies", href: "/services/feasibility-study" },
+      { label: "Capital campaign feasibility study", href: "/services/feasibility-study" },
       { label: "How Much Does a Capital Campaign Cost?", href: "/blog/how-much-does-a-capital-campaign-cost" },
     ],
   },
@@ -509,7 +507,7 @@ export const ANSWERS: Answer[] = [
       },
       {
         heading: "What a study should include for that fee",
-        serviceLink: { lead: "To commission a study with these deliverables, review the interview process and board reporting included in Catapult’s", label: "feasibility study service", href: "/services/feasibility-study" },
+        serviceLink: { lead: "To commission a study with these deliverables, review the interview process and board reporting included in Catapult’s", label: "capital campaign feasibility study", href: "/services/feasibility-study" },
         body: [
           "A written report, not a slide summary. A confirmed or corrected goal with the capacity reasoning behind it. A gift chart. A revised case for support. Project prioritization. A recommended Campaign Chair and Steering Committee list. A candid readiness assessment of staffing, data and board engagement. And a presentation of findings to the board, which is where the value usually lands, because the board hears the donor feedback from a neutral party rather than filtered through staff.",
         ],
@@ -550,7 +548,7 @@ export const ANSWERS: Answer[] = [
     ],
     related: [
       { label: "Why a Feasibility Study Matters Before a Capital Campaign", href: "/blog/why-a-feasibility-study-matters-before-a-capital-campaign" },
-      { label: "Feasibility Studies", href: "/services/feasibility-study" },
+      { label: "Capital campaign feasibility study", href: "/services/feasibility-study" },
       { label: "Capital Campaign Consulting", href: "/services/capital-campaign" },
     ],
   },
@@ -723,7 +721,6 @@ export const ANSWERS: Answer[] = [
     ],
     related: [
       { label: "Capital Campaign Consulting", href: "/services/capital-campaign" },
-      { label: "Catapult vs. Other Fundraising Consultants", href: "/blog/catapult-vs-fundraising-consultants" },
     ],
   },
   {

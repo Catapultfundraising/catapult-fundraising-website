@@ -22,5 +22,6 @@ for (const name of ["hero-portfolio-review.jpg", "social-card.png", "relationshi
   assert(fs.statSync(path.join("public/blog", slug, name)).size > 1000, `Missing/empty ${name}`);
 }
 assert(fs.readFileSync("lib/posts.ts","utf8").includes(`"slug": "${slug}"`));
-assert.equal((fs.readFileSync("app/sitemap.ts","utf8").match(new RegExp(`/blog/${slug}`, "g"))||[]).length, 2);
+assert.ok(fs.readFileSync("app/sitemap.ts","utf8").includes(`/blog/${slug}`));
+assert.ok(fs.readFileSync("lib/public-routes.ts","utf8").includes("blogRoutes"));
 console.log("PASS: 64 verbatim narrative/checklist blocks; approved scheduling button matches Jeff's exact style and Anthony URL; author, cleanup, assets, index and sitemap");
