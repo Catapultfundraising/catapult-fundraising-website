@@ -88,7 +88,12 @@ console.log("Scoped answer sitemap dates: all assertions passed");
 
 // Approved Nov 16 clarity batch: existing titles/H1s and tool behavior are preserved.
 const readinessAnswer = getAnswerBySlug("is-my-nonprofit-ready-for-a-capital-campaign")!;
-assert.match(readinessAnswer.answer[0], /^The feasibility study comes first/);
+assert.match(readinessAnswer.answer[0], /^A capital campaign feasibility study comes first/);
+assert.match(readinessAnswer.answer.join(" "), /major gift cultivation or mid-level donor engagement first/);
+assert.doesNotMatch(readinessAnswer.answer.join(" "), /Donor Engagement or Legacy Call/);
+assert.deepEqual(readinessAnswer.answerLinks, [
+  { label: "mid-level donor engagement", href: "/services/mid-level-donor-program" },
+]);
 assert.equal(readinessAnswer.lastModified, "2026-12-30");
 assert.deepEqual(readinessAnswer.introLinks, [
   { label: "campaign readiness assessment", href: "/resources/campaign-readiness-assessment" },

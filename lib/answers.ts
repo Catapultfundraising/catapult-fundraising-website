@@ -32,6 +32,7 @@ export interface Answer {
   question: string;
   answer: string[]; // paragraphs, also used as plain text in FAQ schema
   introLinks?: RelatedLink[]; // Link matching phrases in the first paragraph only.
+  answerLinks?: RelatedLink[]; // Link matching phrases in later answer paragraphs.
   lastModified?: string; // Route-specific date; other answers retain the legacy fallback.
   related: RelatedLink[];
   // Optional shorter overrides for the <title> tag and meta description.
@@ -193,9 +194,12 @@ export const ANSWERS: Answer[] = [
     metaTitle: "Is my nonprofit ready for a capital campaign?",
     metaDescription: "A feasibility study comes first. Its findings decide whether a readiness phase is needed. The free readiness assessment is a self-check, not a substitute.",
     answer: [
-      "The feasibility study comes first. Catapult interviews board members, staff, and top prospects, and the findings decide whether a campaign readiness phase is needed to close gaps in the case, leadership, prospects, or board. The free campaign readiness assessment is a quick self-check you can take anytime. It does not replace the study.",
+      "A capital campaign feasibility study comes first. Catapult interviews board members, staff, and top prospects, and the findings decide whether a campaign readiness phase is needed to close gaps in the case, leadership, prospects, or board. The free campaign readiness assessment is a quick self-check you can take anytime. It does not replace the study.",
       "A few practical signals we look for: a board willing to give and ask first, a compelling and specific project (not just \"we need money\"), a donor file with at least a handful of prospects capable of leadership-level gifts, and organizational capacity to track pledges and steward donors for years, not months.",
-      "If those pieces aren't yet in place, that's not a reason to abandon the goal, it's information that shapes a realistic timeline and often points to a Donor Engagement or Legacy Call program first, to build the donor base a campaign will eventually need.",
+      "If those pieces aren't yet in place, that's not a reason to abandon the goal, it's information that shapes a realistic timeline and often points to major gift cultivation or mid-level donor engagement first, to build the donor base a campaign will eventually need.",
+    ],
+    answerLinks: [
+      { label: "mid-level donor engagement", href: "/services/mid-level-donor-program" },
     ],
     related: [
       { label: "Capital Campaign Consulting", href: "/services/capital-campaign" },
