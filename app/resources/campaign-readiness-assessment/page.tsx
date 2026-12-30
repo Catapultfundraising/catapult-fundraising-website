@@ -41,7 +41,7 @@ const FAQS = [
   {
     question: "What is a campaign readiness assessment?",
     answer:
-      "It is a structured look at whether an organization can run the campaign it is considering. It covers board and leadership commitment, the case for support, prospect depth at the top of the gift chart, major gift experience, donor data, annual fund health, and the state of the plan. A readiness assessment answers whether you are prepared to test a goal. A feasibility study answers whether donors will support it.",
+      "It is a free self-check you can take anytime. It covers board and leadership commitment, the case for support, prospect depth at the top of the gift chart, major gift experience, donor data, annual fund health, and the state of the plan. It is not the campaign readiness phase, and it does not replace a feasibility study. The study comes first. Its findings decide whether a readiness phase is needed.",
   },
   {
     question: "How is the grade calculated?",
@@ -56,7 +56,7 @@ const FAQS = [
   {
     question: "Does a good grade mean we should launch?",
     answer:
-      "No. A report card grades what you tell us about your own organization. It cannot talk to your donors, and donor conversations are what set a defensible goal. A strong grade means you are ready for those conversations, which is what a feasibility study is for.",
+      "No. A report card grades what you tell us about your own organization. It cannot talk to your donors, and donor conversations are what set a defensible goal. A feasibility study comes first. A strong grade on this self-check does not replace that study.",
   },
 ];
 
@@ -148,7 +148,7 @@ export default function CampaignReadinessAssessmentPage() {
           <p>
             A weak grade is useful. It tells you what to work on for a quarter or two, and the work is
             ordinary fundraising work that pays off whether or not a campaign follows. A strong grade
-            means it is time to stop assessing yourself and start listening to donors, which is what a{" "}
+            means the self-check did not find an obvious internal gap. It still does not replace listening to donors, which is what a{" "}
             <Link
               href="/services/feasibility-study"
               className="underline decoration-[rgb(var(--brass))]/40 decoration-2 underline-offset-4 hover:decoration-[rgb(var(--brass))]"

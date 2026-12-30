@@ -22,7 +22,7 @@ export const POSTS: Post[] = [
 {
   "slug": "capital-campaign-timeline",
   "title": "Capital campaign timeline: a month-by-month planning guide",
-  "description": "A practical capital campaign timeline covering readiness, the feasibility study, planning, the quiet phase, the public phase, and pledge fulfillment.",
+  "description": "A practical capital campaign timeline: feasibility study first, then readiness only if the study recommends it, then planning, the quiet phase, and stewardship.",
   "date": "2026-12-30",
   "readTime": "10 min read",
   "image": "/blog/capital-campaign-timeline/hero.jpg",

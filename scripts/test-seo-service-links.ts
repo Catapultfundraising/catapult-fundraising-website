@@ -71,7 +71,7 @@ for (const { slug } of ANSWERS) {
   assert.ok(entry, `sitemap contains ${slug}`);
   assert.ok(entry.lastModified instanceof Date);
   assert.equal(entry.lastModified.toISOString().slice(0, 10),
-    slug === "is-my-nonprofit-ready-for-a-capital-campaign" ? "2026-11-30"
+    slug === "is-my-nonprofit-ready-for-a-capital-campaign" ? "2026-12-30"
       : ["how-do-you-choose-a-capital-campaign-consulting-firm", "how-much-does-a-capital-campaign-consultant-cost", "what-is-a-capital-campaign-feasibility-study", "how-much-does-a-feasibility-study-cost", "biggest-capital-campaign-mistakes", "how-do-you-plan-and-conduct-a-capital-campaign", "how-long-does-a-capital-campaign-take", "what-is-the-quiet-phase-of-a-capital-campaign"].includes(slug) ? "2026-12-30"
       : "2026-10-07", slug);
 }
@@ -88,8 +88,13 @@ console.log("Scoped answer sitemap dates: all assertions passed");
 
 // Approved Nov 16 clarity batch: existing titles/H1s and tool behavior are preserved.
 const readinessAnswer = getAnswerBySlug("is-my-nonprofit-ready-for-a-capital-campaign")!;
-assert.match(readinessAnswer.answer[0], /^Start by reviewing your board’s commitment/);
-assert.equal(readinessAnswer.lastModified, "2026-11-30");
+assert.match(readinessAnswer.answer[0], /^A capital campaign feasibility study comes first/);
+assert.match(readinessAnswer.answer.join(" "), /major gift cultivation or mid-level donor engagement first/);
+assert.doesNotMatch(readinessAnswer.answer.join(" "), /Donor Engagement or Legacy Call/);
+assert.deepEqual(readinessAnswer.answerLinks, [
+  { label: "mid-level donor engagement", href: "/services/mid-level-donor-program" },
+]);
+assert.equal(readinessAnswer.lastModified, "2026-12-30");
 assert.deepEqual(readinessAnswer.introLinks, [
   { label: "campaign readiness assessment", href: "/resources/campaign-readiness-assessment" },
   { label: "capital campaign feasibility study", href: "/services/feasibility-study" },

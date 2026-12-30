@@ -216,7 +216,9 @@ export function LocationPage({ location }: { location: LocationPageData }) {
         <p className="mt-4 max-w-3xl text-lg leading-relaxed text-[rgb(var(--ink))]/75">
           The 2027 webinars are free, and each is CFRE-approved for 1 point. The first session is
           Wednesday, January 20, 2027, 11:30–12:30 PT, “Before You Launch: Is Your Capital Campaign
-          Goal Achievable?” with Anthony Alonso.
+          Goal Achievable?” with Anthony Alonso. The free Campaign Readiness Assessment is a quick
+          self-check you can take anytime. It is not a campaign readiness phase, and it does not
+          replace a feasibility study.
         </p>
         <ul className="mt-8 grid gap-4 sm:grid-cols-2">
           {[

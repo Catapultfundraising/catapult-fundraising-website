@@ -141,7 +141,7 @@ export default async function AnswerPage({
         <div className="mt-8 space-y-5">
           {a.answer.map((para, i) => (
             <p key={i} className="text-lg leading-relaxed text-[rgb(var(--ink))]/75">
-              <AnswerParagraph text={para} links={i === 0 ? a.introLinks : undefined} />
+              <AnswerParagraph text={para} links={i === 0 ? a.introLinks : a.answerLinks} />
             </p>
           ))}
         </div>

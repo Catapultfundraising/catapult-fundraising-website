@@ -114,7 +114,7 @@ const ROUTE_LAST_MODIFIED: Record<string, string> = {
   "/blog/the-state-of-fundraising-in-nevada": "2026-08-29",
   "/blog/national-make-a-will-month-planned-giving-conversation": "2026-12-30",
   "/answers": "2026-12-30",
-  "/answers/is-my-nonprofit-ready-for-a-capital-campaign": "2026-11-30",
+  "/answers/is-my-nonprofit-ready-for-a-capital-campaign": "2026-12-30",
   "/answers/how-do-you-choose-a-capital-campaign-consulting-firm": "2026-12-30",
   "/answers/how-much-does-a-capital-campaign-consultant-cost": "2026-12-30",
   "/answers/what-is-a-capital-campaign-feasibility-study": "2026-12-30",

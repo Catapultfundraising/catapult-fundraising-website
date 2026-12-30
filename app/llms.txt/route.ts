@@ -45,7 +45,7 @@ Catapult serves faith-based organizations, higher education institutions, health
 
 ## Free tools
 
-- [Campaign Readiness Assessment](${SITE_URL}/resources/campaign-readiness-assessment): Free report card that grades campaign readiness in seven areas.
+- [Campaign Readiness Assessment](${SITE_URL}/resources/campaign-readiness-assessment): Free self-check, available anytime, that grades campaign readiness in seven areas. It is not a substitute for a feasibility study.
 - [Donor Loyalty Assessment](${SITE_URL}/resources/donor-loyalty-assessment): Free report card for legacy giving and mid-level donor programs.
 - [Gift Chart Calculator](${SITE_URL}/resources/gift-chart-calculator): Suggested gift chart and gift pyramid for a campaign goal.
 - [All free tools](${SITE_URL}/resources): Hub for the three free tools.
@@ -54,7 +54,7 @@ Catapult serves faith-based organizations, higher education institutions, health
 
 - [All Insights](${SITE_URL}/insights): Articles and case studies on capital campaigns and donor engagement.
 - [Articles](${SITE_URL}/blog): Long-form guidance on fundraising strategy, gift charts, donor loyalty, and solicitation best practices.
-- [Capital campaign timeline](${SITE_URL}/blog/capital-campaign-timeline): A month-by-month planning guide to capital campaign phases, from readiness and the feasibility study through the quiet phase, public phase, and stewardship.
+- [Capital campaign timeline](${SITE_URL}/blog/capital-campaign-timeline): A month-by-month planning guide. The feasibility study comes first. A campaign readiness phase follows only if the study recommends it, then planning, the quiet phase, the public phase, and stewardship.
 - [Case Studies](${SITE_URL}/insights/case-studies): Client program results by sector.
 ${caseStudyLines}
 - [2027 Webinars](${SITE_URL}/webinars): ${webinarCount} free webinars in 2027, each CFRE-approved for 1 point.
