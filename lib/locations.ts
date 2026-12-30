@@ -30,13 +30,45 @@ export interface LocationPageData {
   proofIntro: string;
   proof: LocationProof[];
   faqs: LocationFaq[];
+  hours: string[];
+  openingHours: {
+    dayOfWeek: string | string[];
+    opens: string;
+    closes: string;
+  }[];
 }
 
-export const LOCATION_HOURS = [
+const HENDERSON_HOURS = [
   "Monday–Friday, 8 AM–9 PM",
   "Sunday, 1–5 PM",
   "Saturday, closed",
-] as const;
+];
+
+const HENDERSON_OPENING_HOURS = [
+  {
+    dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+    opens: "08:00",
+    closes: "21:00",
+  },
+  {
+    dayOfWeek: "Sunday",
+    opens: "13:00",
+    closes: "17:00",
+  },
+];
+
+const WEEKDAY_OFFICE_HOURS = [
+  "Monday–Friday, 9 AM–5 PM",
+  "Saturday–Sunday, closed",
+];
+
+const WEEKDAY_OPENING_HOURS = [
+  {
+    dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+    opens: "09:00",
+    closes: "17:00",
+  },
+];
 
 export const LOCATIONS: LocationPageData[] = [
   {
@@ -104,6 +136,8 @@ export const LOCATIONS: LocationPageData[] = [
           "Call (702) 508-0101, write to info@catapultfr.com, or book a 20-minute conversation. Office hours are Monday through Friday, 8 AM to 9 PM, and Sunday, 1 to 5 PM. The office is closed Saturday.",
       },
     ],
+    hours: HENDERSON_HOURS,
+    openingHours: HENDERSON_OPENING_HOURS,
   },
   {
     slug: "new-jersey",
@@ -173,9 +207,11 @@ export const LOCATIONS: LocationPageData[] = [
       {
         question: "How do I contact Catapult about a New Jersey capital campaign?",
         answer:
-          "Call (702) 508-0101, email info@catapultfr.com, or book a 20-minute conversation. Hours are Monday through Friday, 8 AM to 9 PM, and Sunday, 1 to 5 PM. Saturday is closed.",
+          "Call (702) 508-0101, email info@catapultfr.com, or book a 20-minute conversation. Hours are Monday through Friday, 9 AM to 5 PM. Saturday and Sunday are closed.",
       },
     ],
+    hours: WEEKDAY_OFFICE_HOURS,
+    openingHours: WEEKDAY_OPENING_HOURS,
   },
   {
     slug: "corpus-christi-south-texas",
@@ -233,9 +269,11 @@ export const LOCATIONS: LocationPageData[] = [
       {
         question: "How do I reach a capital campaign consultant in Corpus Christi?",
         answer:
-          "Call (702) 508-0101, email info@catapultfr.com, or book a 20-minute conversation. Hours are Monday through Friday, 8 AM to 9 PM, and Sunday, 1 to 5 PM. Saturday is closed.",
+          "Call (702) 508-0101, email info@catapultfr.com, or book a 20-minute conversation. Hours are Monday through Friday, 9 AM to 5 PM. Saturday and Sunday are closed.",
       },
     ],
+    hours: WEEKDAY_OFFICE_HOURS,
+    openingHours: WEEKDAY_OPENING_HOURS,
   },
 ];
 

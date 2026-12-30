@@ -9,7 +9,7 @@ import {
   MEETING_LINK,
   SERVICE_LINKS,
 } from "@/lib/constants";
-import { LOCATION_HOURS, type LocationPageData } from "@/lib/locations";
+import { type LocationPageData } from "@/lib/locations";
 import { SITE_URL } from "@/lib/seo";
 
 export function LocationPage({ location }: { location: LocationPageData }) {
@@ -33,20 +33,12 @@ export function LocationPage({ location }: { location: LocationPageData }) {
           addressCountry: "US",
         },
         areaServed: location.areaServed.map((name) => ({ "@type": "Place", name })),
-        openingHoursSpecification: [
-          {
-            "@type": "OpeningHoursSpecification",
-            dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
-            opens: "08:00",
-            closes: "21:00",
-          },
-          {
-            "@type": "OpeningHoursSpecification",
-            dayOfWeek: "Sunday",
-            opens: "13:00",
-            closes: "17:00",
-          },
-        ],
+        openingHoursSpecification: location.openingHours.map((spec) => ({
+          "@type": "OpeningHoursSpecification",
+          dayOfWeek: spec.dayOfWeek,
+          opens: spec.opens,
+          closes: spec.closes,
+        })),
       },
       {
         "@type": "BreadcrumbList",
@@ -182,7 +174,7 @@ export function LocationPage({ location }: { location: LocationPageData }) {
               <li className="flex items-start gap-3">
                 <Clock3 className="mt-1 h-5 w-5 shrink-0 text-[rgb(var(--brass))]" />
                 <span>
-                  {LOCATION_HOURS.map((line) => (
+                  {location.hours.map((line) => (
                     <span key={line} className="block">
                       {line}
                     </span>
