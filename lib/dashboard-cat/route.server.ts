@@ -1,4 +1,6 @@
 import "server-only";
+import { campaignDonorClarification } from "./campaign-giving";
+import { identicalPlan } from "./semantic";
 import { recordAdviceSelection } from "../shared-advice/telemetry.server";
 import { NextRequest, NextResponse } from "next/server";
 import type { PortalClient } from "@/lib/portal-v2/clients";
@@ -69,10 +71,20 @@ export function dashboardAssistantRoute(
         if(!await authenticated(req)||proof!==null&&await catAuthProof(req,client)!==proof)
           return json({error:"Dashboard access expired or changed. Reload and sign in."},401);
       }
+      if(reply.clarificationPlan){
+        // Only the complete original question can authorize OFFERING this new
+        // human-reviewed scope. It is not verified intent and reads no data.
+        const eligible="action" in body?null:campaignDonorClarification(body.messages[body.messages.length-1].content);
+        const review=eligible&&identicalPlan(eligible,reply.clarificationPlan)?reviewCarriedPlan(client,eligible,body.recordId):null;
+        const signed=binding&&review&&eligible?signCatIntent("read-proposal",eligible,binding):null;
+        if(!signed||!review)return json({answer:"I could not prepare a secure clarification review. Choose New question and state the complete campaign donor question. No dashboard data query ran.",limited:false,contextToken:null});
+        proposal={...signed,review};
+        contextToken=null;
+      }
       if(reply.verifiedIntent){contextToken=binding?signCatIntent("intent-context",reply.verifiedIntent,binding)?.token??null:null;carryUnavailable=!contextToken;}
       const response=json({answer:reply.answer,limited:reply.limited,contextToken,...(proposal?{proposal}:{}),...(carryUnavailable?{carryUnavailable:true}:{}),...(reply.sources?{sources:reply.sources}:{})});
       if(reply.adviceTrace)response.headers.set("x-cat-advice-request-id",recordAdviceSelection("employee-dashboards",reply.adviceTrace));
-      if(contextToken&&!oldNonce)response.cookies.set(CAT_NONCE_COOKIE,nonce,{httpOnly:true,secure:true,sameSite:"strict",path:`/api/${client}-data-assistant`,maxAge:30*60});
+      if((contextToken||proposal)&&!oldNonce)response.cookies.set(CAT_NONCE_COOKIE,nonce,{httpOnly:true,secure:true,sameSite:"strict",path:`/api/${client}-data-assistant`,maxAge:30*60});
       return response;
     } catch {
       return json({ error: "The current complete dashboard view is unavailable. Reload the dashboard and try again. CAT has not changed anything." }, 503);
