@@ -152,11 +152,17 @@ export default function CaseForSupportGuide() {
           ]}
         />
         <BlogArticleP>
+          I keep telling nonprofit clients that their case for support should be stronger now, because the need for support has rarely been greater. This is the time to go out and say, “If ever we needed you, it’s right now.” The case has to be about that.
+        </BlogArticleP>
+        <BlogArticleP>
           A capital campaign case for support is the written reason for the campaign. It names the problem, the proposed solution, the people who will benefit, the cost, and the invitation to invest. Solicitors use it. Interviewers use it. Donors decide against it when it is vague.
         </BlogArticleP>
         <BlogArticleP>
           It is not a history of the organization, a list of programs, or a stack of architectural renderings with a dollar goal on the cover. Those materials can support the case. They are not the case. For the campaign definition itself, see{" "}
           <BlogArticleLink href="/answers/what-is-a-capital-campaign">what a capital campaign is</BlogArticleLink>.
+        </BlogArticleP>
+        <BlogArticleP>
+          I have a phrase I use with clients all the time: you need the steak and the sizzle. The steak is the case for support, the facts of the need, the plan, and the cost. The sizzle is the story that gets a donor emotionally involved, the “why” behind the gift. A case built only on facts is well organized but forgettable. A case that is all emotion has nothing solid underneath it. You need both.
         </BlogArticleP>
         <BlogArticleClear />
 
@@ -172,6 +178,13 @@ export default function CaseForSupportGuide() {
             "The project budget and the campaign goal, kept distinct so construction cost is not treated as donor capacity.",
             "Why this organization is the right one to do the work, including leadership and track record already on the public record.",
             "The invitation: what a gift at a given level makes possible, without inventing naming opportunities the board has not approved.",
+          ]}
+        />
+        <BlogArticleP>
+          I once told a board that one of the beautiful things about their case was that it had a little bit of everything, and that this is usually a recipe for success in a major capital campaign. Different donors care about different parts of a project. When the case lays out those parts under one shared vision, it gives donors a choice, a menu to look at. A donor may care about one part and not another, and that’s okay.
+        </BlogArticleP>
+        <BlogArticleChecklist
+          items={[
             "The objections you already expect, written down so interviewers can hear them instead of being surprised.",
           ]}
         />
@@ -204,6 +217,9 @@ export default function CaseForSupportGuide() {
         <BlogArticleP>
           If interviews show that people do not understand the project, the case is not ready for a printer. If they understand it and still will not consider a gift, the problem may be leadership, timing, or capacity, not adjectives. The study is how you tell those problems apart.
         </BlogArticleP>
+        <BlogArticleP>
+          When I describe a feasibility study to a board, I tell them the first thing we test is whether the case resonates. Does it interest them? Do they believe in it? And one of the most important things we look for is what people really think about the organization from a third-party perspective. Because the interviews are confidential, people will tell us things about leadership or direction that they might not tell you, and sometimes things you might not want to know. That is what informs how we develop the case for support.
+        </BlogArticleP>
         <BlogArticleClear />
 
         <BlogArticleH2>The internal case and the external case</BlogArticleH2>
@@ -213,6 +229,9 @@ export default function CaseForSupportGuide() {
         <BlogArticleP>
           Companies and foundations often need a different emphasis than individual donors, without a different mission. That distinction is the subject of{" "}
           <BlogArticleLink href="/blog/one-mission-two-cases-for-support">one mission, two cases for support</BlogArticleLink>. Do not write a second mission. Write a second way of showing the same need.
+        </BlogArticleP>
+        <BlogArticleP>
+          I said this recently in a proposal meeting: it’s almost as if we’d have to have two different cases for support, one for corporate funders and one for traditional philanthropists and family foundations. We can do that. We adjust the case and what it looks like for each audience, without changing the mission underneath it.
         </BlogArticleP>
         <BlogArticleClear />
 
@@ -231,6 +250,13 @@ export default function CaseForSupportGuide() {
             "Writing the case after the goal has already been announced.",
             "Treating the project budget as the campaign goal, without testing donor capacity.",
             "Leading with the organization's history instead of the need a donor can see.",
+          ]}
+        />
+        <BlogArticleP>
+          I tell clients that giving is about feeling good and feeling connected, and that this often matters more than the brick-and-mortar case. History and nostalgia can help a donor feel that connection. But at the end of the day, people give to people. I say this when I train boards all the time: I don’t care how great your mission is, if the wrong person goes in to make the ask, you’re not going to get a gift.
+        </BlogArticleP>
+        <BlogArticleChecklist
+          items={[
             "Using one generic document for the board, the interview, and the public launch.",
             "Skipping the feasibility study and calling a staff workshop a test of the case.",
             "Starting campaign readiness work before the study is delivered, or treating the free self-check as that phase.",

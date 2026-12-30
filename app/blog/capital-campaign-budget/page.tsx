@@ -150,6 +150,9 @@ export default function CampaignBudgetGuide() {
           The project budget answers what the work will cost to complete. The campaign budget answers what it will cost to raise that money: interviews, counsel, staff, materials, events, software, calling, and stewardship. Mixing the two is how boards treat a construction estimate as a fundraising plan.
         </BlogArticleP>
         <BlogArticleP>
+          When I present a feasibility study report, I tell the board that the campaign costs come out of what the campaign raises. So when you determine the campaign goal, you want to think about what the campaign budget is going to be. The campaign budget has to cover the solicitation materials, a campaign coordinator if you need one, and counsel.
+        </BlogArticleP>
+        <BlogArticleP>
           A well-run feasibility study generally ranges between $50,000 and $75,000, depending on interview volume, travel, and geography. That figure is already published on our study pages. See{" "}
           <BlogArticleLink href="/answers/how-much-does-a-feasibility-study-cost">how much a feasibility study costs</BlogArticleLink>.
         </BlogArticleP>
@@ -161,6 +164,16 @@ export default function CampaignBudgetGuide() {
             "Feasibility study: confidential interviews, travel, and the written report. This comes first.",
             "Campaign counsel: planning, quiet-phase strategy, and committee coaching, scoped in a proposal rather than a published rate card.",
             "Staff: campaign manager time, gift processing, and the people who keep pledges and acknowledgements moving.",
+          ]}
+        />
+        <BlogArticleP>
+          When an organization has no development team, I recommend hiring a campaign coordinator. Someone has to work the campaign day to day: tracking donors, tracking visits, tracking solicitors, and recording pledge commitments as they come in. The executive director or pastor can’t do that on top of everything else. You might start part-time and move to full-time, but you will need that support, and it belongs in the campaign budget.
+        </BlogArticleP>
+        <BlogArticleP>
+          There is a separate budget for campaign expenses, and counsel’s contract is charged to it, because it isn’t an annual or ongoing expense. The same can be true of new staff. I tell organizations the campaign budget can shoulder new salaries on a step-down basis. In year one, perhaps all of the salary is charged to the campaign, and in year two it might be mostly campaign and partly operations. The point is to help the board understand and accept that the salary line will grow, because we want to keep good people after the campaign ends.
+        </BlogArticleP>
+        <BlogArticleChecklist
+          items={[
             "Materials: the case, solicitor materials, and later public-phase pieces. Design should follow a tested case.",
             "Events: cultivation gatherings that support asks. They are not a substitute for solicitations.",
             "Donor software: the records, pledge schedules, and reporting the board will actually use.",
@@ -205,6 +218,12 @@ export default function CampaignBudgetGuide() {
         </BlogArticleP>
         <BlogArticleP>
           Pledge fulfillment is part of the budget even after the goal is announced. Campaign gifts are often pledged over 3 to 5 years. A pledged goal is not cash in hand, and stewardship is not leftover money.
+        </BlogArticleP>
+        <BlogArticleP>
+          I always like to be honest with clients, even when my sales team thinks I say too much. I tell them they probably won’t start seeing campaign revenue come in for 12 to 14 months. There is other work to do in the meantime, and now and then a campaign gets lucky early with a major gift. But the real question is how the campaign is funded until those dollars come in. I never like to set unrealistic expectations.
+        </BlogArticleP>
+        <BlogArticleP>
+          When an organization is cash-strapped but ready to begin, one option is to ask a committed donor to fund the first several months of campaign costs. We’ve seen that work in other campaigns, sometimes with the donor funding a few months at a time because they want to see progress. That’s okay. It lets the work start without waiting for campaign gifts to arrive.
         </BlogArticleP>
         <BlogArticleClear />
 
