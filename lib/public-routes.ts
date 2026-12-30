@@ -33,6 +33,9 @@ export const STATIC_PUBLIC_ROUTES = [
   "/insights/case-studies",
   "/blog",
   "/answers",
+  "/locations/las-vegas-henderson-nv",
+  "/locations/new-jersey",
+  "/locations/corpus-christi-south-texas",
 ] as const;
 
 export function blogRoutes(): string[] {

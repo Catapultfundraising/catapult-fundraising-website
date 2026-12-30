@@ -163,8 +163,19 @@ export default function AboutPage() {
           </p>
           <p>
             Today, Catapult is a national, full-service fundraising consulting firm.
-            We are headquartered in Henderson, Nevada, with additional offices in New
-            Jersey and Texas, and our clients span the country, from faith-based
+            We are headquartered in{" "}
+            <Link href="/locations/las-vegas-henderson-nv" className="font-semibold text-[rgb(var(--navy))] underline decoration-[rgb(var(--brass))]/60 underline-offset-4 hover:text-[rgb(var(--brass))]">
+              Henderson, Nevada
+            </Link>
+            , with additional offices in{" "}
+            <Link href="/locations/new-jersey" className="font-semibold text-[rgb(var(--navy))] underline decoration-[rgb(var(--brass))]/60 underline-offset-4 hover:text-[rgb(var(--brass))]">
+              New Jersey
+            </Link>{" "}
+            and{" "}
+            <Link href="/locations/corpus-christi-south-texas" className="font-semibold text-[rgb(var(--navy))] underline decoration-[rgb(var(--brass))]/60 underline-offset-4 hover:text-[rgb(var(--brass))]">
+              Texas
+            </Link>
+            , and our clients span the country, from faith-based
             organizations and higher education institutions to healthcare foundations,
             arts and culture nonprofits, human services agencies, and youth development
             programs. Being full-service means we cover the entire donor lifecycle:

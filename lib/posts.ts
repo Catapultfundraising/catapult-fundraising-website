@@ -20,6 +20,23 @@ export interface Post {
 
 export const POSTS: Post[] = [
 {
+  "slug": "capital-campaign-timeline",
+  "title": "Capital campaign timeline: a month-by-month planning guide",
+  "description": "A practical capital campaign timeline covering readiness, the feasibility study, planning, the quiet phase, the public phase, and pledge fulfillment.",
+  "date": "2026-12-30",
+  "readTime": "10 min read",
+  "image": "/blog/capital-campaign-timeline/hero.jpg",
+  "alt": "A planning table with a blank wall calendar, a gift-chart worksheet, a pencil, and a coffee cup",
+  "pillars": [
+    "Capital Campaigns",
+    "Feasibility Studies"
+  ],
+  "services": [
+    "capital-campaign",
+    "feasibility-study"
+  ]
+},
+{
   "slug": "one-mission-two-cases-for-support",
   "title": "One Mission, Two Cases for Support: Talking to Companies and Foundations",
   "description": "Anthony Alonso on tailoring the case for support to companies and foundations: know the funding route, show what is missing, and keep one consistent promise.",

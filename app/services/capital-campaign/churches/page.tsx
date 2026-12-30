@@ -253,9 +253,9 @@ export default function ChurchDonorBehaviorPage() {
       <RelatedReading
         heading="Related reading."
         postSlugs={[
+          "capital-campaign-timeline",
           "why-a-feasibility-study-matters-before-a-capital-campaign",
           "planning-a-capital-campaign-gift-chart-quiet-phase",
-          "how-much-does-a-capital-campaign-cost",
         ]}
         answerSlugs={[
           "what-is-a-capital-campaign-feasibility-study",

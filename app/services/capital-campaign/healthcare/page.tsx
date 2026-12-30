@@ -250,9 +250,9 @@ export default function HealthcareDonorBehaviorPage() {
       <RelatedReading
         heading="Related reading."
         postSlugs={[
+          "capital-campaign-timeline",
           "why-a-feasibility-study-matters-before-a-capital-campaign",
           "planning-a-capital-campaign-gift-chart-quiet-phase",
-          "how-much-does-a-capital-campaign-cost",
         ]}
         pillars={["Capital Campaigns", "Feasibility Studies"]}
       />

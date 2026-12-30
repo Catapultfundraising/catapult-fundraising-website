@@ -309,6 +309,7 @@ export default function FeasibilityStudyPage() {
       <RelatedReading
         heading="Reading before you commission a study."
         postSlugs={[
+          "capital-campaign-timeline",
           "why-a-feasibility-study-matters-before-a-capital-campaign",
           "how-much-does-a-capital-campaign-cost",
           "planning-a-capital-campaign-gift-chart-quiet-phase",

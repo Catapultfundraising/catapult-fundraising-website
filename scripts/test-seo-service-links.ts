@@ -72,7 +72,7 @@ for (const { slug } of ANSWERS) {
   assert.ok(entry.lastModified instanceof Date);
   assert.equal(entry.lastModified.toISOString().slice(0, 10),
     slug === "is-my-nonprofit-ready-for-a-capital-campaign" ? "2026-11-30"
-      : ["how-do-you-choose-a-capital-campaign-consulting-firm", "how-much-does-a-capital-campaign-consultant-cost", "what-is-a-capital-campaign-feasibility-study", "how-much-does-a-feasibility-study-cost", "biggest-capital-campaign-mistakes"].includes(slug) ? "2026-12-30"
+      : ["how-do-you-choose-a-capital-campaign-consulting-firm", "how-much-does-a-capital-campaign-consultant-cost", "what-is-a-capital-campaign-feasibility-study", "how-much-does-a-feasibility-study-cost", "biggest-capital-campaign-mistakes", "how-do-you-plan-and-conduct-a-capital-campaign", "how-long-does-a-capital-campaign-take", "what-is-the-quiet-phase-of-a-capital-campaign"].includes(slug) ? "2026-12-30"
       : "2026-10-07", slug);
 }
 for (const [route, date] of [

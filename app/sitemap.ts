@@ -120,6 +120,13 @@ const ROUTE_LAST_MODIFIED: Record<string, string> = {
   "/answers/what-is-a-capital-campaign-feasibility-study": "2026-12-30",
   "/answers/how-much-does-a-feasibility-study-cost": "2026-12-30",
   "/answers/biggest-capital-campaign-mistakes": "2026-12-30",
+  "/answers/how-do-you-plan-and-conduct-a-capital-campaign": "2026-12-30",
+  "/answers/how-long-does-a-capital-campaign-take": "2026-12-30",
+  "/answers/what-is-the-quiet-phase-of-a-capital-campaign": "2026-12-30",
+  "/locations/las-vegas-henderson-nv": "2026-12-30",
+  "/locations/new-jersey": "2026-12-30",
+  "/locations/corpus-christi-south-texas": "2026-12-30",
+  "/blog/capital-campaign-timeline": "2026-12-30",
 };
 
 // Legacy fallback for answers without a route-specific last-edited date.
