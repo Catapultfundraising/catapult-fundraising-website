@@ -5,10 +5,15 @@ import Link from "next/link";
 
 const SITE_URL = "https://www.catapultfr.com";
 
+const PAGE_TITLE = "Free Capital Campaign Gift Chart Calculator";
+const PAGE_DESCRIPTION =
+  "Enter your campaign goal and get a suggested gift chart and gift pyramid: how many gifts you need at each level, how many prospects to identify, and how much of the goal the top gifts carry.";
+const PAGE_URL = `${SITE_URL}/resources/gift-chart-calculator`;
+const OG_IMAGE = "https://galaxy-prod.tlcdn.com/gen/user_35qqBV71YqPhG02PJcVxttmFcLs/e656b128-f2e0-427e-a4c2-07e58fa6812e.png";
+
 export const metadata = {
-  title: { absolute: "Free Capital Campaign Gift Chart Calculator" },
-  description:
-    "Enter your campaign goal and get a suggested gift chart and gift pyramid: how many gifts you need at each level, how many prospects to identify, and how much of the goal the top gifts carry.",
+  title: { absolute: PAGE_TITLE },
+  description: PAGE_DESCRIPTION,
   keywords: [
     "gift chart calculator",
     "capital campaign gift chart",
@@ -17,6 +22,19 @@ export const metadata = {
     "how many gifts capital campaign",
   ],
   alternates: { canonical: "/resources/gift-chart-calculator" },
+  openGraph: {
+    type: "website",
+    title: PAGE_TITLE,
+    description: PAGE_DESCRIPTION,
+    url: PAGE_URL,
+    images: [{ url: OG_IMAGE, width: 1200, height: 630, alt: "Catapult Fundraising" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: PAGE_TITLE,
+    description: PAGE_DESCRIPTION,
+    images: [OG_IMAGE],
+  },
 };
 
 const FAQS = [

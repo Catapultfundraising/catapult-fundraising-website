@@ -373,10 +373,6 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Catapult Fundraising | Capital Campaign and Donor Engagement Consultants",
-    description:
-      "Full-service capital campaign counsel, annual fund calling, mid-level donor engagement, and legacy giving, all from one accountable nonprofit fundraising partner.",
-    images: [OG_IMAGE],
   },
   category: "business",
 };
