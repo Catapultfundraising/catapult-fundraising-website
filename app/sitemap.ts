@@ -127,6 +127,8 @@ const ROUTE_LAST_MODIFIED: Record<string, string> = {
   "/locations/new-jersey": "2026-12-30",
   "/locations/corpus-christi-south-texas": "2026-12-30",
   "/blog/capital-campaign-timeline": "2026-12-30",
+  "/blog/capital-campaign-case-for-support": "2027-01-13",
+  "/blog/capital-campaign-budget": "2027-02-10",
 };
 
 // Legacy fallback for answers without a route-specific last-edited date.

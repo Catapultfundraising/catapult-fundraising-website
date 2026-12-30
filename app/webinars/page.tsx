@@ -8,6 +8,7 @@ import { WEBINARS_2027, formatWebinarDate } from "@/lib/webinar-series-2027";
 import { WebinarRegistration } from "@/components/webinar-registration";
 import { presenterProfileFor } from "@/lib/team-presenter-profiles";
 import { WEBINAR_2027_CFRE } from "@/lib/webinar-cfre-2027";
+import { webinarSeriesJsonLd } from "@/lib/webinar-event-schema";
 
 export const metadata: Metadata = {
   title: { absolute: "2027 Fundraising Webinar Series | Catapult" },
@@ -26,9 +27,12 @@ export const metadata: Metadata = {
   },
 };
 
+export const revalidate = 86400;
+
 export default function WebinarsPage() {
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(webinarSeriesJsonLd()) }} />
       <PageHero
         eyebrow="2027 Webinar Series"
         title="Practical conversations for stronger fundraising."

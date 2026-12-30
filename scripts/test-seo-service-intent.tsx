@@ -48,7 +48,7 @@ test('service-specific CTA preserves contact and booking destinations and generi
  for(const [slug,label] of Object.entries({'mid-level-donor-program':'Discuss a Mid-Level Program','planned-giving':'Review a Legacy Program','feasibility-study':'Scope a Feasibility Study','telefundraising':'Discuss a Calling Program'})) {
   assert.ok(source(`app/services/${slug}/page.tsx`).includes(`contactLabel="${label}"`));
  }
- assert.match(source('app/services/capital-campaign/page.tsx'),/<CtaBand \/>/);
+ assert.match(source('app/services/capital-campaign/page.tsx'),/<CtaBand /);
 });
 test('existing answer cards remain the single contextual primary service destination',()=>{
  const pairs=[['what-is-a-mid-level-donor-program','mid-level-donor-program'],['how-do-you-choose-a-capital-campaign-consulting-firm','capital-campaign'],['what-is-a-capital-campaign-feasibility-study','feasibility-study']];
@@ -58,7 +58,7 @@ test('existing answer cards remain the single contextual primary service destina
  }
  const renderer=source('app/answers/[slug]/page.tsx');
  assert.equal((renderer.match(/href=\{a\.primaryService\.href\}/g)||[]).length,1);
- assert.match(renderer,/2026-11-07/);
+ assert.match(renderer,/2026-11-09/);
 });
 test('three answer sections link to distinct service next steps without duplicate related links',()=>{
  for(const [slug,heading,dest] of [

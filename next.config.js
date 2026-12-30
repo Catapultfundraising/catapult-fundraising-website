@@ -23,6 +23,7 @@ const nextConfig = {
     "/api/business-card-pdf": ["./node_modules/pdfkit/js/standard-fonts/**/*"],
   },
   images: {
+    formats: ["image/avif", "image/webp"],
     remotePatterns: [
       {
         protocol: "https",

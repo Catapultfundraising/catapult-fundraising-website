@@ -9,8 +9,8 @@ import { socialTags } from "@/lib/seo";
 const SITE_URL = "https://www.catapultfr.com";
 
 export const metadata = {
-  "title": "Church Capital Campaign Consulting",
-  "description": "How church donors behave in a capital campaign: high interview response, identity-driven giving, and why the goal often needs gifts beyond the pews.",
+  "title": { "absolute": "Church Capital Campaign Planning | Catapult" },
+  "description": "Church capital campaign planning starts with a feasibility study. Test the goal with the congregation and community before a public launch.",
   "keywords": [
     "church capital campaign",
     "church capital campaign consultant",
@@ -31,8 +31,8 @@ export const metadata = {
     "canonical": "/services/capital-campaign/churches"
   },
   ...socialTags({
-    title: "Church Capital Campaign Consulting",
-    description: "How church donors behave in a capital campaign: high interview response, identity-driven giving, and why the goal often needs gifts beyond the pews.",
+    title: "Church Capital Campaign Planning | Catapult",
+    description: "Church capital campaign planning starts with a feasibility study. Test the goal with the congregation and community before a public launch.",
     path: "/services/capital-campaign/churches",
   }),
 };

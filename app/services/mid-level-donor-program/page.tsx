@@ -13,9 +13,9 @@ import { socialTags } from "@/lib/seo";
 const SITE_URL = "https://www.catapultfr.com";
 
 export const metadata = {
-  title: { absolute: "Mid-Level Donor Engagement Program | Catapult" },
+  title: { absolute: "Mid-Level Donor Engagement | Catapult" },
   description:
-    "A mid-level donor program that thanks, qualifies and upgrades the donors between your annual fund and major gifts, and builds your next major gift pipeline.",
+    "Mid-level donor engagement for Henderson and national nonprofits. Thank, qualify, and upgrade donors between the annual fund and major gifts.",
   keywords: [
     "mid-level donor program",
     "donor engagement",
@@ -46,8 +46,8 @@ export const metadata = {
   ],
   alternates: { canonical: "/services/mid-level-donor-program" },
   ...socialTags({
-    title: "Mid-Level Donor Engagement Program | Catapult",
-    description: "A mid-level donor program that thanks, qualifies and upgrades the donors between your annual fund and major gifts, and builds your next major gift pipeline.",
+    title: "Mid-Level Donor Engagement | Catapult",
+    description: "Mid-level donor engagement for Henderson and national nonprofits. Thank, qualify, and upgrade donors between the annual fund and major gifts.",
     path: "/services/mid-level-donor-program",
   }),
 };

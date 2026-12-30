@@ -7,18 +7,18 @@ import { ShareButtons } from "@/components/share-buttons";
 const SITE_URL = "https://www.catapultfr.com";
 const SLUG = "is-the-phonathon-dead";
 const TITLE = "Is the Phonathon Dead? What Works Now for Calling Programs";
-const DESCRIPTION = "Anthony R. Alonso on why the traditional phonathon is struggling, what still works in telefundraising, and how to run a calling program donors actually answer.";
+const DESCRIPTION = "Is the phonathon dead? What still works in phonathon dialer software, SMS follow-up, and calling systems donors actually answer.";
 const HERO = "/blog/is-the-phonathon-dead/hero-caller.png";
 const HERO_ALT = "An experienced fundraising caller wearing a headset, smiling while reading a donor record on her monitor";
 
 export const metadata = {
-  title: { absolute: "Is the Phonathon Dead? Calling Programs | Catapult" },
+  title: { absolute: "Is the Phonathon Dead? Dialers and SMS | Catapult" },
   description: DESCRIPTION,
   keywords: ["phonathon", "is the phonathon dead", "university phonathon", "outsourced phonathon", "telefundraising", "phone fundraising", "fundraising call center", "annual fund calling program"],
   alternates: { canonical: `/blog/${SLUG}` },
   openGraph: {
     type: "article",
-    title: TITLE,
+    title: "Is the Phonathon Dead? Dialers and SMS | Catapult",
     description: DESCRIPTION,
     url: `${SITE_URL}/blog/${SLUG}`,
     images: [{ url: `${SITE_URL}${HERO}`, width: 1536, height: 1024, alt: HERO_ALT }],

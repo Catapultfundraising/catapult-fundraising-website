@@ -5,9 +5,9 @@ import Link from "next/link";
 
 const SITE_URL = "https://www.catapultfr.com";
 
-const PAGE_TITLE = "Free Capital Campaign Readiness Assessment";
+const PAGE_TITLE = "Capital Campaign Readiness Checklist | Catapult";
 const PAGE_DESCRIPTION =
-  "Grade capital campaign readiness in seven areas, see the biggest risk to your campaign, and get three next steps. Free report card with a PDF.";
+  "Free capital campaign assessment and readiness checklist. Grade seven areas. This self-check does not replace a feasibility study.";
 const PAGE_URL = `${SITE_URL}/resources/campaign-readiness-assessment`;
 const OG_IMAGE = "https://galaxy-prod.tlcdn.com/gen/user_35qqBV71YqPhG02PJcVxttmFcLs/e656b128-f2e0-427e-a4c2-07e58fa6812e.png";
 

@@ -76,6 +76,8 @@ assert.ok(team.includes('scroll-mt-56'));
 const page = fs.readFileSync("app/webinars/page.tsx", "utf8");
 for (const required of ["PageHero", "CtaBand", "annual giving", "mid-level donors", "h-[88px] w-[88px] flex-none shrink-0", "presenter.photo", "presenter.role", "href={bioHref}", "Learn more:", "session.service_links.map", "Register for each session below.", "11:30am–12:30pm Pacific", "1:30–2:30pm Central", "2:30–3:30pm Eastern"]) assert.ok(page.includes(required));
 assert.doesNotMatch(page, /CGA_WEBINAR|@\/lib\/webinars|recording|pricing|zoom\.us|Service connection|next_step/);
+assert.match(page, /webinarSeriesJsonLd/);
+assert.match(page, /application\/ld\+json/);
 console.log("2027 webinar series: 12 dates/Zoom URLs, 36 objectives, DST times, shared presenters/bios, fixed circles, verified Learn more service routes without internal tags, registration/discovery PASS");
 
 assert.equal(WEBINAR_2027_CFRE.sessionLabel, "CFRE approved · 1 point");

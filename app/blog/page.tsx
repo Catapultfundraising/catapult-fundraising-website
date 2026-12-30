@@ -7,13 +7,13 @@ import { latestPosts } from "@/lib/posts";
 
 const SITE_URL = "https://www.catapultfr.com";
 
-const PAGE_TITLE = "Fundraising Insights & Best Practices";
+const PAGE_TITLE = "School Campaign Planning & Donor Insights";
 const PAGE_DESCRIPTION =
-  "Practical guidance on capital campaigns, major gift asks, legacy giving, and donor engagement from Catapult Fundraising's consulting team.";
+  "Guides on school capital campaign planning, donor engagement, and legacy giving, including Henderson and Las Vegas nonprofit questions.";
 const OG_IMAGE = "https://galaxy-prod.tlcdn.com/gen/user_35qqBV71YqPhG02PJcVxttmFcLs/e656b128-f2e0-427e-a4c2-07e58fa6812e.png";
 
 export const metadata = {
-  title: PAGE_TITLE,
+  title: { absolute: "Campaign Planning Guides | Catapult" },
   description: PAGE_DESCRIPTION,
   keywords: [
     "nonprofit fundraising blog",
@@ -30,14 +30,14 @@ export const metadata = {
   alternates: { canonical: "/blog" },
   openGraph: {
     type: "website",
-    title: PAGE_TITLE,
+    title: "Campaign Planning Guides | Catapult",
     description: PAGE_DESCRIPTION,
     url: `${SITE_URL}/blog`,
     images: [{ url: OG_IMAGE, width: 1200, height: 630, alt: "Catapult Fundraising" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: PAGE_TITLE,
+    title: "Campaign Planning Guides | Catapult",
     description: PAGE_DESCRIPTION,
     images: [OG_IMAGE],
   },

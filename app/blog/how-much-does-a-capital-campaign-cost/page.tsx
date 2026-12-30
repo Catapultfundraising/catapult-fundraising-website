@@ -9,9 +9,9 @@ const SITE_URL = "https://www.catapultfr.com";
 const SLUG = "how-much-does-a-capital-campaign-cost";
 
 export const metadata = {
-  title: { absolute: "How Much Does a Capital Campaign Cost? | Catapult" },
+  title: { absolute: "Capital Campaign Budget and Consultant Fees" },
   description:
-    "What drives capital campaign consulting fees, typical fee structures, and how to think about ROI before you sign a contract.",
+    "Capital campaign budget, consultant fees, and fee structure. What drives cost, and why counsel is a retainer or project fee, not a percentage.",
   keywords: [
     "capital campaign cost",
     "capital campaign consultant fees",
@@ -22,9 +22,9 @@ export const metadata = {
   alternates: { canonical: `/blog/${SLUG}` },
   openGraph: {
     type: "article",
-    title: "How Much Does a Capital Campaign Cost?",
+    title: "Capital Campaign Budget and Consultant Fees",
     description:
-      "What drives capital campaign consulting fees, typical fee structures, and how to think about ROI before you sign a contract.",
+      "Capital campaign budget, consultant fees, and fee structure. What drives cost, and why counsel is a retainer or project fee, not a percentage.",
     url: `${SITE_URL}/blog/${SLUG}`,
     images: [{ url: "https://galaxy-prod.tlcdn.com/gen/user_35qqBV71YqPhG02PJcVxttmFcLs/a71dcf44-5db6-48bb-9179-843db4b80626.png", width: 1536, height: 1024, alt: "A board member and fundraising consultant reviewing a capital campaign budget and financial charts" }],
   },

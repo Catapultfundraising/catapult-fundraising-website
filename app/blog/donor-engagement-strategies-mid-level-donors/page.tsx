@@ -12,7 +12,7 @@ const HERO = "/blog/donor-engagement-strategies-mid-level-donors/hero-handwritte
 const HERO_ALT = "A fundraiser handwriting a thank-you card at his desk, with envelopes and a phone nearby";
 
 export const metadata = {
-  title: { absolute: "Donor Engagement Strategies for Mid-Level Donors | Catapult" },
+  title: { absolute: "Mid-Level Donor Engagement Strategies | Catapult" },
   description: DESCRIPTION,
   keywords: ["donor engagement", "donor engagement strategies", "mid-level donors", "mid level donor program", "mid-level giving", "donor upgrade", "donor stewardship", "thank you calls to donors"],
   alternates: { canonical: `/blog/${SLUG}` },

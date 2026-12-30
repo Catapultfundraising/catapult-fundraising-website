@@ -8,9 +8,9 @@ const SITE_URL = "https://www.catapultfr.com";
 const SLUG = "how-to-effectively-use-the-phone-today";
 
 export const metadata = {
-  title: { absolute: "How to Use the Phone in Fundraising Today | Catapult" },
+  title: { absolute: "Telephone Fundraising and Telefundraising" },
   description:
-    "Anthony R. Alonso on why telefundraising is far from dead, and the two-step, personalized method that lifts gift sizes 25 to 30 percent.",
+    "Outbound tele-fundraising and telephone fundraising that still works: a two-step, personalized call that lifts gift sizes 25 to 30 percent.",
   keywords: [
     "telefundraising",
     "phone fundraising best practices",
@@ -21,9 +21,9 @@ export const metadata = {
   alternates: { canonical: `/blog/${SLUG}` },
   openGraph: {
     type: "article",
-    title: "How to Effectively Use the Phone Today",
+    title: "Telephone Fundraising and Telefundraising",
     description:
-      "Why telefundraising is far from dead, and the two-step, personalized method that lifts gift sizes 25 to 30 percent.",
+      "Outbound tele-fundraising and telephone fundraising that still works: a two-step, personalized call that lifts gift sizes 25 to 30 percent.",
     url: `${SITE_URL}/blog/${SLUG}`,
     images: [{ url: "https://galaxy-prod.tlcdn.com/gen/user_35qqBV71YqPhG02PJcVxttmFcLs/bf533301-7515-409e-ac31-57d9e2df3c30.png", width: 1536, height: 1024, alt: "A fundraising engagement officer smiling while making a personalized phone call" }],
   },

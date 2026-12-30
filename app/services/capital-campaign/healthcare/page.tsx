@@ -9,8 +9,8 @@ import { socialTags } from "@/lib/seo";
 const SITE_URL = "https://www.catapultfr.com";
 
 export const metadata = {
-  "title": { "absolute": "Healthcare Capital Campaigns | Catapult Fundraising" },
-  "description": "How healthcare donors behave in a capital campaign: agreement on need is not confidence in the goal, plus awareness gaps among high-capacity donors.",
+  "title": { "absolute": "Healthcare Fundraising Consultants | Catapult" },
+  "description": "Healthcare fundraising consultants for hospital and clinic capital campaigns. Test the goal with a feasibility study before you go public.",
   "keywords": [
     "healthcare capital campaign consultant",
     "hospital capital campaign",
@@ -31,8 +31,8 @@ export const metadata = {
     "canonical": "/services/capital-campaign/healthcare"
   },
   ...socialTags({
-    title: "Healthcare Capital Campaigns | Catapult Fundraising",
-    description: "How healthcare donors behave in a capital campaign: agreement on need is not confidence in the goal, plus awareness gaps among high-capacity donors.",
+    title: "Healthcare Fundraising Consultants | Catapult",
+    description: "Healthcare fundraising consultants for hospital and clinic capital campaigns. Test the goal with a feasibility study before you go public.",
     path: "/services/capital-campaign/healthcare",
   }),
 };

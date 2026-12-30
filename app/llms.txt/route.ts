@@ -19,7 +19,7 @@ function llmsTxt(): string {
 
   return `# Catapult Fundraising
 
-> Catapult Fundraising is a capital campaign and donor engagement consultancy founded in 1996 as Advantage Plus Consulting. The firm has 30 years of work with nonprofits, and its leadership has more than 40 years of fundraising experience. Clients have raised more than $2 billion. Headquartered at ${FIRM_ADDRESS}, with additional offices in Totowa, New Jersey, and Corpus Christi, Texas, Catapult plans and staffs capital campaigns, annual fund calling, mid-level donor engagement, and legacy and planned giving programs for nonprofit clients nationwide.
+> Catapult Fundraising is a capital campaign and donor engagement consultancy founded in 1996 as Advantage Plus Consulting. The firm has 30 years of work with nonprofits, and its leadership has more than 40 years of fundraising experience. Clients have more than $2 billion raised over the last ten years, and $400M+ in active campaigns. Headquartered at ${FIRM_ADDRESS}, with additional offices in Totowa, New Jersey, and Corpus Christi, Texas, Catapult plans and staffs capital campaigns, annual fund calling, mid-level donor engagement, and legacy and planned giving programs for nonprofit clients nationwide.
 
 Catapult serves faith-based organizations, higher education institutions, healthcare and hospital foundations, arts and culture organizations, human services nonprofits, and youth development organizations across the United States.
 
@@ -27,7 +27,7 @@ Catapult serves faith-based organizations, higher education institutions, health
 
 - [About Catapult Fundraising](${SITE_URL}/about): Founded in 1996. The firm has 30 years as a consultancy, and leadership has more than 40 years of fundraising experience.
 - [Our Team](${SITE_URL}/our-team): Leadership and Engagement Officer bios.
-- [Results & Case Studies](${SITE_URL}/results): Representative outcomes across capital campaigns, annual fund, donor engagement, and legacy giving. Clients have raised more than $2 billion.
+- [Results & Case Studies](${SITE_URL}/results): Representative outcomes across capital campaigns, annual fund, donor engagement, and legacy giving. Clients have more than $2 billion raised over the last ten years, and $400M+ in active campaigns.
 - [Contact](${SITE_URL}/contact): ${FIRM_PHONE}, ${FIRM_EMAIL}. Headquarters: ${FIRM_ADDRESS}.
 - [Las Vegas and Henderson, NV](${SITE_URL}/locations/las-vegas-henderson-nv): Capital campaign consultants at the Henderson headquarters, serving the Las Vegas Valley.
 - [New Jersey](${SITE_URL}/locations/new-jersey): Capital campaign consultants from the Totowa office, serving New Jersey and the Northeast Corridor.
@@ -55,6 +55,8 @@ Catapult serves faith-based organizations, higher education institutions, health
 - [All Insights](${SITE_URL}/insights): Articles and case studies on capital campaigns and donor engagement.
 - [Articles](${SITE_URL}/blog): Long-form guidance on fundraising strategy, gift charts, donor loyalty, and solicitation best practices.
 - [Capital campaign timeline](${SITE_URL}/blog/capital-campaign-timeline): A month-by-month planning guide. The feasibility study comes first. A campaign readiness phase follows only if the study recommends it, then planning, the quiet phase, the public phase, and stewardship.
+- [How to write a capital campaign case for support](${SITE_URL}/blog/capital-campaign-case-for-support): What a case for support is, its parts, and how a feasibility study tests the draft case before any readiness work.
+- [How to budget a capital campaign](${SITE_URL}/blog/capital-campaign-budget): Campaign cost categories and timing. The feasibility study comes first. Readiness work is budgeted only if the study recommends it.
 - [Case Studies](${SITE_URL}/insights/case-studies): Client program results by sector.
 ${caseStudyLines}
 - [2027 Webinars](${SITE_URL}/webinars): ${webinarCount} free webinars in 2027, each CFRE-approved for 1 point.

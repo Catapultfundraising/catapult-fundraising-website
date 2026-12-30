@@ -95,6 +95,11 @@ export default async function AnswerPage({
               dateModified: lastModified,
             },
           },
+          ...(a.faqs ?? []).map((faq) => ({
+            "@type": "Question",
+            name: faq.question,
+            acceptedAnswer: { "@type": "Answer", text: faq.answer },
+          })),
         ],
       },
       {
@@ -235,6 +240,22 @@ export default async function AnswerPage({
                 <TestimonialQuote key={t.id} t={t} compact />
               ))}
             </div>
+          </section>
+        )}
+
+        {a.faqs && a.faqs.length > 0 && (
+          <section className="mt-12">
+            <h2 className="font-display text-[28px] leading-tight text-[rgb(var(--navy))] sm:text-[32px]">
+              Questions people also ask
+            </h2>
+            <dl className="mt-6 space-y-8">
+              {a.faqs.map((faq) => (
+                <div key={faq.question}>
+                  <dt className="font-display text-2xl text-[rgb(var(--navy))]">{faq.question}</dt>
+                  <dd className="mt-3 text-lg leading-relaxed text-[rgb(var(--ink))]/75">{faq.answer}</dd>
+                </div>
+              ))}
+            </dl>
           </section>
         )}
 

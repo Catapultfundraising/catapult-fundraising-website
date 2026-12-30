@@ -1,11 +1,20 @@
-import Image from "next/image";
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { PageHero } from "@/components/page-hero";
 import { CtaBand } from "@/components/cta-band";
 import { ShareButtons } from "@/components/share-buttons";
 import { RelatedReading } from "@/components/related-reading";
-import { MEETING_LINK } from "@/lib/constants";
+import {
+  BlogArticleByline,
+  BlogArticleChecklist,
+  BlogArticleClear,
+  BlogArticleConversation,
+  BlogArticleFaqs,
+  BlogArticleFigure,
+  BlogArticleH2,
+  BlogArticleHero,
+  BlogArticleP,
+  BlogArticleQ,
+} from "@/components/blog-article";
 
 const SITE_URL = "https://www.catapultfr.com";
 const SLUG = "capital-campaign-timeline";
@@ -102,33 +111,12 @@ const jsonLd = {
   ],
 };
 
-function P({ children }: { children: ReactNode }) {
-  return <p className="mt-4 text-lg leading-relaxed text-[rgb(var(--ink))]/70">{children}</p>;
-}
-function Q({ children }: { children: ReactNode }) {
-  return <blockquote className="mt-4 border-l-4 border-[rgb(var(--brass))] pl-5 text-lg italic leading-relaxed text-[rgb(var(--ink))]/80">{children}</blockquote>;
-}
-function H2({ children }: { children: ReactNode }) {
-  return <h2 className="mt-12 font-display text-3xl text-[rgb(var(--navy))] sm:text-[34px]">{children}</h2>;
-}
+const P = BlogArticleP;
+const Q = BlogArticleQ;
+const H2 = BlogArticleH2;
+const Checklist = BlogArticleChecklist;
 function Figure({ src, alt }: { src: string; alt: string }) {
-  return (
-    <figure className="mb-5 mt-5 w-full shrink-0 sm:float-right sm:ml-8 sm:w-72 md:w-80">
-      <Image src={`${IMG}/${src}`} alt={alt} width={1200} height={800} className="h-auto w-full rounded-xl" sizes="(min-width: 768px) 320px, (min-width: 640px) 288px, 100vw" />
-    </figure>
-  );
-}
-function Checklist({ items }: { items: string[] }) {
-  return (
-    <ul className="mt-4 space-y-3">
-      {items.map((item) => (
-        <li key={item} className="flex gap-3 text-lg leading-relaxed text-[rgb(var(--ink))]/70">
-          <span aria-hidden className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[rgb(var(--brass))]" />
-          <span>{item}</span>
-        </li>
-      ))}
-    </ul>
-  );
+  return <BlogArticleFigure src={`${IMG}/${src}`} alt={alt} />;
 }
 
 const PHASE_ROWS = [
@@ -157,31 +145,18 @@ export default function CapitalCampaignTimelinePost() {
       <PageHero eyebrow="Insights" title={HEADLINE} description={SUBTITLE} />
       <article className="mx-auto max-w-4xl px-6 py-14 lg:px-10 lg:py-16">
         <ShareButtons url={`/blog/${SLUG}`} title={HEADLINE} />
-        <p className="text-sm font-semibold uppercase tracking-wider text-[rgb(var(--brass))]">BY ANTHONY R. ALONSO, CATAPULT FUNDRAISING</p>
-        <p className="mt-1 text-sm text-[rgb(var(--ink))]/70">President &amp; CEO</p>
-        <p className="mt-2 text-sm text-[rgb(var(--ink))]/60"><time dateTime={DATE}>December 30, 2026</time> · 10 min read</p>
-        <figure data-article-hero className="mb-6 mt-5 w-full shrink-0 sm:float-right sm:mb-4 sm:ml-8 sm:w-72 md:w-80">
-          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl" style={{
-            WebkitMaskImage: "radial-gradient(ellipse farthest-corner at center, black 70%, transparent 100%)",
-            maskImage: "radial-gradient(ellipse farthest-corner at center, black 70%, transparent 100%)",
-            WebkitMaskSize: "100% 100%",
-            maskSize: "100% 100%",
-            WebkitMaskRepeat: "no-repeat",
-            maskRepeat: "no-repeat",
-          }}>
-            <Image src={`${IMG}/hero.jpg`} alt="A planning table with a blank wall calendar, a gift-chart worksheet, a pencil, and a coffee cup" fill priority className="object-cover" sizes="(min-width: 768px) 320px, (min-width: 640px) 288px, 100vw" />
-          </div>
-        </figure>
+        <BlogArticleByline date={DATE} dateLabel="December 30, 2026" readTime="10 min read" />
+        <BlogArticleHero src={`${IMG}/hero.jpg`} alt="A planning table with a blank wall calendar, a gift-chart worksheet, a pencil, and a coffee cup" />
         <P>Boards often ask for a capital campaign timeline before they have agreed on the project, the prospect list, or even whether the goal is real. I understand the impulse. Construction calendars, board terms, and fiscal years all push people to put dates on a wall. A date is not a plan. The useful timeline is the sequence of capital campaign phases, with enough room in each phase for the conversations that cannot be rushed.</P>
         <P>The feasibility study comes first. After the study is delivered, its findings decide whether a campaign readiness phase is needed at all. If it is, that phase closes the gaps the study found. Campaign planning, the quiet phase, the public phase, and stewardship follow. If you want the short version of how those phases work, start with <Link href="/answers/how-do-you-plan-and-conduct-a-capital-campaign" className="font-semibold text-[rgb(var(--navy))] underline decoration-[rgb(var(--brass))]/60 underline-offset-4">how to plan and conduct a capital campaign</Link>. If you want the duration question on its own, see <Link href="/answers/how-long-does-a-capital-campaign-take" className="font-semibold text-[rgb(var(--navy))] underline decoration-[rgb(var(--brass))]/60 underline-offset-4">how long a capital campaign takes</Link>. This guide puts those answers on a calendar a board can actually use.</P>
         <P>I am not going to invent a tidy 18-month campaign. A full Catapult campaign typically spans several years. The single biggest driver is the quiet phase, because major gift cultivation cannot be compressed without damaging the relationships the campaign depends on. Organizations that skip or shorten that phase typically fall short of the goal or wear out donors they will need again.</P>
         <Q>The feasibility study comes first. Readiness is not a step in front of it.</Q>
-        <div className="clear-both" />
+        <BlogArticleClear />
 
         <H2>The capital campaign timeline at a glance</H2>
         <Figure src="phase-sequence-v2.webp" alt="Campaign phases: feasibility study first, then campaign readiness only if the study recommends it, then planning, quiet phase, public phase, and stewardship." />
         <P>Use this table as the planning frame. The ranges match what Catapult already publishes on the feasibility study page and the campaign answer pages. Your calendar will move inside those ranges. It should not pretend the ranges do not exist.</P>
-        <div className="clear-both" />
+        <BlogArticleClear />
         <div className="mt-6 overflow-x-auto rounded-2xl border border-[rgb(var(--line))]">
           <table className="min-w-full text-left text-sm">
             <thead className="bg-[rgb(var(--navy))] text-[rgb(var(--paper))]">
@@ -202,12 +177,12 @@ export default function CapitalCampaignTimelinePost() {
             </tbody>
           </table>
         </div>
-        <div className="clear-both" />
+        <BlogArticleClear />
 
         <H2>A month-by-month planning view</H2>
         <Figure src="month-bars-v2.webp" alt="Planning sequence: feasibility study in months 1 to 4, planning for 3 to 6 months, and a quiet phase of 24 to 36 months. Readiness happens only if recommended. The public phase follows 70 to 80 percent or more committed, and stewardship follows the pledged goal." />
         <P>The first year is where a board can actually mark months on a calendar. After that, the quiet phase is measured in years, not in a promise that every lead gift will close on a first visit. Treat the months below as a planning sequence, not a guarantee. A multi-market feasibility study can stretch the front of the calendar. A quiet phase that cannot get time with the top of the gift chart will stretch the middle.</P>
-        <div className="clear-both" />
+        <BlogArticleClear />
         <div className="mt-6 overflow-x-auto rounded-2xl border border-[rgb(var(--line))]">
           <table className="min-w-full text-left text-sm">
             <thead className="bg-[rgb(var(--navy))] text-[rgb(var(--paper))]">
@@ -228,7 +203,7 @@ export default function CapitalCampaignTimelinePost() {
             </tbody>
           </table>
         </div>
-        <div className="clear-both" />
+        <BlogArticleClear />
 
         <H2>Phase 1: the feasibility study</H2>
         <Figure src="feasibility-timing-v2.webp" alt="Feasibility study timing: about 3 months of interviews, a written report within 4 weeks, and closer to 5 months for multi-market studies." />
@@ -243,7 +218,7 @@ export default function CapitalCampaignTimelinePost() {
           "Decide launch, revise, phase, or prepare further before any public date is set.",
           "Use the findings to decide whether a campaign readiness phase is needed. Do not assume it is.",
         ]} />
-        <div className="clear-both" />
+        <BlogArticleClear />
 
         <H2>Campaign readiness, only if the study recommends it</H2>
         <Figure src="readiness-only-v2.webp" alt="Campaign readiness happens only if the study recommends it, to close gaps in the case, leadership, prospects, or board." />
@@ -255,7 +230,7 @@ export default function CapitalCampaignTimelinePost() {
           "Do not treat the free Campaign Readiness Assessment as that phase, or as a substitute for the study.",
           "Move to campaign planning only after the study, and after any readiness work the study recommended.",
         ]} />
-        <div className="clear-both" />
+        <BlogArticleClear />
 
         <H2>Campaign planning, 3 to 6 months</H2>
         <Figure src="planning-checklist-v2.webp" alt="Planning checklist: assign prospects, build the gift chart from named prospects, finish the case and materials, train the chair and committee, and secure board commitments first." />
@@ -269,7 +244,7 @@ export default function CapitalCampaignTimelinePost() {
           "Train solicitors before the first visit, including the dollar range and the purpose of the ask.",
           "Secure board commitments before outside prospects are asked.",
         ]} />
-        <div className="clear-both" />
+        <BlogArticleClear />
 
         <H2>Phase 3: the quiet phase, 24 to 36 months</H2>
         <Figure src="quiet-public-v2.webp" alt="Quiet phase: 70 to 80 percent or more of the goal committed before going public. Public phase: the remaining 10 to 20 percent." />
@@ -285,7 +260,7 @@ export default function CapitalCampaignTimelinePost() {
           "Keep the annual fund and mid-level donors engaged so the broader base does not go quiet while major gifts are underway.",
           "Go public only after the chair and steering committee confirm the 70 to 80 percent threshold.",
         ]} />
-        <div className="clear-both" />
+        <BlogArticleClear />
 
         <H2>Phase 4: the public phase</H2>
         <Figure src="public-phase-v2.webp" alt="Public phase: the remaining 10 to 20 percent of the goal, after materials are done and the calling program is staffed." />
@@ -298,7 +273,7 @@ export default function CapitalCampaignTimelinePost() {
           "Use personalized ask amounts rather than a single generic request.",
           "Thank and record first-time campaign donors so they can be stewarded into the annual fund.",
         ]} />
-        <div className="clear-both" />
+        <BlogArticleClear />
 
         <H2>Closing, pledge fulfillment, and stewardship</H2>
         <Figure src="stewardship-v2.webp" alt="After the goal: campaign gifts are usually pledged over 3 to 5 years. A pledged goal is not cash in hand." />
@@ -311,12 +286,12 @@ export default function CapitalCampaignTimelinePost() {
           "Invite campaign donors into annual giving instead of treating the campaign gift as the end of the relationship.",
           "Close the campaign formally only when pledges, recognition, and reporting are in motion, not merely when the goal is announced.",
         ]} />
-        <div className="clear-both" />
+        <BlogArticleClear />
 
         <H2>Where timelines slip</H2>
         <P>The slips I see most often are not mysterious. A goal is announced before it is tested. Planning is compressed, so volunteers ask without a chart or training. Outside solicitations start before the board has given. The quiet phase is cut short because someone wants a public launch to create momentum. The public phase is treated as leftover work. Any one of those choices can add months later, usually in the most expensive place: stalled leadership gifts and a public that has already been asked to believe a number the insiders have not funded.</P>
         <P>A slower start is often the faster campaign. The study and the planning months are what make the quiet phase honest. The quiet phase is what makes the public announcement credible. Stewardship is what makes the next campaign possible.</P>
-        <div className="clear-both" />
+        <BlogArticleClear />
 
         <H2>A free January webinar and a readiness check</H2>
         <P>If your board is looking at a 2027 campaign, start with the goal question before you lock a calendar. On Wednesday, January 20, 2027, from 11:30 to 12:30 PT, I am leading a free webinar, <Link href="/webinars" className="font-semibold text-[rgb(var(--navy))] underline decoration-[rgb(var(--brass))]/60 underline-offset-4">Before You Launch: Is Your Capital Campaign Goal Achievable?</Link>. The 2027 webinars are free, and each is CFRE-approved for 1 point. The free <Link href="/resources/campaign-readiness-assessment" className="font-semibold text-[rgb(var(--navy))] underline decoration-[rgb(var(--brass))]/60 underline-offset-4">Campaign Readiness Assessment</Link> is a quick self-check you can take anytime. It does not replace the feasibility study.</P>
@@ -324,24 +299,13 @@ export default function CapitalCampaignTimelinePost() {
           <p className="text-lg leading-relaxed text-[rgb(var(--ink))]/70">A quick self-check you can take anytime. The report card scores seven areas and names the biggest risk to the campaign you are considering. It is not the readiness phase, and it does not replace a feasibility study.</p>
           <p className="mt-4"><Link href="/resources/campaign-readiness-assessment" className="font-semibold text-[rgb(var(--navy))] underline underline-offset-4">Open the Campaign Readiness Assessment</Link></p>
         </aside>
-        <div className="clear-both" />
+        <BlogArticleClear />
 
-        <H2>Questions about the capital campaign timeline</H2>
-        <dl className="mt-6 space-y-8">
-          {FAQS.map((faq) => (
-            <div key={faq.question}>
-              <dt className="font-display text-2xl text-[rgb(var(--navy))]">{faq.question}</dt>
-              <dd className="mt-3 text-lg leading-relaxed text-[rgb(var(--ink))]/70">{faq.answer}</dd>
-            </div>
-          ))}
-        </dl>
-
-        <aside aria-label="Work with Catapult" className="mt-10 border-t border-[rgb(var(--line))] pt-8">
-          <h2 className="font-display text-2xl text-[rgb(var(--navy))]">Talk through your campaign calendar</h2>
-          <p className="mt-4 text-lg text-[rgb(var(--ink))]/70">Tell us the project, the goal you are considering, and the dates your board is working toward. We will help you see which phase you are actually in.</p>
-          <a className="mt-5 inline-flex rounded-full bg-[rgb(var(--brass))] px-6 py-3 font-semibold text-[rgb(var(--navy))]" href={MEETING_LINK}>Book a conversation with Anthony</a>
-          <p className="mt-5 text-lg"><Link href="/contact#contact-form" className="font-semibold text-[rgb(var(--navy))] underline underline-offset-4">Start a conversation</Link></p>
-        </aside>
+        <BlogArticleFaqs heading="Questions about the capital campaign timeline" faqs={FAQS} />
+        <BlogArticleConversation
+          heading="Talk through your campaign calendar"
+          body="Tell us the project, the goal you are considering, and the dates your board is working toward. We will help you see which phase you are actually in."
+        />
       </article>
       <RelatedReading
         heading="Campaign planning pages that belong next to this timeline."

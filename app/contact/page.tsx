@@ -17,9 +17,9 @@ import {
 const SITE_URL = "https://www.catapultfr.com";
 
 export const metadata = {
-  title: "Contact Our Fundraising Consultants",
+  title: { absolute: "Contact Henderson Fundraising Consultants" },
   description:
-    "Start a conversation about capital campaign counsel, annual fund calling, mid-level donor engagement, or legacy giving with Catapult Fundraising.",
+    "Contact Catapult Fundraising in Henderson, NV about capital campaigns, donor engagement, calling programs, or legacy giving. We reply in one business day.",
   keywords: [
     "contact fundraising consultant",
     "nonprofit fundraising consultation",
@@ -27,8 +27,8 @@ export const metadata = {
   ],
   alternates: { canonical: "/contact" },
   ...socialTags({
-    title: "Contact Our Fundraising Consultants",
-    description: "Start a conversation about capital campaign counsel, annual fund calling, mid-level donor engagement, or legacy giving with Catapult Fundraising.",
+    title: "Contact Henderson Fundraising Consultants",
+    description: "Contact Catapult Fundraising in Henderson, NV about capital campaigns, donor engagement, calling programs, or legacy giving. We reply in one business day.",
     path: "/contact",
   }),
 };

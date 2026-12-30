@@ -14,9 +14,9 @@ import { socialTags } from "@/lib/seo";
 const SITE_URL = "https://www.catapultfr.com";
 
 export const metadata = {
-  title: { absolute: "Planned Giving & Legacy Call Programs | Catapult" },
+  title: { absolute: "Planned Giving Consultants | Catapult" },
   description:
-    "Start, grow or reignite your planned giving program. Legacy Call finds and confirms bequests and other planned gifts from your most loyal donors.",
+    "Planned giving consultants for legacy programs, including Henderson and Las Vegas nonprofits. Legacy Call confirms bequests from loyal donors.",
   keywords: [
     "planned giving consultant",
     "planned giving consulting",
@@ -44,8 +44,8 @@ export const metadata = {
   ],
   alternates: { canonical: "/services/planned-giving" },
   ...socialTags({
-    title: "Planned Giving & Legacy Call Programs | Catapult",
-    description: "Start, grow or reignite your planned giving program. Legacy Call finds and confirms bequests and other planned gifts from your most loyal donors.",
+    title: "Planned Giving Consultants | Catapult",
+    description: "Planned giving consultants for legacy programs, including Henderson and Las Vegas nonprofits. Legacy Call confirms bequests from loyal donors.",
     path: "/services/planned-giving",
   }),
 };
@@ -252,6 +252,7 @@ export default function LegacyGivingPage() {
           "growing-your-legacy-society-why-arent-we-asking",
           "capital-campaign-donor-engagement-legacy-giving-best-practices",
           "national-make-a-will-month-planned-giving-conversation",
+          "how-to-start-a-planned-giving-program",
           "giving-usa-2026-record-giving-wealth-transfer",
         ]}
         pillars={["Planned Giving"]}

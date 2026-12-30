@@ -10,9 +10,9 @@ const SLUG = "the-state-of-fundraising-in-nevada";
 const PDF_URL = "/downloads/the-state-of-fundraising-in-nevada.pdf";
 
 export const metadata = {
-  title: "The State of Fundraising in Nevada",
+  title: { absolute: "Henderson NV Capital Campaign Services" },
   description:
-    "Nevada ranks 49th out of 50 states in WalletHub's 2025 Most Charitable States study. Here's what the data actually means for capital campaign strategy.",
+    "How capital campaign services compare for Henderson and Nevada nonprofits, and why a feasibility study comes before a public goal.",
   keywords: [
     "Nevada nonprofit fundraising",
     "Nevada capital campaign consultant",
@@ -24,9 +24,9 @@ export const metadata = {
   alternates: { canonical: `/blog/${SLUG}` },
   openGraph: {
     type: "article",
-    title: "The State of Fundraising in Nevada",
+    title: "Henderson NV Capital Campaign Services",
     description:
-      "Nevada ranks 49th out of 50 states in WalletHub's 2025 Most Charitable States study. Here's what the data actually means for capital campaign strategy.",
+      "How capital campaign services compare for Henderson and Nevada nonprofits, and why a feasibility study comes before a public goal.",
     url: `${SITE_URL}/blog/${SLUG}`,
     images: [{ url: "https://galaxy-prod.tlcdn.com/gen/user_35qqBV71YqPhG02PJcVxttmFcLs/5c32ad35-1e99-4b00-9b7f-38f3069c476e.png", width: 1536, height: 1024, alt: "A desert landscape transitioning into a modern city skyline at golden hour, evoking Nevada's growth" }],
   },

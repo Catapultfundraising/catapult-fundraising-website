@@ -74,15 +74,15 @@ export const LOCATIONS: LocationPageData[] = [
   {
     slug: "las-vegas-henderson-nv",
     path: "/locations/las-vegas-henderson-nv",
-    title: "Capital Campaign Consultants Las Vegas | Catapult",
+    title: "Henderson NV Fundraising Consultants | Catapult",
     description:
-      "Capital campaign consultants in Las Vegas and Henderson, NV. Feasibility studies, major gifts, and public-phase calling from Catapult’s Henderson headquarters.",
+      "Fundraising consultants in Henderson, NV for capital campaigns, mid-level donor engagement, telefundraising, and legacy giving from headquarters.",
     eyebrow: "Fundraising consultants Las Vegas and Henderson",
-    h1: "Capital campaign consultants in Las Vegas and Henderson",
+    h1: "Fundraising and capital campaign consultants in Henderson, NV",
     heroDescription:
-      "Catapult Fundraising is headquartered in Henderson, Nevada, and works with nonprofit boards across the Las Vegas Valley on capital campaigns, feasibility studies, and donor engagement.",
+      "Catapult Fundraising is headquartered in Henderson, Nevada, and works with nonprofit boards across the Las Vegas Valley on capital campaigns, feasibility studies, donor engagement, telefundraising, and legacy giving.",
     intro: [
-      "If you are looking for capital campaign consultants in Las Vegas or Henderson, start with the work that has to happen before a goal is announced. Catapult Fundraising is a capital campaign and donor engagement consultancy founded in 1996. The firm has 30 years of work with nonprofits, leadership has more than 40 years of fundraising experience, and clients have raised more than $2 billion.",
+      "If you are looking for capital campaign consultants in Las Vegas or Henderson, start with the work that has to happen before a goal is announced. Catapult Fundraising is a capital campaign and donor engagement consultancy founded in 1996. The firm has 30 years of work with nonprofits, leadership has more than 40 years of fundraising experience, and clients have more than $2 billion raised over the last ten years, and $400M+ in active campaigns.",
       "Our headquarters is at 2551 N. Green Valley Parkway, Suite 202B, Henderson, NV 89014. From that office we plan and staff capital campaigns, feasibility studies, major gifts, mid-level donor programs, planned giving, telefundraising, and board development for organizations in Henderson, Las Vegas, and the rest of Southern Nevada, and for clients nationwide.",
       "Southern Nevada campaigns succeed when the case, the board, and the prospect list are tested before the public is asked to give. That is the same discipline we use everywhere. What is local is the community: the donors, civic leaders, and organizations that already know this Valley, and the published work we have already done here.",
     ],
@@ -131,6 +131,21 @@ export const LOCATIONS: LocationPageData[] = [
           "The same services Catapult offers nationwide: capital campaigns, feasibility studies, major gifts, mid-level donor engagement, planned giving, telefundraising, and board development. Annual fund calling is staffed from the calling center in Henderson, Nevada.",
       },
       {
+        question: "Which fundraising consultants in Henderson, NV focus on donor engagement?",
+        answer:
+          "Catapult’s Henderson headquarters runs mid-level donor engagement and capital campaign counsel for Las Vegas Valley nonprofits. Donor engagement here means assigned conversations with mid-level donors, not a generic mailing. Start with the feasibility study when the question is a campaign goal.",
+      },
+      {
+        question: "Who offers fundraising telemarketing and phonathon services in Henderson, NV?",
+        answer:
+          "Catapult staffs annual fund and public-phase calling from Henderson with trained Engagement Officers. The work is telefundraising: personalized asks and thank-you calls, not a generic telemarketing script.",
+      },
+      {
+        question: "Where can Henderson nonprofits find legacy giving support?",
+        answer:
+          "Catapult’s Legacy Call program identifies and confirms bequests and other planned gifts from loyal donors. Henderson organizations can start that conversation from the headquarters office or through the planned giving service page.",
+      },
+      {
         question: "How do I talk with a capital campaign consultant in Henderson or Las Vegas?",
         answer:
           "Call (702) 508-0101, write to info@catapultfr.com, or book a 20-minute conversation. Office hours are Monday through Friday, 8 AM to 9 PM, and Sunday, 1 to 5 PM. The office is closed Saturday.",
@@ -150,7 +165,7 @@ export const LOCATIONS: LocationPageData[] = [
     heroDescription:
       "Catapult Fundraising’s New Jersey office is in Totowa, serving nonprofit boards in New Jersey and across the Northeast Corridor with capital campaign counsel and donor engagement.",
     intro: [
-      "Nonprofit boards searching for capital campaign consultants in New Jersey need a firm that will test the goal before anyone announces it. From the Totowa office, Catapult also serves organizations across the Northeast Corridor. Catapult Fundraising was founded in 1996, has 30 years of work with nonprofits, and its leadership has more than 40 years of fundraising experience. Clients have raised more than $2 billion.",
+      "Nonprofit boards searching for capital campaign consultants in New Jersey need a firm that will test the goal before anyone announces it. From the Totowa office, Catapult also serves organizations across the Northeast Corridor. Catapult Fundraising was founded in 1996, has 30 years of work with nonprofits, and its leadership has more than 40 years of fundraising experience. Clients have more than $2 billion raised over the last ten years, and $400M+ in active campaigns.",
       "Our New Jersey office is at 999 Riverview Dr, Suite 252, Totowa, NJ 07512. From Totowa we serve organizations in New Jersey and the Northeast Corridor with capital campaigns, feasibility studies, major gifts, mid-level donor programs, planned giving, telefundraising, and board development. Catapult remains a national firm headquartered in Henderson, Nevada, so a New Jersey engagement uses the same campaign process as every other market.",
       "A local campaign still has to answer local questions: whether the case resonates with the donors who will carry the goal, whether the board will give and ask, and whether the prospect list can support the gift chart. Those answers come from interviews and planning, not from a slogan about the region.",
     ],
@@ -224,7 +239,7 @@ export const LOCATIONS: LocationPageData[] = [
     heroDescription:
       "Catapult Fundraising has a Texas office in Corpus Christi, serving South Texas nonprofits with capital campaign counsel, major gift strategy, and donor engagement.",
     intro: [
-      "Boards in Corpus Christi and across South Texas looking for capital campaign consultants need more than a visiting team that leaves after the kickoff. Catapult Fundraising was founded in 1996, has 30 years of work with nonprofits, and its leadership has more than 40 years of fundraising experience. Clients have raised more than $2 billion.",
+      "Boards in Corpus Christi and across South Texas looking for capital campaign consultants need more than a visiting team that leaves after the kickoff. Catapult Fundraising was founded in 1996, has 30 years of work with nonprofits, and its leadership has more than 40 years of fundraising experience. Clients have more than $2 billion raised over the last ten years, and $400M+ in active campaigns.",
       "Our Texas office is in Corpus Christi. We list the city and state only. From Corpus Christi we serve South Texas organizations with capital campaigns, feasibility studies, major gifts, mid-level donor programs, planned giving, telefundraising, and board development. The firm is headquartered in Henderson, Nevada, with another office in Totowa, New Jersey, and the campaign process is the same in every market.",
       "South Texas campaigns still rise or fall on the same questions: is the goal tested, is the gift chart tied to named prospects, and is someone accountable for the next conversation? The published Corpus Christi work on this site shows what that looks like when a campaign already has a study and still needs major gift capacity and follow-through.",
     ],

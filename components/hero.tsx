@@ -6,7 +6,7 @@ export function Hero() {
   return (
     <section className="relative overflow-hidden bg-[rgb(var(--navy))] text-[rgb(var(--paper))]">
       <Image
-        src="https://galaxy-prod.tlcdn.com/gen/user_35qqBV71YqPhG02PJcVxttmFcLs/e656b128-f2e0-427e-a4c2-07e58fa6812e.png"
+        src="/images/home-hero.webp"
         alt="Catapult Fundraising -- capital campaign and donor engagement consulting"
         fill
         priority
@@ -61,9 +61,10 @@ export function Hero() {
           </div>
         </div>
 
-        <dl className="reveal mt-12 grid grid-cols-2 gap-8 border-t border-[rgb(var(--paper))]/15 pt-8 sm:grid-cols-4">
+        <dl className="reveal mt-12 grid grid-cols-2 gap-8 border-t border-[rgb(var(--paper))]/15 pt-8 sm:grid-cols-5">
           {[
-            { value: "$400M+", label: "In campaigns & programs managed" },
+            { value: "$2B+", label: "Raised over the last ten years" },
+            { value: "$400M+", label: "In active campaigns" },
             { value: "20–30%", label: "Average gift growth in donor engagement" },
             { value: "10–20%", label: "Raised in public-phase calling" },
             { value: "40+", label: "Donor research sources" },

@@ -13,9 +13,9 @@ import { socialTags } from "@/lib/seo";
 const SITE_URL = "https://www.catapultfr.com";
 
 export const metadata = {
-  title: { absolute: "Capital Campaign Consultants | Catapult Fundraising" },
+  title: { absolute: "Capital Campaign Counsel in Henderson | Catapult" },
   description:
-    "Capital campaign consultants who run the feasibility study, quiet-phase major gifts, and public-phase calling as one accountable team.",
+    "Capital campaign consultants and counsel from Henderson, NV. Feasibility study first, then quiet-phase major gifts and public-phase calling.",
   keywords: [
     "capital campaign consultant",
     "capital campaign consultants",
@@ -66,9 +66,9 @@ export const metadata = {
   ],
   alternates: { canonical: "/services/capital-campaign" },
   ...socialTags({
-    title: "Capital Campaign Consultants | Catapult Fundraising",
+    title: "Capital Campaign Counsel in Henderson | Catapult",
     description:
-      "Capital campaign consultants who run the feasibility study, quiet-phase major gifts, and public-phase calling as one accountable team.",
+      "Capital campaign consultants and counsel from Henderson, NV. Feasibility study first, then quiet-phase major gifts and public-phase calling.",
     path: "/services/capital-campaign",
   }),
 };
@@ -202,10 +202,10 @@ export default function CapitalCampaignPage() {
       />
       <PageHero
         serviceHeading
-        eyebrow="Capital Campaign Consulting Services"
+        eyebrow="Capital Campaign Counsel in Henderson, NV"
         title="Campaign planning, major gift coaching and public-phase calling from one accountable team."
         description="Catapult helps nonprofits plan and carry out capital campaigns, from feasibility studies and case development through quiet-phase counsel and professionally staffed public-phase calling. We prepare your staff and volunteers to make major gift asks and keep the work coordinated across each phase."
-        backgroundImage="https://galaxy-prod.tlcdn.com/gen/user_35qqBV71YqPhG02PJcVxttmFcLs/62ebe036-cc54-4a61-8952-61060ecd662c.jpeg"
+        backgroundImage="/images/capital-campaign-hero.webp"
       />
       <section aria-labelledby="campaign-scope" className="border-b border-[rgb(var(--line))] bg-white">
         <div className="mx-auto max-w-4xl px-6 py-8 lg:px-10">
@@ -461,6 +461,11 @@ export default function CapitalCampaignPage() {
 
       <RelatedReading
         heading="Capital campaign reading before you commit to a goal."
+        postSlugs={[
+          "capital-campaign-timeline",
+          "capital-campaign-case-for-support",
+          "capital-campaign-budget",
+        ]}
         service="capital-campaign"
         pillars={["Capital Campaigns", "Feasibility Studies"]}
         answerSlugs={[

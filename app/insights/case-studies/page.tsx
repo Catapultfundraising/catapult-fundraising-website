@@ -7,13 +7,13 @@ import { socialTags } from "@/lib/seo";
 const SITE_URL = "https://www.catapultfr.com";
 
 export const metadata = {
-  title: { absolute: "Nonprofit Campaign Case Studies | Catapult" },
+  title: { absolute: "Fundraising Case Study Examples | Catapult" },
   description:
-    "Documented results from Catapult Fundraising's capital campaign, calling program, and legacy giving engagements.",
+    "Fundraising case study examples from capital campaigns, calling programs, and legacy giving. Documented results, not invented local claims.",
   alternates: { canonical: "/insights/case-studies" },
   ...socialTags({
-    title: "Nonprofit Campaign Case Studies | Catapult",
-    description: "Documented results from Catapult Fundraising's capital campaign, calling program, and legacy giving engagements.",
+    title: "Fundraising Case Study Examples | Catapult",
+    description: "Fundraising case study examples from capital campaigns, calling programs, and legacy giving. Documented results, not invented local claims.",
     path: "/insights/case-studies",
   }),
 };

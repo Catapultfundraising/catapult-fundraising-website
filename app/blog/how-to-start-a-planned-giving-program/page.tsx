@@ -12,7 +12,7 @@ const HERO = "/blog/how-to-start-a-planned-giving-program/hero-planned-giving-ca
 const HERO_ALT = "A gray-haired planned giving professional on a phone call at a wooden desk with a notepad";
 
 export const metadata = {
-  title: { absolute: "How to Start a Planned Giving Program | Catapult Fundraising" },
+  title: { absolute: "How to Start a Planned Giving Program | Catapult" },
   description: DESCRIPTION,
   keywords: ["how to start a planned giving program", "planned giving program", "legacy giving program", "planned giving consultant", "bequest marketing", "legacy giving", "planned giving prospects"],
   alternates: { canonical: `/blog/${SLUG}` },
