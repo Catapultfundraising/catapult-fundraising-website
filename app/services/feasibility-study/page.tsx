@@ -8,13 +8,17 @@ import { ClipboardCheck } from "lucide-react";
 import { testimonialsFor } from "@/lib/testimonials";
 import { TestimonialQuote } from "@/components/testimonial-quote";
 import Link from "next/link";
+import { socialTags } from "@/lib/seo";
 
 const SITE_URL = "https://www.catapultfr.com";
 
+const PAGE_TITLE = "Capital Campaign Feasibility Study";
+const PAGE_DESCRIPTION =
+  "Capital campaign feasibility study: confidential interviews that test your goal, case for support, and prospect capacity before you go public.";
+
 export const metadata = {
-  title: "Capital Campaign Feasibility Study",
-  description:
-    "Catapult conducts confidential feasibility studies that test your campaign goal, case for support, and prospect capacity before you go public. Most well-run studies range from $50,000 to $75,000.",
+  title: PAGE_TITLE,
+  description: PAGE_DESCRIPTION,
   keywords: [
     "feasibility study",
     "capital campaign feasibility study",
@@ -33,6 +37,11 @@ export const metadata = {
     "national feasibility study firm",
   ],
   alternates: { canonical: "/services/feasibility-study" },
+  ...socialTags({
+    title: PAGE_TITLE,
+    description: PAGE_DESCRIPTION,
+    path: "/services/feasibility-study",
+  }),
 };
 
 const SECTIONS = [
@@ -201,9 +210,26 @@ export default function FeasibilityStudyPage() {
         serviceHeading
         eyebrow="Capital Campaign Feasibility Study"
         title="Test the goal before you announce it."
-        description="Catapult conducts confidential interviews with board members, staff and top prospects to test your campaign goal, case for support and potential leadership. Your board receives a written report, a recommended goal, gift chart scenarios and a leadership prospect list to guide its next decision."
+        description="A capital campaign feasibility study starts here. Catapult conducts confidential interviews with board members, staff and top prospects to test your campaign goal, case for support and potential leadership. Your board receives a written report, a recommended goal, gift chart scenarios and a leadership prospect list to guide its next decision."
         backgroundImage="https://galaxy-prod.tlcdn.com/gen/user_35qqBV71YqPhG02PJcVxttmFcLs/2a0d01eb-79d6-4dfe-b7ce-54b1b8418ee0.png"
       />
+      <section aria-labelledby="study-summary" className="border-b border-[rgb(var(--line))] bg-white">
+        <div className="mx-auto max-w-4xl px-6 py-8 lg:px-10">
+          <h2 id="study-summary" className="font-display text-2xl text-[rgb(var(--navy))]">
+            What a capital campaign feasibility study is
+          </h2>
+          <p className="mt-3 text-lg leading-relaxed text-[rgb(var(--ink))]/75">
+            A capital campaign feasibility study tests whether donors will support the goal
+            before it is announced. Catapult interviews board members, staff, and top prospects
+            in confidential 30 to 40 minute conversations, with no solicitation during the study.
+            Interviews generally take about three months, and the written report follows within
+            four weeks of the final interview. Larger studies covering multiple markets can run
+            closer to five months end to end. The study typically includes up to 60 interviews
+            and ends in a written report, a recommended goal, gift chart scenarios, and a live
+            board presentation.
+          </p>
+        </div>
+      </section>
       <section aria-labelledby="commission-study" className="border-b border-[rgb(var(--line))] bg-white">
         <div className="mx-auto max-w-4xl px-6 py-8 lg:px-10">
           <h2 id="commission-study" className="font-display text-2xl text-[rgb(var(--navy))]">

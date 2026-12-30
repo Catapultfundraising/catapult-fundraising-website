@@ -32,5 +32,5 @@ assert(posts.includes('"slug": "christmas-tamale-fundraising-lessons",\n  "date"
 assert.equal((posts.match(new RegExp(`"slug": "${slug}"`,"g"))||[]).length,1);
 const sitemap = fs.readFileSync("app/sitemap.ts","utf8");
 assert(sitemap.includes(`"/blog/${slug}": "2026-12-12"`));
-assert(sitemap.includes(`    "/blog/${slug}",`));
+assert(fs.readFileSync("lib/public-routes.ts","utf8").includes("blogRoutes"));
 console.log("PASS: verbatim manuscript, Jeff byline, five lessons, metadata, hero placement, seven assets, blog index and sitemap.");

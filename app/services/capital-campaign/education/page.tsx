@@ -4,12 +4,13 @@ import { ServiceDetail } from "@/components/service-detail";
 import { CtaBand } from "@/components/cta-band";
 import { RelatedReading } from "@/components/related-reading";
 import { Users } from "lucide-react";
+import { socialTags } from "@/lib/seo";
 
 const SITE_URL = "https://www.catapultfr.com";
 
 export const metadata = {
   "title": "School & University Capital Campaigns",
-  "description": "How alumni and education donors actually behave in a capital campaign: wealth capacity versus real giving, dual goal scenarios, alumni file hygiene, and why timing follows leadership.",
+  "description": "How alumni and education donors behave in a capital campaign: wealth versus real giving, dual goals, alumni file hygiene, and leadership timing.",
   "keywords": [
     "university capital campaign consultant",
     "higher education capital campaign",
@@ -28,7 +29,12 @@ export const metadata = {
   ],
   "alternates": {
     "canonical": "/services/capital-campaign/education"
-  }
+  },
+  ...socialTags({
+    title: "School & University Capital Campaigns",
+    description: "How alumni and education donors behave in a capital campaign: wealth versus real giving, dual goals, alumni file hygiene, and leadership timing.",
+    path: "/services/capital-campaign/education",
+  }),
 };
 
 const SECTIONS = [

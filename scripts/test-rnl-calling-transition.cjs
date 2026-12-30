@@ -21,6 +21,6 @@ assert(!/\u2014/.test(page));
 for(const p of ['app/services/telefundraising/page.tsx','app/blog/is-the-phonathon-dead/page.tsx']) assert.equal(read(p).split(`href="${route}"`).length-1,1,`${p} must link once to the transition page`);
 const sitemap = read('app/sitemap.ts');
 assert(sitemap.includes(`"${route}": "2026-11-17"`));
-assert.equal(sitemap.split(`    "${route}",`).length-1,1);
+assert.ok(read('lib/public-routes.ts').includes(`"${route}"`));
 assert(read('lib/lead-attribution.ts').includes(`pathname === "${route}"`));
 console.log('PASS: RNL transition copy, independently labeled university proof, attribution, SEO, links and sitemap.');

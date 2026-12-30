@@ -7,7 +7,7 @@ const SITE_URL = "https://www.catapultfr.com";
 
 const PAGE_TITLE = "Free Legacy and Mid-Level Donor Assessment";
 const PAGE_DESCRIPTION =
-  "Grade your readiness for a legacy giving program and a mid-level donor engagement program, see which one to start with, and get a branded PDF report card. Free assessment, estimates welcome.";
+  "Grade readiness for legacy giving and mid-level donor engagement, see which to start with, and get a branded PDF report card. Free assessment.";
 const PAGE_URL = `${SITE_URL}/resources/donor-loyalty-assessment`;
 const OG_IMAGE = "https://galaxy-prod.tlcdn.com/gen/user_35qqBV71YqPhG02PJcVxttmFcLs/e656b128-f2e0-427e-a4c2-07e58fa6812e.png";
 

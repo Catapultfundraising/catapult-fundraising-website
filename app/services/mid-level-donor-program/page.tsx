@@ -8,11 +8,12 @@ import { Users2 } from "lucide-react";
 import { testimonialsFor } from "@/lib/testimonials";
 import { TestimonialQuote } from "@/components/testimonial-quote";
 import { ServiceProof, ServiceFaq } from "@/components/service-proof";
+import { socialTags } from "@/lib/seo";
 
 const SITE_URL = "https://www.catapultfr.com";
 
 export const metadata = {
-  title: "Mid-Level Donor Program & Donor Engagement",
+  title: { absolute: "Mid-Level Donor Engagement Program | Catapult" },
   description:
     "A mid-level donor program that thanks, qualifies and upgrades the donors between your annual fund and major gifts, and builds your next major gift pipeline.",
   keywords: [
@@ -44,6 +45,11 @@ export const metadata = {
     "national donor engagement consultant",
   ],
   alternates: { canonical: "/services/mid-level-donor-program" },
+  ...socialTags({
+    title: "Mid-Level Donor Engagement Program | Catapult",
+    description: "A mid-level donor program that thanks, qualifies and upgrades the donors between your annual fund and major gifts, and builds your next major gift pipeline.",
+    path: "/services/mid-level-donor-program",
+  }),
 };
 
 const SECTIONS = [

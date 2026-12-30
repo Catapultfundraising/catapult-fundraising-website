@@ -9,7 +9,7 @@ const SLUG = "lapsed-donor-reactivation-win-back-your-database";
 const TITLE =
   "Only 4% of Your Donor Database Gave This Year. Here’s How to Win the Rest Back.";
 const DESCRIPTION =
-  "Most nonprofits do not have a donor acquisition problem. Anthony R. Alonso on calculating your active donor rate, segmenting a lapsed donor file, cleaning the data, and running a letter-plus-call reactivation program that reaches people.";
+  "Lapsed donor reactivation: calculate your active donor rate, segment the file, clean the data, and run a letter-plus-call program that reaches people.";
 const HERO = "/blog/lapsed-donor-reactivation/hero-donor-calls.jpg";
 const HERO_ALT =
   "Experienced development staff speaking with donors on the phone from an office";

@@ -14,7 +14,7 @@ const DESCRIPTION = "Turn December’s first gifts into lasting donor relationsh
 const DATE = "2026-12-13";
 
 export const metadata = {
-  title: { absolute: "How to Keep New Year-End Donors: A 90-Day Plan | Catapult Fundraising" },
+  title: { absolute: "Year-End Donor Retention: 90-Day Plan | Catapult" },
   description: DESCRIPTION,
   keywords: ["year-end fundraising", "first-time donor retention", "donor stewardship", "second gift", "thank-you calls"],
   alternates: { canonical: `/blog/${SLUG}` },

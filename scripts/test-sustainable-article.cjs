@@ -60,7 +60,8 @@ test("metadata, canonical, share, index and sitemap agree on intended publicatio
   const posts = fs.readFileSync("lib/posts.ts", "utf8");
   const sitemap = fs.readFileSync("app/sitemap.ts", "utf8");
   assert.equal(posts.split(`"slug": "${slug}"`).length - 1, 1);
-  assert.equal(sitemap.split(`/blog/${slug}`).length - 1, 2);
+  assert.ok(sitemap.includes(`"/blog/${slug}"`));
+  assert.ok(fs.readFileSync("lib/public-routes.ts", "utf8").includes("blogRoutes"));
   assert.match(sitemap, /"\/blog": "2026-11-17"/);
   assert.match(page, /const DATE = "2026-11-17"/);
   assert.match(page, /"BlogPosting"/);

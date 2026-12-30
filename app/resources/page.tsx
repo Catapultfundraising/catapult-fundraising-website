@@ -7,7 +7,7 @@ const SITE_URL = "https://www.catapultfr.com";
 
 const PAGE_TITLE = "Free Fundraising Tools";
 const PAGE_DESCRIPTION =
-  "Three free tools from Catapult Fundraising: build a suggested gift chart and gift pyramid from your campaign goal, grade your capital campaign readiness in seven areas, and score your legacy and mid-level donor programs. Each one returns a branded PDF.";
+  "Three free tools: a gift chart calculator, a campaign readiness report card, and a donor loyalty and legacy assessment. Each returns a branded PDF.";
 
 export const metadata = {
   title: { absolute: `${PAGE_TITLE} for Nonprofits | Catapult` },

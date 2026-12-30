@@ -18,7 +18,7 @@ const VIDEO_URL = `https://www.youtube.com/watch?v=${VIDEO_ID}`;
 export const metadata = {
   title: { absolute: "Loyalty Is the Legacy Signal: Jeff Grandy on Planned Giving" },
   description:
-    "Jeff Grandy joins The Fund Raising School's First Day podcast to explain why loyalty, not wealth, identifies your next legacy donor, and how to start that first conversation.",
+    "Jeff Grandy on The Fund Raising School’s First Day podcast: why loyalty, not wealth, identifies your next legacy donor.",
   keywords: [
     "planned giving strategy",
     "legacy giving program",

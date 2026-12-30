@@ -10,7 +10,7 @@ const SITE_URL = "https://www.catapultfr.com";
 const SLUG = "2027-capital-campaign-goal-achievable";
 const IMG = `/blog/${SLUG}`;
 const HEADLINE = "Before You Launch: 5 Checks to Know If Your 2027 Capital Campaign Goal Is Achievable";
-const DESCRIPTION = "Anthony Alonso\u2019s five checks for a realistic 2027 capital campaign goal: actual need, lead prospects, tax-aware giving options, feasibility interviews and board readiness.";
+const DESCRIPTION = "Anthony Alonso’s five checks for a realistic 2027 capital campaign goal: actual need, lead prospects, feasibility interviews, and board readiness.";
 
 export const metadata = {
   title: { absolute: "2027 Capital Campaign Goal: 5 Readiness Checks | Catapult" },

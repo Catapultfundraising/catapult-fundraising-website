@@ -9,7 +9,7 @@ import { TestimonialQuote } from "@/components/testimonial-quote";
 const SITE_URL = "https://www.catapultfr.com";
 
 const DESCRIPTION =
-  "Nonprofit board development consulting: board assessment, research-led recruitment, give/get policy, orientation, and solicitation training that turn your board into a fundraising board.";
+  "Nonprofit board development: assessment, research-led recruitment, give/get policy, orientation, and solicitation training for a fundraising board.";
 
 export const metadata = {
   title: { absolute: "Nonprofit Board Development Consulting | Catapult" },
@@ -33,6 +33,12 @@ export const metadata = {
     description: DESCRIPTION,
     url: `${SITE_URL}/services/board-development`,
     images: [{ url: "/services/board-development/hero-board-meeting.jpg", width: 2000, height: 1125 }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Nonprofit Board Development Consulting | Catapult Fundraising",
+    description: DESCRIPTION,
+    images: ["/services/board-development/hero-board-meeting.jpg"],
   },
 };
 

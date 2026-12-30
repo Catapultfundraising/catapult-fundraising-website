@@ -2,6 +2,7 @@ import { PageHero } from "@/components/page-hero";
 import { CtaBand } from "@/components/cta-band";
 import { CaseStudyCard } from "@/components/case-study-card";
 import { CASE_STUDIES } from "@/lib/case-studies";
+import { socialTags } from "@/lib/seo";
 
 const SITE_URL = "https://www.catapultfr.com";
 
@@ -10,6 +11,11 @@ export const metadata = {
   description:
     "Documented results from Catapult Fundraising's capital campaign, calling program, and legacy giving engagements.",
   alternates: { canonical: "/insights/case-studies" },
+  ...socialTags({
+    title: "Nonprofit Campaign Case Studies | Catapult",
+    description: "Documented results from Catapult Fundraising's capital campaign, calling program, and legacy giving engagements.",
+    path: "/insights/case-studies",
+  }),
 };
 
 const jsonLd = {

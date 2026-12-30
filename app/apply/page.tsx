@@ -3,6 +3,7 @@ import { PageHero } from "@/components/page-hero";
 import { JobApplicationForm } from "@/components/job-application-form";
 import { Phone, Mail } from "lucide-react";
 import { FIRM_PHONE, FIRM_PHONE_HREF } from "@/lib/constants";
+import { socialTags } from "@/lib/seo";
 
 const RECRUITER_EMAIL = "recruiter@catapultfr.com";
 
@@ -11,6 +12,12 @@ export const metadata: Metadata = {
   description:
     "Join the Catapult Fundraising team. Submit your application and resume for open roles in capital campaign counsel, donor engagement, and client services.",
   alternates: { canonical: "/apply" },
+  ...socialTags({
+    title: "Careers: Join Our Fundraising Team",
+    description:
+      "Join the Catapult Fundraising team. Submit your application and resume for open roles in capital campaign counsel, donor engagement, and client services.",
+    path: "/apply",
+  }),
 };
 
 export default function ApplyPage() {

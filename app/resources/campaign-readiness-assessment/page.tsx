@@ -7,7 +7,7 @@ const SITE_URL = "https://www.catapultfr.com";
 
 const PAGE_TITLE = "Free Capital Campaign Readiness Assessment";
 const PAGE_DESCRIPTION =
-  "Grade your capital campaign readiness in seven areas, see the single biggest risk to your campaign, and get three next steps. Free assessment with a branded PDF report card.";
+  "Grade capital campaign readiness in seven areas, see the biggest risk to your campaign, and get three next steps. Free report card with a PDF.";
 const PAGE_URL = `${SITE_URL}/resources/campaign-readiness-assessment`;
 const OG_IMAGE = "https://galaxy-prod.tlcdn.com/gen/user_35qqBV71YqPhG02PJcVxttmFcLs/e656b128-f2e0-427e-a4c2-07e58fa6812e.png";
 
@@ -153,7 +153,7 @@ export default function CampaignReadinessAssessmentPage() {
               href="/services/feasibility-study"
               className="underline decoration-[rgb(var(--brass))]/40 decoration-2 underline-offset-4 hover:decoration-[rgb(var(--brass))]"
             >
-              feasibility study
+              capital campaign feasibility study
             </Link>{" "}
             does.
           </p>
@@ -202,7 +202,7 @@ export default function CampaignReadinessAssessmentPage() {
               },
               {
                 href: "/services/feasibility-study",
-                label: "How a feasibility study works",
+                label: "How a capital campaign feasibility study works",
               },
               {
                 href: "/blog/why-a-feasibility-study-matters-before-a-capital-campaign",

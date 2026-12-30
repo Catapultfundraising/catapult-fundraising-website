@@ -12,7 +12,7 @@ const HERO = "/blog/is-the-phonathon-dead/hero-caller.png";
 const HERO_ALT = "An experienced fundraising caller wearing a headset, smiling while reading a donor record on her monitor";
 
 export const metadata = {
-  title: { absolute: "Is the Phonathon Dead? What Works for Calling Programs | Catapult" },
+  title: { absolute: "Is the Phonathon Dead? Calling Programs | Catapult" },
   description: DESCRIPTION,
   keywords: ["phonathon", "is the phonathon dead", "university phonathon", "outsourced phonathon", "telefundraising", "phone fundraising", "fundraising call center", "annual fund calling program"],
   alternates: { canonical: `/blog/${SLUG}` },

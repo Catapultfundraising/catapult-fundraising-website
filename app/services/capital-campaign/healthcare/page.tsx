@@ -4,12 +4,13 @@ import { ServiceDetail } from "@/components/service-detail";
 import { CtaBand } from "@/components/cta-band";
 import { RelatedReading } from "@/components/related-reading";
 import { Users } from "lucide-react";
+import { socialTags } from "@/lib/seo";
 
 const SITE_URL = "https://www.catapultfr.com";
 
 export const metadata = {
-  "title": "Healthcare Capital Campaign Consulting",
-  "description": "How healthcare donors behave in a capital campaign: agreement on need does not mean confidence in the goal, awareness gaps among high-capacity donors, and where hospital money actually comes from.",
+  "title": { "absolute": "Healthcare Capital Campaigns | Catapult Fundraising" },
+  "description": "How healthcare donors behave in a capital campaign: agreement on need is not confidence in the goal, plus awareness gaps among high-capacity donors.",
   "keywords": [
     "healthcare capital campaign consultant",
     "hospital capital campaign",
@@ -28,7 +29,12 @@ export const metadata = {
   ],
   "alternates": {
     "canonical": "/services/capital-campaign/healthcare"
-  }
+  },
+  ...socialTags({
+    title: "Healthcare Capital Campaigns | Catapult Fundraising",
+    description: "How healthcare donors behave in a capital campaign: agreement on need is not confidence in the goal, plus awareness gaps among high-capacity donors.",
+    path: "/services/capital-campaign/healthcare",
+  }),
 };
 
 const SECTIONS = [

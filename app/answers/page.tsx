@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PageHero } from "@/components/page-hero";
 import { CtaBand } from "@/components/cta-band";
 import { PILLARS, answersByPillar } from "@/lib/answers";
+import { socialTags } from "@/lib/seo";
 
 const SITE_URL = "https://www.catapultfr.com";
 
@@ -14,8 +15,13 @@ const SITE_URL = "https://www.catapultfr.com";
 export const metadata = {
   title: "Fundraising Questions, Answered",
   description:
-    "Direct answers to the questions nonprofit leaders ask most about capital campaigns, major gifts, planned giving, annual fund calling, and fundraising strategy, grounded in Catapult Fundraising's own methodology and documented results.",
+    "Direct answers on capital campaigns, major gifts, planned giving, annual fund calling, and fundraising strategy from Catapult Fundraising.",
   alternates: { canonical: "/answers" },
+  ...socialTags({
+    title: "Fundraising Questions, Answered",
+    description: "Direct answers on capital campaigns, major gifts, planned giving, annual fund calling, and fundraising strategy from Catapult Fundraising.",
+    path: "/answers",
+  }),
 };
 
 const jsonLd = {

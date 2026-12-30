@@ -13,6 +13,7 @@ assert(page.includes('Mike Bird / Pexels') && page.includes('pexels.com/photo/cl
 assert.equal((page.match(/<Figure /g) || []).length, 6, 'one supporting graphic per section');
 for (const href of ['/services/feasibility-study','/services/capital-campaign','https://go.catapultfr.com/meetings/anthonya','/contact#contact-form']) assert(page.includes(`href="${href}"`), href);
 for (const name of ['hero.webp','sizzle-and-steak.webp','funding-routes.webp','two-openings.webp','show-the-gap.webp','same-promise.webp','listen-first.webp','social-card.png']) assert(fs.statSync(`public/blog/${slug}/${name}`).size > 10000, name);
-assert.equal(fs.readFileSync('app/sitemap.ts','utf8').split(`/blog/${slug}`).length - 1, 2);
+assert.ok(fs.readFileSync('app/sitemap.ts','utf8').includes(`/blog/${slug}`));
+assert.ok(fs.readFileSync('lib/public-routes.ts','utf8').includes('blogRoutes'));
 assert.equal(fs.readFileSync('lib/posts.ts','utf8').split(`"slug": "${slug}"`).length - 1, 1);
 console.log(`PASS: ${original.length} verbatim paragraphs/headings, byline, hero credit, 6 graphics, CTAs, index, sitemap`);

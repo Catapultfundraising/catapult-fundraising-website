@@ -4,12 +4,13 @@ import { ServiceDetail } from "@/components/service-detail";
 import { CtaBand } from "@/components/cta-band";
 import { RelatedReading } from "@/components/related-reading";
 import { Users } from "lucide-react";
+import { socialTags } from "@/lib/seo";
 
 const SITE_URL = "https://www.catapultfr.com";
 
 export const metadata = {
   "title": "Social Service Capital Campaigns",
-  "description": "How donors behave in social service capital campaigns: why the people you serve cannot fund you, how many gifts a goal actually takes, and where community-service money really comes from.",
+  "description": "How donors behave in social service campaigns: why those you serve cannot fund the goal, how many gifts it takes, and where the money comes from.",
   "keywords": [
     "social service capital campaign",
     "human services capital campaign",
@@ -28,7 +29,12 @@ export const metadata = {
   ],
   "alternates": {
     "canonical": "/services/capital-campaign/social-service"
-  }
+  },
+  ...socialTags({
+    title: "Social Service Capital Campaigns",
+    description: "How donors behave in social service campaigns: why those you serve cannot fund the goal, how many gifts it takes, and where the money comes from.",
+    path: "/services/capital-campaign/social-service",
+  }),
 };
 
 const SECTIONS = [

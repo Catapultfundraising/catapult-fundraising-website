@@ -18,7 +18,7 @@ assert(page.includes("$25,000"));
 assert(page.includes("$150,000"));
 assert(posts.includes(`"slug": "${slug}"`));
 assert(sitemap.includes(`"/blog/${slug}": "2026-10-30"`));
-assert(sitemap.includes(`    "/blog/${slug}",`));
+assert(fs.readFileSync("lib/public-routes.ts","utf8").includes("blogRoutes"));
 for (const image of [
   "hero-reception-v2", "purpose", "guest-list", "rsvp", "story",
   "seating", "corporate", "follow-up", "question", "social-cultivation-events-v2",

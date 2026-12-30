@@ -7,7 +7,7 @@ const SITE_URL = "https://www.catapultfr.com";
 
 const PAGE_TITLE = "Free Capital Campaign Gift Chart Calculator";
 const PAGE_DESCRIPTION =
-  "Enter your campaign goal and get a suggested gift chart and gift pyramid: how many gifts you need at each level, how many prospects to identify, and how much of the goal the top gifts carry.";
+  "Enter your campaign goal and get a suggested gift chart: gifts needed at each level, prospects to identify, and how much the top gifts carry.";
 const PAGE_URL = `${SITE_URL}/resources/gift-chart-calculator`;
 const OG_IMAGE = "https://galaxy-prod.tlcdn.com/gen/user_35qqBV71YqPhG02PJcVxttmFcLs/e656b128-f2e0-427e-a4c2-07e58fa6812e.png";
 

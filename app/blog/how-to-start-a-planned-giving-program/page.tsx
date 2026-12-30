@@ -7,7 +7,7 @@ import { ShareButtons } from "@/components/share-buttons";
 const SITE_URL = "https://www.catapultfr.com";
 const SLUG = "how-to-start-a-planned-giving-program";
 const TITLE = "How to Start a Planned Giving Program (Without Waiting for a Planned Giving Director)";
-const DESCRIPTION = "Anthony R. Alonso on how to start a planned giving or legacy giving program: who to ask first, how to keep the first conversation simple, and how to close and steward bequests.";
+const DESCRIPTION = "How to start a planned giving program: who to ask first, how to keep the first conversation simple, and how to close and steward bequests.";
 const HERO = "/blog/how-to-start-a-planned-giving-program/hero-planned-giving-call.png";
 const HERO_ALT = "A gray-haired planned giving professional on a phone call at a wooden desk with a notepad";
 

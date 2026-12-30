@@ -12,7 +12,7 @@ const DESCRIPTION = "Amy Wiles on the relationship history, proposed ask and cle
 const DATE = "2026-11-30";
 
 export const metadata = {
-  title: { absolute: "What to Put in a Campaign Solicitor’s Portfolio | Catapult Fundraising" },
+  title: { absolute: "Campaign Solicitor Portfolio | Catapult Fundraising" },
   description: "Amy Wiles on the relationship history, proposed ask and clear next steps every campaign solicitor needs before a donor conversation.",
   keywords: ["campaign solicitor portfolio", "capital campaign prospect assignments", "major gift solicitation", "donor conversation preparation"],
   alternates: { canonical: `/blog/${SLUG}` },

@@ -9,11 +9,12 @@ import { testimonialsFor } from "@/lib/testimonials";
 import { TestimonialQuote } from "@/components/testimonial-quote";
 import { ServiceProof, ServiceFaq } from "@/components/service-proof";
 import { WebinarCallout } from "@/components/webinar-callout";
+import { socialTags } from "@/lib/seo";
 
 const SITE_URL = "https://www.catapultfr.com";
 
 export const metadata = {
-  title: "Planned Giving Consulting & Legacy Call Programs",
+  title: { absolute: "Planned Giving & Legacy Call Programs | Catapult" },
   description:
     "Start, grow or reignite your planned giving program. Legacy Call finds and confirms bequests and other planned gifts from your most loyal donors.",
   keywords: [
@@ -42,6 +43,11 @@ export const metadata = {
     "national planned giving consultant",
   ],
   alternates: { canonical: "/services/planned-giving" },
+  ...socialTags({
+    title: "Planned Giving & Legacy Call Programs | Catapult",
+    description: "Start, grow or reignite your planned giving program. Legacy Call finds and confirms bequests and other planned gifts from your most loyal donors.",
+    path: "/services/planned-giving",
+  }),
 };
 
 const SECTIONS = [

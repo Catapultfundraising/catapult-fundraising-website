@@ -51,7 +51,7 @@ for (const { slug, heading, href, intent } of commissioningLinks) {
   assert.ok(section, heading);
   assert.equal(section.serviceLink?.href, href);
   assert.match(section.serviceLink?.lead ?? "", intent);
-  assert.match(section.serviceLink?.label ?? "", /(?:campaign consulting|feasibility study) service/);
+  assert.match(section.serviceLink?.label ?? "", /(?:campaign consulting service|capital campaign feasibility study)/);
   assert.ok((section.body?.length ?? 0) + (section.bullets?.length ?? 0) > 0);
   assert.equal(page.primaryService?.href, href);
   assert.equal(page.sections?.filter(item => item.serviceLink?.href === href).length, 1,
@@ -71,12 +71,14 @@ for (const { slug } of ANSWERS) {
   assert.ok(entry, `sitemap contains ${slug}`);
   assert.ok(entry.lastModified instanceof Date);
   assert.equal(entry.lastModified.toISOString().slice(0, 10),
-    ["is-my-nonprofit-ready-for-a-capital-campaign", "how-do-you-choose-a-capital-campaign-consulting-firm"].includes(slug) ? "2026-11-30" : changedSlugs.has(slug) ? "2026-11-10" : "2026-10-07", slug);
+    slug === "is-my-nonprofit-ready-for-a-capital-campaign" ? "2026-11-30"
+      : ["how-do-you-choose-a-capital-campaign-consulting-firm", "how-much-does-a-capital-campaign-consultant-cost", "what-is-a-capital-campaign-feasibility-study", "how-much-does-a-feasibility-study-cost", "biggest-capital-campaign-mistakes"].includes(slug) ? "2026-12-30"
+      : "2026-10-07", slug);
 }
 for (const [route, date] of [
-  ["/answers", "2026-08-29"],
-  ["/services/capital-campaign", "2026-11-30"],
-  ["/services/feasibility-study", "2026-11-30"],
+  ["/answers", "2026-12-30"],
+  ["/services/capital-campaign", "2026-12-30"],
+  ["/services/feasibility-study", "2026-12-30"],
 ]) {
   const entry = entries.find(item => item.url === `https://www.catapultfr.com${route}`);
   assert.ok(entry?.lastModified instanceof Date);
@@ -121,9 +123,9 @@ for (const [source, id] of [[feasibilitySource, "commission-study"], [campaignSo
 const costBlog = readFileSync("app/blog/how-much-does-a-capital-campaign-cost/page.tsx", "utf8");
 assert.ok(costBlog.indexOf("Catapult’s capital campaign consulting services") < costBlog.indexOf("What drives the fee"));
 assert.match(costBlog, /dateModified: "2026-11-30"/);
-for (const route of ["/resources/campaign-readiness-assessment", "/blog/how-much-does-a-capital-campaign-cost"]) {
+for (const [route, date] of [["/resources/campaign-readiness-assessment", "2026-12-30"], ["/blog/how-much-does-a-capital-campaign-cost", "2026-11-30"]] as const) {
   const entry = entries.find(item => item.url === `https://www.catapultfr.com${route}`);
   assert.ok(entry?.lastModified instanceof Date);
-  assert.equal(entry.lastModified.toISOString().slice(0, 10), "2026-11-30");
+  assert.equal(entry.lastModified.toISOString().slice(0, 10), date);
 }
 console.log("Nov 30 service intent and scoped dates: all assertions passed");

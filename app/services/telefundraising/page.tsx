@@ -7,11 +7,12 @@ import { PhoneCall } from "lucide-react";
 import { testimonialsFor } from "@/lib/testimonials";
 import { TestimonialQuote } from "@/components/testimonial-quote";
 import { ServiceProof, ServiceFaq } from "@/components/service-proof";
+import { socialTags } from "@/lib/seo";
 
 const SITE_URL = "https://www.catapultfr.com";
 
 export const metadata = {
-  title: "Telefundraising, Phonathon & Phone Fundraising",
+  title: { absolute: "Telefundraising & Phonathon Programs | Catapult" },
   description:
     "Telefundraising done the right way: experienced callers, personalized asks and pre-call letters that renew, upgrade and win back annual fund donors.",
   keywords: [
@@ -38,6 +39,11 @@ export const metadata = {
     "nationwide donor calling services",
   ],
   alternates: { canonical: "/services/telefundraising" },
+  ...socialTags({
+    title: "Telefundraising & Phonathon Programs | Catapult",
+    description: "Telefundraising done the right way: experienced callers, personalized asks and pre-call letters that renew, upgrade and win back annual fund donors.",
+    path: "/services/telefundraising",
+  }),
 };
 
 const SECTIONS = [

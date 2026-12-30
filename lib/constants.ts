@@ -69,6 +69,12 @@ export const FIRM_ADDRESS_LINES = [
   "Suite 202B",
   "Henderson, NV 89014",
 ];
+export const TOTOWA_ADDRESS_LINES = [
+  "999 Riverview Dr",
+  "Suite 252",
+  "Totowa, NJ 07512",
+];
+export const CORPUS_CHRISTI_LOCATION = "Corpus Christi, TX";
 
 // Where new website leads (contact form submissions) are routed.
 export const LEAD_EMAILS = ["anthonya@catapultfr.com", "jeffg@catapultfr.com"];

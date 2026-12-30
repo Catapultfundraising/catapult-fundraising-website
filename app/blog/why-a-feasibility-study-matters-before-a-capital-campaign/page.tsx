@@ -23,7 +23,7 @@ export const metadata = {
   // pushed this search-result title past the ~60-character truncation point.
   title: { absolute: "Why a Feasibility Study Comes Before the Campaign" },
   description:
-    "Jeff Grandy on why capital campaigns rarely fail because of a weak mission, and how a feasibility study tests the goal, the case, the leadership, and the prospect pipeline before the campaign goes public.",
+    "Why a feasibility study comes before a capital campaign: it tests the goal, the case, the leadership, and the prospect pipeline before you go public.",
   keywords: [
     "capital campaign feasibility study",
     "campaign readiness assessment",
@@ -144,7 +144,7 @@ export default function FeasibilityStudyPost() {
           </div>
         </div>
 
-        <p className="mt-6 text-lg leading-relaxed text-[rgb(var(--ink))]/75">If your board needs to test a goal before announcing it, review Catapult’s confidential interviews, written report and board presentation in our <Link href="/services/feasibility-study" className="font-semibold text-[rgb(var(--navy))] underline">feasibility study service</Link>.</p>
+        <p className="mt-6 text-lg leading-relaxed text-[rgb(var(--ink))]/75">If your board needs to test a goal before announcing it, review Catapult’s confidential interviews, written report and board presentation in our <Link href="/services/feasibility-study" className="font-semibold text-[rgb(var(--navy))] underline">capital campaign feasibility study</Link>.</p>
         <h2 className="mt-12 font-display text-3xl text-[rgb(var(--navy))] sm:text-[34px]">
           Setting a goal you can actually reach
         </h2>

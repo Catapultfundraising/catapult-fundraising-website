@@ -16,7 +16,7 @@ const DESCRIPTION =
 export const metadata = {
   title: { absolute: "Capital Campaign Lead Gift Prospects | Catapult" },
   description:
-    "No $1M prospects in your donor file? How to find capital campaign lead gift prospects, build a relationship-driven committee, and set a gift chart you can raise.",
+    "No $1M prospects in your donor file? Find capital campaign lead gifts, build a relationship-driven committee, and set a gift chart you can raise.",
   keywords: [
     "capital campaign lead gift prospects",
     "how to find major donors for a capital campaign",

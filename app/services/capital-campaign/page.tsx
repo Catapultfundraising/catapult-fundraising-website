@@ -8,13 +8,14 @@ import { ClipboardList } from "lucide-react";
 import { testimonialsFor } from "@/lib/testimonials";
 import { TestimonialQuote } from "@/components/testimonial-quote";
 import { CAMPAIGN_SECTOR_LINKS } from "@/lib/constants";
+import { socialTags } from "@/lib/seo";
 
 const SITE_URL = "https://www.catapultfr.com";
 
 export const metadata = {
-  title: { absolute: "Capital Campaign Consulting Firm & Consultants | Catapult" },
+  title: { absolute: "Capital Campaign Consultants | Catapult Fundraising" },
   description:
-    "Capital campaign consulting from feasibility study to final pledge: planning, quiet-phase major gift strategy, and public-phase calling from one national firm.",
+    "Capital campaign consultants who run the feasibility study, quiet-phase major gifts, and public-phase calling as one accountable team.",
   keywords: [
     "capital campaign consultant",
     "capital campaign consultants",
@@ -64,13 +65,12 @@ export const metadata = {
     "performing arts center capital campaign",
   ],
   alternates: { canonical: "/services/capital-campaign" },
-  openGraph: {
-    title: "Capital Campaign Consulting Firm & Consultants | Catapult",
+  ...socialTags({
+    title: "Capital Campaign Consultants | Catapult Fundraising",
     description:
-      "Capital campaign consulting from feasibility study to final pledge: planning, quiet-phase major gift strategy, and public-phase calling from one national firm.",
-    url: "/services/capital-campaign",
-    type: "website",
-  },
+      "Capital campaign consultants who run the feasibility study, quiet-phase major gifts, and public-phase calling as one accountable team.",
+    path: "/services/capital-campaign",
+  }),
 };
 
 const SECTIONS = [

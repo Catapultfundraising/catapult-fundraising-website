@@ -9,7 +9,7 @@ const SITE_URL = "https://www.catapultfr.com";
 const SLUG = "catapult-vs-fundraising-consultants";
 
 export const metadata = {
-  title: "Catapult Fundraising vs. Other Consultants",
+  title: { absolute: "Catapult vs. Other Consultants | Catapult" },
   description:
     "Most fundraising consultants plan a campaign or make the calls, rarely both. See how Catapult's one-firm, every-phase model compares.",
   keywords: [

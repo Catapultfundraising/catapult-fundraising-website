@@ -4,12 +4,13 @@ import { ServiceDetail } from "@/components/service-detail";
 import { CtaBand } from "@/components/cta-band";
 import { RelatedReading } from "@/components/related-reading";
 import { Users } from "lucide-react";
+import { socialTags } from "@/lib/seo";
 
 const SITE_URL = "https://www.catapultfr.com";
 
 export const metadata = {
   "title": "Church Capital Campaign Consulting",
-  "description": "How church donors behave in a capital campaign: the highest interview response rates of any sector, identity-driven giving, and why the goal usually needs money from outside the pews.",
+  "description": "How church donors behave in a capital campaign: high interview response, identity-driven giving, and why the goal often needs gifts beyond the pews.",
   "keywords": [
     "church capital campaign",
     "church capital campaign consultant",
@@ -28,7 +29,12 @@ export const metadata = {
   ],
   "alternates": {
     "canonical": "/services/capital-campaign/churches"
-  }
+  },
+  ...socialTags({
+    title: "Church Capital Campaign Consulting",
+    description: "How church donors behave in a capital campaign: high interview response, identity-driven giving, and why the goal often needs gifts beyond the pews.",
+    path: "/services/capital-campaign/churches",
+  }),
 };
 
 const SECTIONS = [

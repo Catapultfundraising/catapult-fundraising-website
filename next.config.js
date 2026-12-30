@@ -110,8 +110,65 @@ const nextConfig = {
       },
       {
         source: "/ourteam",
-        destination: "/about",
-        permanent: true,
+        destination: "/our-team",
+        statusCode: 301,
+      },
+      {
+        source: "/rfp",
+        destination: "/contact",
+        statusCode: 301,
+      },
+      {
+        source: "/campaignreadiness",
+        destination: "/resources/campaign-readiness-assessment",
+        statusCode: 301,
+      },
+      {
+        source: "/on-siteconsulting",
+        destination: "/services/telefundraising",
+        statusCode: 301,
+      },
+      {
+        source: "/healthcarecasestudy",
+        destination: "/insights/case-studies/legacy-call-new-jersey-hospital",
+        statusCode: 301,
+      },
+      {
+        source: "/highereducationcasestudy",
+        destination: "/insights/case-studies/legacy-call-northeast-university",
+        statusCode: 301,
+      },
+      {
+        source: "/onlinefundraisingevents",
+        destination: "/webinars",
+        statusCode: 301,
+      },
+      {
+        source: "/zoomforum",
+        destination: "/webinars",
+        statusCode: 301,
+      },
+      {
+        source: "/subscribe",
+        destination: "/contact",
+        statusCode: 301,
+      },
+      {
+        // Former client landing path. No dedicated case study is published,
+        // so the closest current page is the results overview.
+        source: "/jhacf",
+        destination: "/results",
+        statusCode: 301,
+      },
+      {
+        source: "/events/YouAreInvited",
+        destination: "/webinars",
+        statusCode: 301,
+      },
+      {
+        source: "/privacy-policy",
+        destination: "/data-privacy",
+        statusCode: 301,
       },
       {
         source: "/team",
