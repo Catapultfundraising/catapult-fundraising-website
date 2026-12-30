@@ -110,17 +110,27 @@ export const LOCATIONS: LocationPageData[] = [
     path: "/locations/new-jersey",
     title: "Capital Campaign Consultants New Jersey | Catapult",
     description:
-      "Capital campaign consultants in New Jersey, based in Totowa and serving NJ and the New York metro. Feasibility studies, major gifts, and planned giving.",
-    eyebrow: "Fundraising consultants New Jersey and the NY metro",
+      "Capital campaign consultants in New Jersey, based in Totowa and serving the Northeast Corridor. Feasibility studies, major gifts, and planned giving.",
+    eyebrow: "Fundraising consultants New Jersey and the Northeast Corridor",
     h1: "Capital campaign consultants in New Jersey",
     heroDescription:
-      "Catapult Fundraising’s New Jersey office is in Totowa, serving nonprofit boards in New Jersey and the New York metro with capital campaign counsel and donor engagement.",
+      "Catapult Fundraising’s New Jersey office is in Totowa, serving nonprofit boards in New Jersey and across the Northeast Corridor with capital campaign counsel and donor engagement.",
     intro: [
-      "Nonprofit boards searching for capital campaign consultants in New Jersey, or fundraising consultants who can also serve the New York metro, need a firm that will test the goal before anyone announces it. Catapult Fundraising was founded in 1996, has 30 years of work with nonprofits, and its leadership has more than 40 years of fundraising experience. Clients have raised more than $2 billion.",
-      "Our New Jersey office is at 999 Riverview Dr, Suite 252, Totowa, NJ 07512. From Totowa we serve organizations in New Jersey and the surrounding New York metro with capital campaigns, feasibility studies, major gifts, mid-level donor programs, planned giving, telefundraising, and board development. Catapult remains a national firm headquartered in Henderson, Nevada, so a New Jersey engagement uses the same campaign process as every other market.",
+      "Nonprofit boards searching for capital campaign consultants in New Jersey need a firm that will test the goal before anyone announces it. From the Totowa office, Catapult also serves organizations across the Northeast Corridor. Catapult Fundraising was founded in 1996, has 30 years of work with nonprofits, and its leadership has more than 40 years of fundraising experience. Clients have raised more than $2 billion.",
+      "Our New Jersey office is at 999 Riverview Dr, Suite 252, Totowa, NJ 07512. From Totowa we serve organizations in New Jersey and the Northeast Corridor with capital campaigns, feasibility studies, major gifts, mid-level donor programs, planned giving, telefundraising, and board development. Catapult remains a national firm headquartered in Henderson, Nevada, so a New Jersey engagement uses the same campaign process as every other market.",
       "A local campaign still has to answer local questions: whether the case resonates with the donors who will carry the goal, whether the board will give and ask, and whether the prospect list can support the gift chart. Those answers come from interviews and planning, not from a slogan about the region.",
     ],
-    areaServed: ["Totowa", "New Jersey", "New York metro"],
+    areaServed: [
+      "New Jersey",
+      "New York",
+      "Pennsylvania",
+      "Connecticut",
+      "Massachusetts",
+      "Maryland",
+      "Delaware",
+      "Rhode Island",
+      "Washington, DC",
+    ],
     officeName: "Catapult Fundraising New Jersey office",
     addressLines: ["999 Riverview Dr", "Suite 252", "Totowa, NJ 07512"],
     streetAddress: "999 Riverview Dr, Suite 252",
@@ -139,7 +149,7 @@ export const LOCATIONS: LocationPageData[] = [
       },
       {
         title: "Campaign counsel that already serves New Jersey boards",
-        body: "Catapult’s capital campaign process is the same in every market: a feasibility study, campaign planning, a quiet phase of major gifts, a staffed public phase, and stewardship. For New Jersey and New York metro organizations, that work is available from the Totowa office, with the firm’s published national results as the broader proof when a local capital campaign case study is not on the site.",
+        body: "Catapult’s capital campaign process is the same in every market: a feasibility study, campaign planning, a quiet phase of major gifts, a staffed public phase, and stewardship. For New Jersey and Northeast Corridor organizations, that work is available from the Totowa office, with the firm’s published national results as the broader proof when a local capital campaign case study is not on the site.",
         href: "/services/capital-campaign",
         label: "See how Catapult runs a capital campaign",
       },
@@ -151,9 +161,9 @@ export const LOCATIONS: LocationPageData[] = [
           "The New Jersey office is at 999 Riverview Dr, Suite 252, Totowa, NJ 07512. Catapult is headquartered in Henderson, Nevada, and also has an office in Corpus Christi, Texas.",
       },
       {
-        question: "Does the Totowa office serve the New York metro as well as New Jersey?",
+        question: "Does the Totowa office serve the Northeast Corridor as well as New Jersey?",
         answer:
-          "Yes. The Totowa office serves nonprofit organizations in New Jersey and the New York metro. Catapult also works with clients nationwide.",
+          "Yes. The Totowa office serves nonprofit organizations in New Jersey and across the Northeast Corridor, including New York, Pennsylvania, Connecticut, Massachusetts, Maryland, Delaware, Rhode Island, and Washington, DC. Catapult also works with clients nationwide.",
       },
       {
         question: "What services do New Jersey fundraising consultants at Catapult provide?",
