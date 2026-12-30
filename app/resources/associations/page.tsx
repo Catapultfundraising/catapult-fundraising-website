@@ -1,10 +1,28 @@
 import { PageHero } from "@/components/page-hero";
 
+const PAGE_TITLE = "Nonprofit Association Resources";
+const PAGE_DESCRIPTION =
+  "A working reference list of professional fundraising and nonprofit-sector associations, certifications, and publications.";
+const PAGE_URL = "https://www.catapultfr.com/resources/associations";
+const OG_IMAGE = "https://galaxy-prod.tlcdn.com/gen/user_35qqBV71YqPhG02PJcVxttmFcLs/e656b128-f2e0-427e-a4c2-07e58fa6812e.png";
+
 export const metadata = {
-  title: "Nonprofit Association Resources",
-  description:
-    "A working reference list of professional fundraising and nonprofit-sector associations, certifications, and publications.",
+  title: PAGE_TITLE,
+  description: PAGE_DESCRIPTION,
   robots: { index: false, follow: false },
+  openGraph: {
+    type: "website",
+    title: PAGE_TITLE,
+    description: PAGE_DESCRIPTION,
+    url: PAGE_URL,
+    images: [{ url: OG_IMAGE, width: 1200, height: 630, alt: "Catapult Fundraising" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: PAGE_TITLE,
+    description: PAGE_DESCRIPTION,
+    images: [OG_IMAGE],
+  },
 };
 
 interface AssociationLink {

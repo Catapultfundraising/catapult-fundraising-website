@@ -34,7 +34,7 @@ const HOME_FAQS = [
   {
     question: "How long has Catapult Fundraising been in business?",
     answer:
-      "Catapult Fundraising's leadership brings more than 30 years of combined fundraising and donor engagement experience to every client relationship, dating back to the first-ever service academy phone program in 1991. That decades-long track record informs the strategy behind every capital campaign, annual fund program, and legacy giving effort we run today.",
+      "Catapult Fundraising's leadership brings more than 40 years of fundraising and donor engagement experience to every client relationship, dating back to the first-ever service academy phone program in 1991. That decades-long track record informs the strategy behind every capital campaign, annual fund program, and legacy giving effort we run today.",
     link: { href: "/about", label: "Read our full story" },
   },
   {
@@ -108,10 +108,10 @@ export default function HomePage() {
             The nation&rsquo;s full-service fundraising consulting firm, built by fundraisers who&rsquo;ve done the work.
           </h2>
           <p className="mx-auto mt-6 max-w-3xl text-lg leading-relaxed text-[rgb(var(--ink))]/70">
-            For more than 30 years, Catapult Fundraising&rsquo;s leadership has partnered with
+            For 30 years, Catapult Fundraising has partnered with
             nonprofits nationwide, running capital campaigns, annual fund calling, mid-level
-            donor engagement, and legacy giving programs that have generated hundreds of
-            millions of dollars for our clients. Headquartered in Henderson, Nevada, with
+            donor engagement, and legacy giving programs that have helped our clients raise
+            more than $2 billion. Headquartered in Henderson, Nevada, with
             offices in New Jersey and Texas, Catapult is a national, full-service firm: the
             only team that plans a campaign and then staffs, calls, and manages every phase
             of it, rather than handing clients off between separate vendors.

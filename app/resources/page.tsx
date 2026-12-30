@@ -14,9 +14,17 @@ export const metadata = {
   description: PAGE_DESCRIPTION,
   alternates: { canonical: "/resources" },
   openGraph: {
+    type: "website",
     title: PAGE_TITLE,
     description: PAGE_DESCRIPTION,
     url: `${SITE_URL}/resources`,
+    images: [{ url: "https://galaxy-prod.tlcdn.com/gen/user_35qqBV71YqPhG02PJcVxttmFcLs/e656b128-f2e0-427e-a4c2-07e58fa6812e.png", width: 1200, height: 630, alt: "Catapult Fundraising" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: PAGE_TITLE,
+    description: PAGE_DESCRIPTION,
+    images: ["https://galaxy-prod.tlcdn.com/gen/user_35qqBV71YqPhG02PJcVxttmFcLs/e656b128-f2e0-427e-a4c2-07e58fa6812e.png"],
   },
 };
 

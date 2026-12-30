@@ -29,7 +29,7 @@ const ABOUT_FAQS = [
   {
     question: "Who is Catapult Fundraising?",
     answer:
-      "Catapult Fundraising is the nation's full-service fundraising consulting firm, built on more than 30 years of combined leadership experience in capital campaigns, annual fund calling, mid-level donor engagement, and legacy giving. We were founded to close a gap in the industry: firms that plan campaigns rarely execute the public phase, and calling firms rarely understand campaign strategy. Catapult does both, as one accountable team.",
+      "Catapult Fundraising is the nation's full-service fundraising consulting firm, built on more than 40 years of combined leadership experience in capital campaigns, annual fund calling, mid-level donor engagement, and legacy giving. We were founded to close a gap in the industry: firms that plan campaigns rarely execute the public phase, and calling firms rarely understand campaign strategy. Catapult does both, as one accountable team.",
     link: { href: "/our-team", label: "Meet the leadership team" },
   },
   {
@@ -106,7 +106,7 @@ const jsonLd = {
       url: `${SITE_URL}/about`,
       name: "About Catapult Fundraising | 30+ Years, National Full-Service Firm",
       description:
-        "Catapult Fundraising is the nation's full-service fundraising consulting firm, built on more than 30 years of capital campaign and donor engagement experience. Learn our story and how we work.",
+        "Catapult Fundraising is the nation's full-service fundraising consulting firm, built on 30 years of capital campaign and donor engagement experience. Learn our story and how we work.",
       isPartOf: { "@id": `${SITE_URL}/#organization` },
       about: { "@id": `${SITE_URL}/#organization` },
       breadcrumb: { "@id": `${SITE_URL}/about#breadcrumb` },
@@ -148,7 +148,7 @@ export default function AboutPage() {
             </h2>
             <div className="mt-6 space-y-6 text-lg leading-relaxed text-[rgb(var(--ink))]/75">
           <p>
-            Catapult Fundraising&rsquo;s leadership has spent more than 30 years in the
+            Catapult Fundraising&rsquo;s leadership has spent more than 40 years in the
             fundraising profession, dating back to 1991, when our founders ran the
             first-ever service academy phone program in the country. That early work
             evolved into a firm built on a simple conviction: nonprofits deserve one

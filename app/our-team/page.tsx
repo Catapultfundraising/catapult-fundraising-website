@@ -216,7 +216,7 @@ export default function OurTeamPage() {
       <PageHero
         eyebrowInHeading
         eyebrow="Our Fundraising Consultants"
-        title="The people behind more than 30 years of capital campaign and donor engagement results."
+        title="The people behind 30 years of capital campaign and donor engagement results."
         description="Catapult Fundraising's leadership and Engagement Officer teams bring decades of national campaign experience to every client, from feasibility study through the final pledge."
         backgroundImage="https://galaxy-prod.tlcdn.com/gen/user_35qqBV71YqPhG02PJcVxttmFcLs/6d87d722-c1cc-47ac-82d6-2675e8c2162e.jpeg"
       />
