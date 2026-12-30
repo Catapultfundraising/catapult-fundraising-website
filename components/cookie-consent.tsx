@@ -1,5 +1,7 @@
 "use client";
 
+import { usePathname } from "next/navigation";
+import { isLaunchPrivacyPath } from "@/lib/campaign-platform/preview-privacy";
 import { useEffect, useState } from "react";
 import Script from "next/script";
 import Link from "next/link";
@@ -17,6 +19,7 @@ const CONSENT_KEY = "catapult_cookie_consent";
 type ConsentValue = "accepted" | "necessary";
 
 export function CookieConsent() {
+  const pathname=usePathname();
   const [consent, setConsent] = useState<ConsentValue | null>(null);
   const [visible, setVisible] = useState(false);
 
@@ -38,6 +41,7 @@ export function CookieConsent() {
     setVisible(false);
   }
 
+  if(isLaunchPrivacyPath(pathname))return null;
   return (
     <>
       {consent === "accepted" && (

@@ -101,6 +101,26 @@ async function expectedCookieValue(passwordEnv: string, secretEnv: string): Prom
 }
 
 export async function middleware(req: NextRequest) {
+  // Quarantine is persistent routing policy, independent of expiring grants.
+  // While off, preserve the old marketing/private and static behavior exactly.
+  const { routingPolicy, classifyHost, INTERNAL, MARKER } = await import("./lib/campaign-platform/hosting-routing.cjs");
+  const policy = routingPolicy(), category = classifyHost(req.headers.get("host"), policy);
+  if (category === "deny") return new NextResponse(null, { status: 404, headers: { "cache-control": "no-store" } });
+  if (category === "campaign") {
+    if (req.nextUrl.pathname !== "/" || req.nextUrl.search || !["GET", "HEAD"].includes(req.method))
+      return new NextResponse(null, { status: 404, headers: { "cache-control": "no-store" } });
+    const headers = new Headers(req.headers);
+    headers.delete(MARKER);
+    headers.set(MARKER, "/");
+    const destination = req.nextUrl.clone(); destination.pathname = INTERNAL; destination.search = "";
+    return NextResponse.rewrite(destination, { request: { headers } });
+  }
+  if (req.nextUrl.pathname === INTERNAL)
+    return new NextResponse(null, { status: 404, headers: { "cache-control": "no-store" } });
+  // These paths were excluded from the original matcher. They remain untouched
+  // for ordinary/off app hosts, but are now denied on campaign/unknown hosts.
+  if (/^\/(?:_next\/static|_next\/image|favicon\.ico|apple-icon\.png|icon\.png)/.test(req.nextUrl.pathname))
+    return NextResponse.next();
   const { pathname } = req.nextUrl;
 
   // HubSpot's SEO crawl flagged several pages (homepage, /apply,
@@ -259,6 +279,6 @@ export const config = {
   matcher: [
     // Run on every page/route (except static assets & the Next internals)
     // so the HTTPS check above applies site-wide, not just on gated paths.
-    "/((?!_next/static|_next/image|favicon.ico|apple-icon.png|icon.png).*)",
+    "/:path*",
   ],
 };

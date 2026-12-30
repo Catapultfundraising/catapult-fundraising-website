@@ -6,25 +6,25 @@ import { FIRM_EMAIL, FIRM_PHONE } from "@/lib/constants";
 export const LOGO_URL =
   "https://galaxy-prod.tlcdn.com/gen/user_35qqBV71YqPhG02PJcVxttmFcLs/ffe08cd7-6dee-47f3-b390-61aecad692c2.png";
 export const LOGO_ASPECT = 9225 / 2342;
-let registered = false;
-export function registerBrandFonts() {
-  if (registered) return;
-  registered = true;
-  Font.register({
+const registered = new WeakSet<typeof Font>();
+export function registerBrandFonts(fontStore = Font) {
+  if (registered.has(fontStore)) return;
+  registered.add(fontStore);
+  fontStore.register({
     family: "Fraunces",
     fonts: [
       { src: "https://galaxy-prod.tlcdn.com/gen/user_35qqBV71YqPhG02PJcVxttmFcLs/cc2d6b8f-0c3e-4698-9c68-b5d415be1099.ttf", fontWeight: 700 },
       { src: "https://galaxy-prod.tlcdn.com/gen/user_35qqBV71YqPhG02PJcVxttmFcLs/db212b4c-d637-4eff-8bba-60ffe9621fc2.ttf", fontStyle: "italic" },
     ],
   });
-  Font.register({
+  fontStore.register({
     family: "Manrope",
     fonts: [
       { src: "https://galaxy-prod.tlcdn.com/gen/user_35qqBV71YqPhG02PJcVxttmFcLs/35abe087-db6f-4eaf-9cc4-71431c314986.ttf", fontWeight: 400 },
       { src: "https://galaxy-prod.tlcdn.com/gen/user_35qqBV71YqPhG02PJcVxttmFcLs/ff98cee2-dc89-4bf9-a134-1308b5b6cbce.ttf", fontWeight: 700 },
     ],
   });
-  Font.registerHyphenationCallback((w) => [w]);
+  fontStore.registerHyphenationCallback((w) => [w]);
 }
 
 export const NAVY = "#15212E";
@@ -55,19 +55,23 @@ export const bs = StyleSheet.create({
   footerTag: { fontSize: 7.5, fontFamily: "Fraunces", fontStyle: "italic", color: BRASS },
 });
 
-export function BrandHeader({ client }: { client: string }) {
+export interface ClientReportPresentation { logo?: string; primary: string; accent: string; attribution: string }
+export function BrandHeader({ client, presentation }: { client: string; presentation?: ClientReportPresentation }) {
   return (
     <View fixed>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Image src={LOGO_URL} style={bs.logo} />
-        <Text style={{ fontSize: 8, opacity: 0.6 }}>Prepared for {client} · Confidential</Text>
+        {presentation ? (presentation.logo ? <Image src={presentation.logo} style={{ width: 160, height: 36, objectFit: "contain", objectPosition: "left" }} /> : <Text style={[bs.title, { color: presentation.primary, maxWidth: "56%", fontSize: 14 }]}>{client}</Text>) : <Image src={LOGO_URL} style={bs.logo} />}
+        <Text style={{ fontSize: 8, opacity: 0.6, ...(presentation ? { maxWidth: "42%" } : {}) }}>Prepared for {client} · Confidential</Text>
       </View>
-      <View style={bs.rule} />
+      <View style={[bs.rule, ...(presentation ? [{ backgroundColor: presentation.accent }] : [])]} />
     </View>
   );
 }
 
-export function BrandFooter() {
+export function BrandFooter({ presentation }: { presentation?: ClientReportPresentation } = {}) {
+  if (presentation) return <View style={bs.footer} fixed>
+    <Text style={bs.footerText} render={({ pageNumber, totalPages }) => `${presentation.attribution}   |   Page ${pageNumber} of ${totalPages}`} />
+  </View>;
   return (
     <View style={bs.footer} fixed>
       <Text style={bs.footerText} render={({ pageNumber, totalPages }) => `catapultfr.com · ${FIRM_PHONE} · ${FIRM_EMAIL}   |   Page ${pageNumber} of ${totalPages}`} />

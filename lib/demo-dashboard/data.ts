@@ -13,7 +13,7 @@ export type DonorType = "Individual" | "Household" | "Foundation" | "Corporation
 export type Stage = "Identified" | "Qualified" | "Cultivation" | "Solicitation" | "Pledged" | "Stewardship" | "Declined";
 export const STAGES: readonly Stage[] = ["Identified", "Qualified", "Cultivation", "Solicitation", "Pledged", "Stewardship", "Declined"];
 
-export interface Gift { date: string; amount: number; kind: "Annual Fund" | "Gala" | "Event" | "Memorial" | "Capital" }
+export interface Gift { date: string; amount: number; kind: "Annual Fund" | "Gala" | "Event" | "Memorial" | "Capital" | "Prior giving" }
 export interface Payment { date: string; amount: number }
 export interface Pledge { amount: number; date: string; years: number; payments: Payment[] }
 export interface Note { id: string; cptid: number; date: string; kind: string; note: string; by: string; at: string; editedBy?: string; editedAt?: string }
@@ -26,11 +26,15 @@ export interface Donor {
   phone: string;
   stage: Stage;
   solicitor: string;
+  /** Secondary solicitor or connection (client dashboards track primary and secondary). */
+  solicitor2?: string;
   capacity: number;
   capacityLabel: string;
   rating: string;
   committee?: string;
   ask: number;
+  /** Launch-only: current explicitly reviewed additional ask. No effect on gift money. */
+  additionalAsk?: boolean;
   gifts: Gift[];
   pledge: Pledge | null;
   notes: Note[];
@@ -214,25 +218,29 @@ export const paid = (d: Donor) => (d.pledge ? sum(d.pledge.payments.map((p) => p
 export const outstanding = (d: Donor) => (d.pledge ? d.pledge.amount - paid(d) : 0);
 export const lastGift = (d: Donor) => d.gifts[d.gifts.length - 1]?.date ?? "";
 
-export function campaignTotals(donors: Donor[] = DEMO_DONORS) {
+export function campaignTotals(donors: Donor[] = DEMO_DONORS, goal: number = DEMO_GOAL) {
   const pledged = donors.filter((d) => d.pledge);
   const committed = sum(pledged.map((d) => d.pledge!.amount));
   const received = sum(pledged.map(paid));
   return {
-    goal: DEMO_GOAL,
+    goal,
     committed,
     received,
     outstanding: committed - received,
-    remaining: Math.max(0, DEMO_GOAL - committed),
-    pct: committed / DEMO_GOAL,
+    remaining: Math.max(0, goal - committed),
+    pct: committed / goal,
     commitments: pledged.length,
-    openAsks: sum(donors.filter((d) => !d.pledge && d.ask && d.stage !== "Declined").map((d) => d.ask)),
+    openAsks: sum(donors.filter(isOpenAsk).map((d) => d.ask)),
   };
 }
 
+export function isOpenAsk(d: Donor): boolean {
+  return (!d.pledge || d.additionalAsk === true) && d.ask > 0 && d.stage !== "Declined";
+}
 export function givingByYear(donors: Donor[] = DEMO_DONORS) {
   const m = new Map<number, { total: number; donors: Set<number> }>();
   for (const d of donors) for (const g of d.gifts) {
+    if (!g.date) continue;
     const y = +g.date.slice(0, 4);
     const e = m.get(y) ?? { total: 0, donors: new Set<number>() };
     e.total += g.amount; e.donors.add(d.cptid); m.set(y, e);

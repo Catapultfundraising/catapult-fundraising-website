@@ -1,3 +1,4 @@
+const { scopeRedirects } = require("./lib/campaign-platform/hosting-routing.cjs");
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -41,7 +42,7 @@ const nextConfig = {
     ];
   },
   async redirects() {
-    return [
+    return scopeRedirects([
       {
         source: "/resources/cga-webinar",
         destination: "/blog/charitable-gift-annuities-loyal-donors",
@@ -213,7 +214,7 @@ const nextConfig = {
         destination: "/blog/growing-your-legacy-society-why-arent-we-asking",
         permanent: true,
       },
-    ];
+    ]);
   },
 };
 
