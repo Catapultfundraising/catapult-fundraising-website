@@ -138,7 +138,7 @@ const FAQS = [
   {
     question: "What is the difference between a feasibility study and a campaign readiness assessment?",
     answer:
-      "A feasibility study looks outward: it tests donor interest, capacity, and the case for support with the people who would fund the campaign. A campaign readiness assessment looks inward at staffing, systems, data, and governance to confirm the organization can run the campaign the study recommends. Many organizations need both, and Catapult can run them together.",
+      "A feasibility study comes first. It tests donor interest, capacity, and the case for support with the people who would fund the campaign. After the study is delivered, the findings decide whether a campaign readiness phase is needed to close gaps the study found. The free Campaign Readiness Assessment is a quick self-check you can take anytime. It is not that readiness phase, and it does not replace the study.",
   },
   {
     question: "What do we get at the end of the study?",
@@ -148,7 +148,7 @@ const FAQS = [
   {
     question: "Do we have to run a campaign after the study?",
     answer:
-      "No. A study can and sometimes should conclude that the goal needs to change, that the launch should be delayed, or that readiness work comes first. That answer is worth far more before a public announcement than after one.",
+      "No. A study can and sometimes should conclude that the goal needs to change, that the launch should be delayed, or that a readiness phase should follow the study to close gaps it found. That answer is worth far more before a public announcement than after one.",
   },
 ];
 
@@ -226,7 +226,8 @@ export default function FeasibilityStudyPage() {
             four weeks of the final interview. Larger studies covering multiple markets can run
             closer to five months end to end. The study typically includes up to 60 interviews
             and ends in a written report, a recommended goal, gift chart scenarios, and a live
-            board presentation.
+            board presentation. After the report is delivered, the findings decide whether a
+            campaign readiness phase is needed before planning.
           </p>
         </div>
       </section>
@@ -322,7 +323,7 @@ export default function FeasibilityStudyPage() {
           <GiftChartCalloutCard
             note="Curious what your goal would take? Our calculator builds the gift chart and pyramid for any goal, and the study is what tells you whether your donors can fill it."
           />
-          <ReadinessCalloutCard note="Not sure whether it is time for a study? Our readiness report card grades seven areas in about three minutes, names your biggest risk, and tells you whether to test a goal now or build the base first." />
+          <ReadinessCalloutCard note="A quick self-check you can take anytime. The report card grades seven areas in about three minutes and names your biggest risk. It is not the readiness phase, and it does not replace a feasibility study." />
         </div>
       </section>
 

@@ -137,7 +137,7 @@ const FAQS = [
   {
     question: "What is a nonprofit capital campaign?",
     answer:
-      "A capital campaign is a structured, time-bound fundraising effort to raise a specific dollar goal, typically for a building project, endowment, or major program. Catapult runs campaigns through five phases: Feasibility Study, Campaign Planning, Quiet Phase, Campaign Connect (public phase), and stewardship.",
+      "A capital campaign is a structured, time-bound fundraising effort to raise a specific dollar goal, typically for a building project, endowment, or major program. The feasibility study comes first. If the study recommends it, a campaign readiness phase follows to close the gaps it found. Campaign Planning, the Quiet Phase, Campaign Connect (public phase), and stewardship come after that.",
   },
   {
     question: "How long does a capital campaign quiet phase take?",
@@ -147,7 +147,7 @@ const FAQS = [
   {
     question: "What happens during the Campaign Planning phase?",
     answer:
-      "Campaign Planning is the second phase of a Catapult capital campaign, typically lasting 3-6 months. It includes prospect data prioritization, drafting and finalizing campaign materials and collateral, and recruiting and training the Campaign Committee, among other preparation tasks, before the quiet phase begins.",
+      "Campaign Planning follows the feasibility study, or the readiness phase if the study recommends one. It typically lasts 3-6 months and includes prospect data prioritization, drafting and finalizing campaign materials and collateral, and recruiting and training the Campaign Committee, among other preparation tasks, before the quiet phase begins.",
   },
   {
     question: "What is the difference between a capital campaign and an annual fund?",
@@ -476,7 +476,7 @@ export default function CapitalCampaignPage() {
       <section className="bg-[rgb(var(--surface))] pb-6">
         <div className="mx-auto max-w-3xl px-6">
           <GiftChartCalloutCard />
-          <ReadinessCalloutCard note="Before you set a goal, grade yourself. Our readiness report card scores seven areas against the campaign you are considering and names the single biggest risk to it." />
+          <ReadinessCalloutCard note="A quick self-check you can take anytime. The report card scores seven areas against the campaign you are considering and names the single biggest risk to it. It is not the readiness phase, and it does not replace a feasibility study." />
         </div>
       </section>
 

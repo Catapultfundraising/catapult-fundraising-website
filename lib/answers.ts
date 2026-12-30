@@ -108,8 +108,9 @@ export const ANSWERS: Answer[] = [
       {
         heading: "The five phases at a glance",
         bullets: [
-          "Phase 1, Feasibility Study: confidential interviews with board members, staff, and top prospects to test the goal and the case before anything is announced.",
-          "Phase 2, Campaign Planning (3 to 6 months): prospect data, gift chart, campaign materials, and recruiting and training the Campaign Committee.",
+          "Phase 1, Feasibility Study: confidential interviews with board members, staff, and top prospects to test the goal and the case before anything is announced. The findings decide whether a readiness phase is needed.",
+          "Campaign readiness, only if the study recommends it: close the gaps the study found in the case, leadership, prospects, board, and related conditions.",
+          "Campaign Planning (3 to 6 months): prospect data, gift chart, campaign materials, and recruiting and training the Campaign Committee.",
           "Phase 3, Quiet Phase (24 to 36 months): leadership and major gifts from individuals, foundations, and corporations, sequenced from the top of the gift chart down.",
           "Phase 4, Campaign Connect, the public phase: reaching the broader constituency by phone to raise the remaining 10 to 20 percent and widen the donor base.",
           "Phase 5, Stewardship: pledge fulfillment, recognition, and keeping campaign donors engaged after the goal is reached.",
@@ -120,7 +121,7 @@ export const ANSWERS: Answer[] = [
         body: [
           "Most campaigns start well before anyone is asked for money. The first step is a clear project: what you are building or funding, what it will cost, and why it matters to the people you serve. A general need for more money is not a campaign case.",
           "Next, the board agrees to explore a campaign, not to launch one. That distinction matters, because the honest answer to whether the goal is realistic comes from the feasibility study, not from the board room. In the meantime, pull together your donor file, giving history, and a first list of people who could make leadership gifts.",
-          "Then commission the feasibility study. It is the point where the organization stops guessing and starts working from what its donors actually say. Our free Campaign Readiness Assessment is a quick way to see where you stand before that conversation.",
+          "Then commission the feasibility study. It is the point where the organization stops guessing and starts working from what its donors actually say. After the study is delivered, the findings decide whether a campaign readiness phase is needed to close gaps in the case, leadership, prospects, or board. The free Campaign Readiness Assessment is a quick self-check you can take anytime. It is not that readiness phase, and it does not replace the study.",
         ],
       },
       {
@@ -177,7 +178,7 @@ export const ANSWERS: Answer[] = [
   },
   {
     slug: "is-my-nonprofit-ready-for-a-capital-campaign",
-    lastModified: "2026-11-30",
+    lastModified: "2026-12-30",
     primaryService: {
       label: "Commission a capital campaign feasibility study",
       href: "/services/feasibility-study",
@@ -190,9 +191,9 @@ export const ANSWERS: Answer[] = [
     pillar: "Capital Campaigns",
     question: "How do I know if my nonprofit is ready for a capital campaign?",
     metaTitle: "Is my nonprofit ready for a capital campaign?",
-    metaDescription: "Review your board, case, donor prospects and staffing with a free readiness assessment, then test donor support through a confidential feasibility study.",
+    metaDescription: "A feasibility study comes first. Its findings decide whether a readiness phase is needed. The free readiness assessment is a self-check, not a substitute.",
     answer: [
-      "Start by reviewing your board’s commitment, case for support, donor prospects and capacity to manage a campaign. Catapult’s free campaign readiness assessment helps you review those foundations. A capital campaign feasibility study then tests donor support through confidential interviews with board members, staff and top prospects, giving your board evidence to set or adjust the goal and timing.",
+      "The feasibility study comes first. Catapult interviews board members, staff, and top prospects, and the findings decide whether a campaign readiness phase is needed to close gaps in the case, leadership, prospects, or board. The free campaign readiness assessment is a quick self-check you can take anytime. It does not replace the study.",
       "A few practical signals we look for: a board willing to give and ask first, a compelling and specific project (not just \"we need money\"), a donor file with at least a handful of prospects capable of leadership-level gifts, and organizational capacity to track pledges and steward donors for years, not months.",
       "If those pieces aren't yet in place, that's not a reason to abandon the goal, it's information that shapes a realistic timeline and often points to a Donor Engagement or Legacy Call program first, to build the donor base a campaign will eventually need.",
     ],
@@ -279,7 +280,7 @@ export const ANSWERS: Answer[] = [
     question: "How long does a capital campaign take?",
     metaDescription: "A full Catapult capital campaign typically spans several years across its phases: a feasibility study, then 3-6 months of Campaign Planning, then a Quiet",
     answer: [
-      "A full Catapult capital campaign typically spans several years across its phases: a feasibility study, then 3-6 months of Campaign Planning, then a Quiet Phase of 24-36 months to secure major gifts, followed by the public Campaign Connect phase to reach the broader donor base.",
+      "A full Catapult capital campaign typically spans several years across its phases: a feasibility study first, then a campaign readiness phase only if the study recommends it, then 3-6 months of Campaign Planning, then a Quiet Phase of 24-36 months to secure major gifts, followed by the public Campaign Connect phase to reach the broader donor base.",
       "The single biggest driver of timeline is the Quiet Phase, since major gift cultivation and solicitation can't be rushed without damaging the relationships the campaign depends on. Organizations that skip or compress this phase typically fall short of goal or burn out donor relationships they need for future campaigns.",
     ],
     related: [

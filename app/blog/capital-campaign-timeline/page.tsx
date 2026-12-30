@@ -13,7 +13,7 @@ const SLUG = "capital-campaign-timeline";
 const HERO_IMAGE = `/blog/${SLUG}/hero.jpg`;
 const HEADLINE = "Capital campaign timeline: a month-by-month planning guide";
 const DESCRIPTION =
-  "A practical capital campaign timeline covering readiness, the feasibility study, planning, the quiet phase, the public phase, and pledge fulfillment.";
+  "A practical capital campaign timeline: feasibility study first, then readiness only if the study recommends it, then planning, the quiet phase, and stewardship.";
 
 export const metadata = {
   title: { absolute: "Capital Campaign Timeline Planning Guide | Catapult" },
@@ -58,12 +58,12 @@ const FAQS = [
   {
     question: "How long does a capital campaign take?",
     answer:
-      "A full Catapult capital campaign typically spans several years: a feasibility study, then 3 to 6 months of campaign planning, then a quiet phase of 24 to 36 months, followed by the public phase and stewardship. The quiet phase is the biggest driver of the timeline.",
+      "A full Catapult capital campaign typically spans several years: a feasibility study first, then a campaign readiness phase only if the study recommends it, then 3 to 6 months of campaign planning, then a quiet phase of 24 to 36 months, followed by the public phase and stewardship. The quiet phase is the biggest driver of the timeline.",
   },
   {
     question: "What are the phases of a capital campaign?",
     answer:
-      "Catapult plans and runs a campaign in five phases: the feasibility study, campaign planning, the quiet phase, the public phase, and stewardship, which includes pledge fulfillment. Readiness work happens before the study, when the board agrees to explore a campaign rather than launch one.",
+      "The feasibility study comes first. After the study is delivered, its findings decide whether a campaign readiness phase is needed to close gaps in the case, leadership, prospects, or board. Campaign planning, the quiet phase, the public phase, and stewardship, including pledge fulfillment, follow. The free Campaign Readiness Assessment is a quick self-check you can take anytime. It is not the readiness phase, and it does not replace the feasibility study.",
   },
   {
     question: "How long is the quiet phase of a capital campaign?",
@@ -137,8 +137,8 @@ function Checklist({ items }: { items: string[] }) {
 }
 
 const PHASE_ROWS = [
-  ["Readiness", "Before the study", "Board agrees to explore a campaign, not launch one. Gather the donor file, project cost, and a first leadership-gift list."],
-  ["Feasibility study", "About 3 months of interviews, then 4 weeks to the report. Larger multi-market studies can run closer to 5 months.", "Confidential interviews test the case, leadership, and prospect capacity. The report confirms or corrects the goal."],
+  ["Feasibility study", "About 3 months of interviews, then 4 weeks to the report. Larger multi-market studies can run closer to 5 months.", "Confidential interviews test the case, leadership, and prospect capacity. The report confirms or corrects the goal and decides whether a readiness phase is needed."],
+  ["Campaign readiness", "Only if the study recommends it", "Close the gaps the study found in the case, leadership, prospects, board, or other conditions the campaign depends on."],
   ["Campaign planning", "3 to 6 months", "Research and assign prospects, build the gift chart, finish materials, and recruit and train the Campaign Committee."],
   ["Quiet phase", "24 to 36 months", "Board gifts first, then leadership and major gifts from the top of the chart down. Aim for 70 to 80 percent or more committed before going public."],
   ["Public phase", "After the quiet-phase threshold", "Announce and reach the wider constituency. This phase raises the remaining 10 to 20 percent of the goal and widens the donor base."],
@@ -146,10 +146,10 @@ const PHASE_ROWS = [
 ];
 
 const MONTH_ROWS = [
-  ["Months 1–2", "Readiness", "Define the project and cost. Pull giving history. Take the Campaign Readiness Assessment. Ask the board to explore, not announce."],
-  ["Months 2–5", "Feasibility study", "Approve the interview list and materials. Complete confidential interviews. No solicitation during the study."],
-  ["Month 5 or 6", "Study report", "Receive the written report and board presentation. Decide whether to launch, revise the goal, phase the project, or prepare further."],
-  ["Months 6–12", "Campaign planning", "Build the gift chart from named prospects. Finish the case and materials. Recruit and train the chair and committee. Secure board commitments."],
+  ["Months 1–4", "Feasibility study", "Approve the interview list and materials. Complete confidential interviews. No solicitation during the study. Interviews generally take about three months, and the report follows within four weeks."],
+  ["After the report", "Study findings", "Receive the written report and board presentation. The findings decide whether a readiness phase is needed, or whether the organization can move to planning, revise the goal, or phase the project."],
+  ["Only if recommended", "Campaign readiness", "Close the gaps the study found: case, leadership, prospects, board, and the other conditions the study named. This phase is not automatic."],
+  ["Then 3–6 months", "Campaign planning", "Build the gift chart from named prospects. Finish the case and materials. Recruit and train the chair and committee. Secure board commitments."],
   ["Year 2 onward", "Quiet phase", "Solicit from the top of the chart down. Track committed, asked, and outstanding gifts. Do not go public to manufacture momentum."],
   ["After 70–80%+", "Public phase", "Announce only when the chair and steering committee confirm the threshold and operational readiness. Staff the public-phase calling program."],
   ["After the goal is pledged", "Stewardship", "Collect multi-year pledges, recognize donors, and keep campaign donors in the annual fund. A pledged goal is not cash in hand."],
@@ -192,8 +192,9 @@ export default function CapitalCampaignTimelinePost() {
           room in each phase for the conversations that cannot be rushed.
         </P>
         <P>
-          Catapult plans and runs a campaign in five phases: the feasibility study, campaign planning,
-          the quiet phase, the public phase, and stewardship. Readiness sits in front of that sequence.
+          The feasibility study comes first. After the study is delivered, its findings decide whether
+          a campaign readiness phase is needed at all. If it is, that phase closes the gaps the study
+          found. Campaign planning, the quiet phase, the public phase, and stewardship follow.
           If you want the short version of how those phases work, start with{" "}
           <Link href="/answers/how-do-you-plan-and-conduct-a-capital-campaign" className="font-semibold text-[rgb(var(--navy))] underline decoration-[rgb(var(--brass))]/60 underline-offset-4">
             how to plan and conduct a capital campaign
@@ -268,39 +269,6 @@ export default function CapitalCampaignTimelinePost() {
           </table>
         </div>
 
-        <H2>Readiness: the months before anyone is asked</H2>
-        <P>
-          Most campaigns start well before a gift is requested. The first job is a clear project: what
-          you are building or funding, what it will cost, and why it matters now. A general need for
-          more money is not a campaign case. The board then agrees to explore a campaign, not to launch
-          one. That distinction matters, because the honest answer to whether the goal is realistic
-          comes from the feasibility study, not from the board room.
-        </P>
-        <P>
-          This is also the moment to look at readiness without pretending a self-assessment is a study.
-          Our free{" "}
-          <Link href="/resources/campaign-readiness-assessment" className="font-semibold text-[rgb(var(--navy))] underline decoration-[rgb(var(--brass))]/60 underline-offset-4">
-            Campaign Readiness Assessment
-          </Link>{" "}
-          grades the foundations your team already knows: board commitment, the case, prospects, and
-          capacity to manage pledges. It does not interview donors. If those foundations are thin, that
-          is information. It may mean a donor engagement or legacy program comes first, so the campaign
-          later has a base to work from. See{" "}
-          <Link href="/answers/is-my-nonprofit-ready-for-a-capital-campaign" className="font-semibold text-[rgb(var(--navy))] underline decoration-[rgb(var(--brass))]/60 underline-offset-4">
-            how to tell whether a nonprofit is ready
-          </Link>
-          .
-        </P>
-        <Checklist
-          items={[
-            "Write the project in a few sentences: what it is, what it costs, and why it has to happen now.",
-            "Separate the immediate need from the longer wish list.",
-            "Pull the donor file, giving history, and a first list of people who could make leadership gifts.",
-            "Ask the board to authorize exploration and a feasibility study, not a public goal.",
-            "Complete the Campaign Readiness Assessment and name the biggest gap it surfaces.",
-          ]}
-        />
-
         <H2>Phase 1: the feasibility study</H2>
         <P>
           A{" "}
@@ -336,10 +304,41 @@ export default function CapitalCampaignTimelinePost() {
             "Keep solicitation out of the study. The interview is for candor, not a gift.",
             "Present findings live to the board, including a recommended goal and gift-chart scenarios.",
             "Decide launch, revise, phase, or prepare further before any public date is set.",
+            "Use the findings to decide whether a campaign readiness phase is needed. Do not assume it is.",
           ]}
         />
 
-        <H2>Phase 2: campaign planning, 3 to 6 months</H2>
+        <H2>Campaign readiness, only if the study recommends it</H2>
+        <P>
+          Readiness is not a step before the feasibility study, and it is not a fixed phase that every
+          campaign runs. The study comes first. After the report is delivered, the findings decide
+          whether a readiness phase is needed. If the study finds gaps in the case, leadership,
+          prospects, board, or the other conditions the campaign depends on, a readiness phase closes
+          those gaps before campaign planning. If the study does not recommend that work, the campaign
+          moves on without it.
+        </P>
+        <P>
+          The free online{" "}
+          <Link href="/resources/campaign-readiness-assessment" className="font-semibold text-[rgb(var(--navy))] underline decoration-[rgb(var(--brass))]/60 underline-offset-4">
+            Campaign Readiness Assessment
+          </Link>{" "}
+          is a quick self-check you can take anytime. It grades what your team already knows. It is
+          not the readiness phase, and it does not replace the feasibility study. See{" "}
+          <Link href="/answers/is-my-nonprofit-ready-for-a-capital-campaign" className="font-semibold text-[rgb(var(--navy))] underline decoration-[rgb(var(--brass))]/60 underline-offset-4">
+            how to tell whether a nonprofit is ready
+          </Link>
+          .
+        </P>
+        <Checklist
+          items={[
+            "Wait for the study report before deciding whether a readiness phase is needed.",
+            "If the study recommends readiness work, close the gaps it named: case, leadership, prospects, and board.",
+            "Do not treat the free Campaign Readiness Assessment as that phase, or as a substitute for the study.",
+            "Move to campaign planning only after the study, and after any readiness work the study recommended.",
+          ]}
+        />
+
+        <H2>Campaign planning, 3 to 6 months</H2>
         <P>
           Planning turns the study into a blueprint over a focused 3 to 6 month runway. Prospects are
           researched, rated, and assigned. The gift chart is built against named prospects rather than
@@ -492,15 +491,14 @@ export default function CapitalCampaignTimelinePost() {
           <Link href="/webinars" className="font-semibold text-[rgb(var(--navy))] underline decoration-[rgb(var(--brass))]/60 underline-offset-4">
             Before You Launch: Is Your Capital Campaign Goal Achievable?
           </Link>
-          . The 2027 webinars are free, and each is CFRE-approved for 1 point. Before that session, take
-          the{" "}
+          . The 2027 webinars are free, and each is CFRE-approved for 1 point. The free{" "}
           <Link href="/resources/campaign-readiness-assessment" className="font-semibold text-[rgb(var(--navy))] underline decoration-[rgb(var(--brass))]/60 underline-offset-4">
             Campaign Readiness Assessment
           </Link>{" "}
-          so you can see where your organization stands.
+          is a quick self-check you can take anytime. It does not replace the feasibility study.
         </P>
 
-        <ReadinessCalloutCard note="Before you set a campaign calendar, grade readiness. The report card scores seven areas and names the biggest risk to the campaign you are considering." />
+        <ReadinessCalloutCard note="A quick self-check you can take anytime. The report card scores seven areas and names the biggest risk to the campaign you are considering. It is not the readiness phase, and it does not replace a feasibility study." />
         <GiftChartCalloutCard />
 
         <H2>Questions about the capital campaign timeline</H2>
