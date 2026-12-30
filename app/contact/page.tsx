@@ -2,6 +2,8 @@ import { PageHero } from "@/components/page-hero";
 import { ContactForm } from "@/components/contact-form";
 import { Phone, Mail, MapPin, CalendarCheck, ArrowRight } from "lucide-react";
 import { socialTags } from "@/lib/seo";
+import { LOCATION_LINKS } from "@/lib/locations";
+import Link from "next/link";
 import {
   FIRM_PHONE,
   FIRM_PHONE_HREF,
@@ -154,6 +156,18 @@ export default function ContactPage() {
                 <p className="mt-4 font-display text-lg text-[rgb(var(--navy))]">
                   {CORPUS_CHRISTI_LOCATION}
                 </p>
+                <ul className="mt-5 space-y-2 text-sm">
+                  {LOCATION_LINKS.map((location) => (
+                    <li key={location.href}>
+                      <Link
+                        href={location.href}
+                        className="font-semibold text-[rgb(var(--navy))] underline decoration-[rgb(var(--brass))]/60 underline-offset-4 hover:text-[rgb(var(--brass))]"
+                      >
+                        {location.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
               </div>
             </div>
           </div>

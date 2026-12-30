@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Phone, Mail, MapPin } from "lucide-react";
 import { FIRM_PHONE, FIRM_PHONE_HREF, FIRM_EMAIL, FIRM_ADDRESS_LINES, CLIENT_PORTAL_LINK } from "@/lib/constants";
+import { LOCATION_LINKS } from "@/lib/locations";
 
 export function SiteFooter() {
   return (
@@ -121,7 +122,15 @@ export function SiteFooter() {
             <li><Link href="/sms-terms" className="hover:text-[rgb(var(--paper))]">SMS Terms</Link></li>
           </ul>
           <p className="text-xs text-[rgb(var(--paper))]/50">
-            Offices in: Nevada &middot; New Jersey &middot; Texas
+            Offices in:{" "}
+            {LOCATION_LINKS.map((location, index) => (
+              <span key={location.href}>
+                {index > 0 ? " · " : null}
+                <Link href={location.href} className="hover:text-[rgb(var(--paper))]">
+                  {location.label}
+                </Link>
+              </span>
+            ))}
           </p>
         </div>
       </div>

@@ -29,6 +29,9 @@ Catapult serves faith-based organizations, higher education institutions, health
 - [Our Team](${SITE_URL}/our-team): Leadership and Engagement Officer bios.
 - [Results & Case Studies](${SITE_URL}/results): Representative outcomes across capital campaigns, annual fund, donor engagement, and legacy giving. Clients have raised more than $2 billion.
 - [Contact](${SITE_URL}/contact): ${FIRM_PHONE}, ${FIRM_EMAIL}. Headquarters: ${FIRM_ADDRESS}.
+- [Las Vegas and Henderson, NV](${SITE_URL}/locations/las-vegas-henderson-nv): Capital campaign consultants at the Henderson headquarters, serving the Las Vegas Valley.
+- [New Jersey](${SITE_URL}/locations/new-jersey): Capital campaign consultants from the Totowa office, serving New Jersey and the Northeast Corridor.
+- [Corpus Christi and South Texas](${SITE_URL}/locations/corpus-christi-south-texas): Capital campaign consultants from the Corpus Christi office, serving South Texas.
 - [Careers](${SITE_URL}/apply): Open roles and the job application.
 
 ## Services
@@ -51,6 +54,7 @@ Catapult serves faith-based organizations, higher education institutions, health
 
 - [All Insights](${SITE_URL}/insights): Articles and case studies on capital campaigns and donor engagement.
 - [Articles](${SITE_URL}/blog): Long-form guidance on fundraising strategy, gift charts, donor loyalty, and solicitation best practices.
+- [Capital campaign timeline](${SITE_URL}/blog/capital-campaign-timeline): A month-by-month planning guide to capital campaign phases, from readiness and the feasibility study through the quiet phase, public phase, and stewardship.
 - [Case Studies](${SITE_URL}/insights/case-studies): Client program results by sector.
 ${caseStudyLines}
 - [2027 Webinars](${SITE_URL}/webinars): ${webinarCount} free webinars in 2027, each CFRE-approved for 1 point.
