@@ -102,7 +102,7 @@ export const ANSWER_DEPTH: Record<string, Depth> = {
     ],
     related: [
       TOOLS.ready,
-      { label: "Capital campaign timeline", href: "/blog/capital-campaign-timeline" },
+      { label: "Capital campaign timeline", href: "/guides/capital-campaign-timeline" },
       { label: "How to plan and conduct a capital campaign", href: "/answers/how-do-you-plan-and-conduct-a-capital-campaign" },
     ],
   },
@@ -160,7 +160,7 @@ export const ANSWER_DEPTH: Record<string, Depth> = {
       { question: "When does the timeline start?", answer: "It starts with the feasibility study, not with a public kickoff. Interviews generally take about three months, and the report follows within four weeks." },
     ],
     related: [
-      { label: "Capital campaign timeline guide", href: "/blog/capital-campaign-timeline" },
+      { label: "Capital campaign timeline guide", href: "/guides/capital-campaign-timeline" },
       TOOLS.gift,
       TOOLS.ready,
     ],
@@ -540,7 +540,7 @@ export const ANSWER_DEPTH: Record<string, Depth> = {
     ],
     related: [
       TOOLS.ready,
-      { label: "Capital campaign timeline", href: "/blog/capital-campaign-timeline" },
+      { label: "Capital campaign timeline", href: "/guides/capital-campaign-timeline" },
       { label: "Is my nonprofit ready?", href: "/answers/is-my-nonprofit-ready-for-a-capital-campaign" },
     ],
   },
@@ -628,7 +628,7 @@ export const ANSWER_DEPTH: Record<string, Depth> = {
     related: [
       TOOLS.ready,
       TOOLS.gift,
-      { label: "Capital campaign timeline", href: "/blog/capital-campaign-timeline" },
+      { label: "Capital campaign timeline", href: "/guides/capital-campaign-timeline" },
     ],
   },
   "how-do-you-reactivate-lapsed-donors": {

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { isPostPublished, postPublishInstant } from "../lib/post-publish";
 import { latestPosts, publishedPost, publishedPosts } from "../lib/posts";
-import { blogRoutes } from "../lib/public-routes";
+import { publishedGuide } from "../lib/guides";
+import { blogRoutes, guideRoutes } from "../lib/public-routes";
 
 const CASE = "capital-campaign-case-for-support";
 const BUDGET = "capital-campaign-budget";
@@ -26,28 +27,35 @@ assert.equal(isPostPublished("2027-02-10", budgetLive), true);
 
 assert.equal(publishedPost(CASE, beforeBoth), undefined);
 assert.equal(publishedPost(BUDGET, beforeBoth), undefined);
-assert.ok(publishedPost(TIMELINE, beforeBoth));
-assert.ok(publishedPost(CASE, caseLive));
-assert.equal(publishedPost(BUDGET, caseLive), undefined);
-assert.ok(publishedPost(BUDGET, budgetLive));
+assert.equal(publishedGuide(CASE, beforeBoth), undefined);
+assert.equal(publishedGuide(BUDGET, beforeBoth), undefined);
+assert.ok(publishedGuide(TIMELINE, beforeBoth));
+assert.ok(publishedGuide(CASE, caseLive));
+assert.equal(publishedGuide(BUDGET, caseLive), undefined);
+assert.ok(publishedGuide(BUDGET, budgetLive));
 
 const hidden = latestPosts(undefined, beforeBoth).map((post) => post.slug);
 assert.equal(hidden.includes(CASE), false);
 assert.equal(hidden.includes(BUDGET), false);
-assert.equal(hidden.includes(TIMELINE), true);
+assert.equal(hidden.includes(TIMELINE), false);
 
 const afterCase = publishedPosts(caseLive).map((post) => post.slug);
-assert.equal(afterCase.includes(CASE), true);
+assert.equal(afterCase.includes(CASE), false);
 assert.equal(afterCase.includes(BUDGET), false);
 
 const routesBefore = blogRoutes(beforeBoth);
 assert.equal(routesBefore.includes(`/blog/${CASE}`), false);
 assert.equal(routesBefore.includes(`/blog/${BUDGET}`), false);
-assert.equal(routesBefore.includes(`/blog/${TIMELINE}`), true);
+assert.equal(routesBefore.includes(`/blog/${TIMELINE}`), false);
 assert.equal(routesBefore.includes("/blog/catapult-vs-fundraising-consultants"), false);
 
-const routesAfter = blogRoutes(budgetLive);
-assert.equal(routesAfter.includes(`/blog/${CASE}`), true);
-assert.equal(routesAfter.includes(`/blog/${BUDGET}`), true);
+const guidesBefore = guideRoutes(beforeBoth);
+assert.equal(guidesBefore.includes(`/guides/${CASE}`), false);
+assert.equal(guidesBefore.includes(`/guides/${BUDGET}`), false);
+assert.equal(guidesBefore.includes(`/guides/${TIMELINE}`), true);
+
+const guidesAfter = guideRoutes(budgetLive);
+assert.equal(guidesAfter.includes(`/guides/${CASE}`), true);
+assert.equal(guidesAfter.includes(`/guides/${BUDGET}`), true);
 
 console.log("PASS: future posts stay hidden, and each guide appears at midnight Pacific on its date");

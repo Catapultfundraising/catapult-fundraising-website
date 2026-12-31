@@ -178,7 +178,7 @@ export const ANSWERS: Answer[] = [
       { label: "Free Campaign Readiness Assessment", href: "/resources/campaign-readiness-assessment" },
       { label: "Free Gift Chart Calculator", href: "/resources/gift-chart-calculator" },
       { label: "Planning a Capital Campaign Gift Chart & Quiet Phase", href: "/blog/planning-a-capital-campaign-gift-chart-quiet-phase" },
-      { label: "Capital Campaign Timeline: Month-by-Month Planning Guide", href: "/blog/capital-campaign-timeline" },
+      { label: "Capital Campaign Timeline: Month-by-Month Planning Guide", href: "/guides/capital-campaign-timeline" },
     ],
   },
   {
@@ -295,7 +295,7 @@ export const ANSWERS: Answer[] = [
     related: [
       { label: "Capital Campaign Consulting", href: "/services/capital-campaign" },
       { label: "How Much Does a Capital Campaign Cost?", href: "/blog/how-much-does-a-capital-campaign-cost" },
-      { label: "Capital Campaign Timeline: Month-by-Month Planning Guide", href: "/blog/capital-campaign-timeline" },
+      { label: "Capital Campaign Timeline: Month-by-Month Planning Guide", href: "/guides/capital-campaign-timeline" },
     ],
   },
   {
@@ -703,7 +703,7 @@ export const ANSWERS: Answer[] = [
       { label: "Capital Campaigns for Churches and Faith Communities", href: "/services/capital-campaign/churches" },
       { label: "Planning a Capital Campaign Gift Chart & Quiet Phase", href: "/blog/planning-a-capital-campaign-gift-chart-quiet-phase" },
       { label: "Capital Campaign Consulting", href: "/services/capital-campaign" },
-      { label: "Capital Campaign Timeline: Month-by-Month Planning Guide", href: "/blog/capital-campaign-timeline" },
+      { label: "Capital Campaign Timeline: Month-by-Month Planning Guide", href: "/guides/capital-campaign-timeline" },
     ],
   },
   {

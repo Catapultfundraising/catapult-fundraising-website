@@ -125,6 +125,22 @@ export default function BlogIndexPage() {
         </div>
       </section>
 
+      <section className="border-t border-[rgb(var(--line))] bg-white py-12">
+        <div className="mx-auto max-w-5xl px-6 lg:px-10">
+          <h2 className="font-display text-3xl text-[rgb(var(--navy))]">Campaign Guides</h2>
+          <p className="mt-4 max-w-3xl text-lg leading-relaxed text-[rgb(var(--ink))]/70">
+            The monthly capital campaign guides now live in their own section.
+          </p>
+          <Link
+            href="/guides"
+            className="mt-6 inline-flex items-center gap-2 font-semibold text-[rgb(var(--navy))] underline decoration-[rgb(var(--brass))]/60 underline-offset-8 hover:text-[rgb(var(--brass))]"
+          >
+            Read the Campaign Guides
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+      </section>
+
       <section className="border-t border-[rgb(var(--line))] bg-[rgb(var(--paper))] py-12">
         <div className="mx-auto max-w-5xl px-6 lg:px-10">
           <h2 className="font-display text-3xl text-[rgb(var(--navy))]">

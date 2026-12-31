@@ -1,6 +1,6 @@
 # Blog article template
 
-The reference layout is `/blog/capital-campaign-timeline` as published on main. New long-form guides should use the shared pieces in `components/blog-article.tsx` so the header, share row, byline, floated hero, body type, pull quotes, figures, related reading, conversation aside, and `CtaBand` stay consistent.
+The reference layout is `/guides/capital-campaign-timeline`. New monthly campaign guides belong under `/guides` and should use the shared pieces in `components/blog-article.tsx` so the header, share row, byline, floated hero, body type, pull quotes, figures, related reading, conversation aside, and `CtaBand` stay consistent. See `docs/guides.md` for how to add the next guide. Blog articles stay under `/blog`.
 
 ## Visual rules
 
@@ -75,4 +75,4 @@ Keep the title tag at 60 characters or fewer and the meta description at 155 or 
 
 ## Dates
 
-`lib/posts.ts` sorts by date and does not hide future dates. If a later change starts hiding future-dated posts, publish with the current date and note the original intended date in the pull request.
+Campaign guides are registered in `lib/guides.ts`, not `lib/posts.ts`. A guide with a future date stays hidden until 12:00 AM Pacific on that date. See `docs/guides.md`.

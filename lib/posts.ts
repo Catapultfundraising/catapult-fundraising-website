@@ -22,45 +22,6 @@ export interface Post {
 
 export const POSTS: Post[] = [
 {
-  "slug": "capital-campaign-budget",
-  "title": "How to budget a capital campaign",
-  "description": "How to budget a capital campaign: feasibility study, counsel, staff, materials, events, donor software, and stewardship, timed across the campaign phases.",
-  "date": "2027-02-10",
-  "readTime": "9 min read",
-  "image": "/blog/capital-campaign-budget/hero.jpg",
-  "alt": "A calculator, a blank budget sheet, a pencil, a coffee cup, and a navy notebook on a planning table",
-  "pillars": ["Capital Campaigns", "Feasibility Studies"],
-  "services": ["capital-campaign", "feasibility-study"]
-},
-{
-  "slug": "capital-campaign-case-for-support",
-  "title": "How to write a capital campaign case for support",
-  "description": "How to write a capital campaign case for support: what it is, its parts, how a feasibility study tests the draft, and the mistakes that weaken it.",
-  "date": "2027-01-13",
-  "readTime": "9 min read",
-  "image": "/blog/capital-campaign-case-for-support/hero.jpg",
-  "alt": "A draft case for support, a fountain pen, a navy notebook, and a brass paperweight on a planning table",
-  "pillars": ["Capital Campaigns", "Feasibility Studies"],
-  "services": ["capital-campaign", "feasibility-study"]
-},
-{
-  "slug": "capital-campaign-timeline",
-  "title": "Capital campaign timeline: a month-by-month planning guide",
-  "description": "A practical capital campaign timeline: feasibility study first, then readiness only if the study recommends it, then planning, the quiet phase, and stewardship.",
-  "date": "2026-12-30",
-  "readTime": "10 min read",
-  "image": "/blog/capital-campaign-timeline/hero.jpg",
-  "alt": "A planning table with a blank wall calendar, a gift-chart worksheet, a pencil, and a coffee cup",
-  "pillars": [
-    "Capital Campaigns",
-    "Feasibility Studies"
-  ],
-  "services": [
-    "capital-campaign",
-    "feasibility-study"
-  ]
-},
-{
   "slug": "one-mission-two-cases-for-support",
   "title": "One Mission, Two Cases for Support: Talking to Companies and Foundations",
   "description": "Anthony Alonso on tailoring the case for support to companies and foundations: know the funding route, show what is missing, and keep one consistent promise.",

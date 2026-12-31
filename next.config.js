@@ -48,6 +48,11 @@ const nextConfig = {
         destination: "/blog/charitable-gift-annuities-loyal-donors",
         permanent: true,
       },
+      {
+        source: "/blog/capital-campaign-timeline",
+        destination: "/guides/capital-campaign-timeline",
+        permanent: true,
+      },
       // Referral tracking link (code-only; key kept internally)
       {
         source: "/r/4827",

@@ -3,6 +3,29 @@ import Image from "next/image";
 import { ArrowRight } from "lucide-react";
 import { ANSWERS, type Answer } from "@/lib/answers";
 import { latestPosts, postsForService, publishedPost, publishedPosts, type Post } from "@/lib/posts";
+import { guideHref, publishedGuide } from "@/lib/guides";
+
+type ReadingCard = Pick<Post, "slug" | "title" | "readTime" | "image" | "alt"> & { href: string };
+
+function cardFromPost(post: Post): ReadingCard {
+  return { ...post, href: `/blog/${post.slug}` };
+}
+
+function cardFromSlug(slug: string): ReadingCard | undefined {
+  const guide = publishedGuide(slug);
+  if (guide) {
+    return {
+      slug: guide.slug,
+      title: guide.title,
+      readTime: guide.readTime,
+      image: guide.image,
+      alt: guide.alt,
+      href: guideHref(guide.slug),
+    };
+  }
+  const post = publishedPost(slug);
+  return post ? cardFromPost(post) : undefined;
+}
 
 interface RelatedReadingProps {
   /** Heading for the block. */
@@ -38,17 +61,17 @@ export function RelatedReading({
   answerSlugs,
   answerLimit = 6,
 }: RelatedReadingProps) {
-  let posts: Post[] = [];
+  let posts: ReadingCard[] = [];
   if (latest) {
-    posts = latestPosts(latest);
+    posts = latestPosts(latest).map(cardFromPost);
   } else if (postSlugs?.length) {
     posts = postSlugs
-      .map((slug) => publishedPost(slug))
-      .filter((p): p is Post => Boolean(p));
+      .map((slug) => cardFromSlug(slug))
+      .filter((p): p is ReadingCard => Boolean(p));
   } else if (service) {
-    posts = postsForService(service, 3);
+    posts = postsForService(service, 3).map(cardFromPost);
   } else if (pillars?.length) {
-    posts = publishedPosts().filter((p) => p.pillars.some((x) => pillars.includes(x))).slice(0, 3);
+    posts = publishedPosts().filter((p) => p.pillars.some((x) => pillars.includes(x))).slice(0, 3).map(cardFromPost);
   }
 
   let answers: Answer[] = [];
@@ -83,7 +106,7 @@ export function RelatedReading({
             {posts.map((post) => (
               <Link
                 key={post.slug}
-                href={`/blog/${post.slug}`}
+                href={post.href}
                 className="group flex flex-col overflow-hidden rounded-2xl border border-[rgb(var(--line))] bg-white transition-colors hover:border-[rgb(var(--brass))]"
               >
                 <div className="relative aspect-[3/2] w-full overflow-hidden">

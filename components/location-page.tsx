@@ -227,7 +227,7 @@ export function LocationPage({ location }: { location: LocationPageData }) {
             { href: "/resources/gift-chart-calculator", label: "Gift Chart Calculator" },
             { href: "/resources/donor-loyalty-assessment", label: "Donor Loyalty Assessment" },
             { href: "/resources", label: "All free tools" },
-            { href: "/blog/capital-campaign-timeline", label: "Capital campaign timeline guide" },
+            { href: "/guides/capital-campaign-timeline", label: "Capital campaign timeline guide" },
           ].map((item) => (
             <li key={item.href}>
               <Link
