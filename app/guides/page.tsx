@@ -4,11 +4,12 @@ import { ArrowRight } from "lucide-react";
 import { PageHero } from "@/components/page-hero";
 import { CtaBand } from "@/components/cta-band";
 import { publishedGuides } from "@/lib/guides";
+import { GuidesComingNext } from "@/components/guide-next";
 
 const SITE_URL = "https://www.catapultfr.com";
 const PAGE_TITLE = "Campaign Guides | Catapult";
 const PAGE_DESCRIPTION =
-  "A new guide to running a capital campaign every month, from Anthony R. Alonso.";
+  "A new guide every month on planning and running a capital campaign, from the Catapult Fundraising team.";
 
 export const revalidate = 3600;
 
@@ -64,12 +65,12 @@ export default function GuidesIndexPage() {
       <PageHero
         eyebrow="Campaign Guides"
         title="Campaign Guides"
-        description="A new guide to running a capital campaign every month, from Anthony R. Alonso"
+        description="A new guide every month on planning and running a capital campaign, from the Catapult Fundraising team."
       />
 
       <section className="mx-auto max-w-5xl px-6 py-14 lg:px-10 lg:py-16">
         <p className="max-w-3xl text-lg leading-relaxed text-[rgb(var(--ink))]/70">
-          I write these guides for boards that are deciding how to run a capital campaign. Each one takes a piece of the work and says plainly what I tell clients, starting with the feasibility study.
+          These guides are for boards deciding how to run a capital campaign. Each one takes a piece of the work and says plainly what Catapult tells clients, starting with the feasibility study.
         </p>
         <div className="mt-10 space-y-8">
           {guides.map((guide) => (
@@ -102,6 +103,9 @@ export default function GuidesIndexPage() {
               </div>
             </Link>
           ))}
+        </div>
+        <div className="mt-10">
+          <GuidesComingNext />
         </div>
         <div className="mt-12 flex flex-col gap-4 sm:flex-row">
           <Link

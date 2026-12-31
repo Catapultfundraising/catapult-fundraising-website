@@ -82,7 +82,7 @@ export function BlogArticleByline({
   return (
     <>
       <p className="text-sm font-semibold uppercase tracking-wider text-[rgb(var(--brass))]">{authorLine}</p>
-      <p className="mt-1 text-sm text-[rgb(var(--ink))]/70">{role}</p>
+      {role ? <p className="mt-1 text-sm text-[rgb(var(--ink))]/70">{role}</p> : null}
       <p className="mt-2 text-sm text-[rgb(var(--ink))]/60">
         <time dateTime={date}>{dateLabel}</time> · {readTime}
       </p>
