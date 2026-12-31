@@ -9,6 +9,8 @@ import { QaLinksSection } from "@/components/qa-links-section";
 import { RelatedReading } from "@/components/related-reading";
 import { CtaBand } from "@/components/cta-band";
 
+export const revalidate = 3600;
+
 const SITE_URL = "https://www.catapultfr.com";
 
 export const metadata = {

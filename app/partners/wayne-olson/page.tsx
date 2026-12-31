@@ -4,6 +4,8 @@ import { PartnerSignup } from "@/components/partner-signup";
 import { BOOKING_URL, getPartner } from "@/lib/partners";
 import { latestPosts } from "@/lib/posts";
 
+export const revalidate = 3600;
+
 const SLUG = "wayne-olson";
 
 export const metadata = {

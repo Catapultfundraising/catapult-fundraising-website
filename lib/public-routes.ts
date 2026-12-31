@@ -2,6 +2,8 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { ANSWERS } from "@/lib/answers";
 import { CASE_STUDIES } from "@/lib/case-studies";
+import { POSTS } from "./posts";
+import { isPostPublished } from "./post-publish";
 
 /** Hidden on purpose: keep the route, but never list or link it. */
 export const HIDDEN_BLOG_SLUGS = new Set(["catapult-vs-fundraising-consultants"]);
@@ -38,10 +40,14 @@ export const STATIC_PUBLIC_ROUTES = [
   "/locations/corpus-christi-south-texas",
 ] as const;
 
-export function blogRoutes(): string[] {
+export function blogRoutes(now?: Date): string[] {
   const dir = join(process.cwd(), "app/blog");
   return readdirSync(dir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && !HIDDEN_BLOG_SLUGS.has(entry.name))
+    .filter((entry) => {
+      if (!entry.isDirectory() || HIDDEN_BLOG_SLUGS.has(entry.name)) return false;
+      const post = POSTS.find((item) => item.slug === entry.name);
+      return !post || isPostPublished(post.date, now);
+    })
     .map((entry) => `/blog/${entry.name}`)
     .sort();
 }

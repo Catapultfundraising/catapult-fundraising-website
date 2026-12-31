@@ -5,6 +5,8 @@ import { CtaBand } from "@/components/cta-band";
 import { ArrowRight } from "lucide-react";
 import { latestPosts } from "@/lib/posts";
 
+export const revalidate = 3600;
+
 const SITE_URL = "https://www.catapultfr.com";
 
 const PAGE_TITLE = "School Campaign Planning & Donor Insights";

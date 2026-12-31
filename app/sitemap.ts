@@ -3,6 +3,8 @@ import { POSTS } from "@/lib/posts";
 import { publicRoutes } from "@/lib/public-routes";
 import { SITE_URL } from "@/lib/seo";
 
+export const revalidate = 3600;
+
 const HIGH_PRIORITY_WEEKLY = new Set([
   "/services/capital-campaign",
   "/services/feasibility-study",

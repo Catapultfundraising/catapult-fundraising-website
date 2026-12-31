@@ -10,6 +10,8 @@ import { TestimonialQuote } from "@/components/testimonial-quote";
 import { CAMPAIGN_SECTOR_LINKS } from "@/lib/constants";
 import { socialTags } from "@/lib/seo";
 
+export const revalidate = 3600;
+
 const SITE_URL = "https://www.catapultfr.com";
 
 export const metadata = {

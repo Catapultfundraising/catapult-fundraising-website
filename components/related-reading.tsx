@@ -2,7 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight } from "lucide-react";
 import { ANSWERS, type Answer } from "@/lib/answers";
-import { POSTS, latestPosts, type Post } from "@/lib/posts";
+import { latestPosts, postsForService, publishedPost, publishedPosts, type Post } from "@/lib/posts";
 
 interface RelatedReadingProps {
   /** Heading for the block. */
@@ -43,12 +43,12 @@ export function RelatedReading({
     posts = latestPosts(latest);
   } else if (postSlugs?.length) {
     posts = postSlugs
-      .map((slug) => POSTS.find((p) => p.slug === slug))
+      .map((slug) => publishedPost(slug))
       .filter((p): p is Post => Boolean(p));
   } else if (service) {
-    posts = POSTS.filter((p) => p.services.includes(service)).slice(0, 3);
+    posts = postsForService(service, 3);
   } else if (pillars?.length) {
-    posts = POSTS.filter((p) => p.pillars.some((x) => pillars.includes(x))).slice(0, 3);
+    posts = publishedPosts().filter((p) => p.pillars.some((x) => pillars.includes(x))).slice(0, 3);
   }
 
   let answers: Answer[] = [];

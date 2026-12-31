@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+import { isPostPublished } from "@/lib/post-publish";
 import { PageHero } from "@/components/page-hero";
 import { CtaBand } from "@/components/cta-band";
 import { ShareButtons } from "@/components/share-buttons";
@@ -24,9 +26,13 @@ const SUBTITLE = "The draft a feasibility study can actually test";
 const DESCRIPTION =
   "How to write a capital campaign case for support: what it is, its parts, how a feasibility study tests the draft, and the mistakes that weaken it.";
 const DATE = "2027-01-13";
+
+export const revalidate = 3600;
 const AUTHOR = "Anthony R. Alonso";
 
-export const metadata = {
+export function generateMetadata() {
+  if (!isPostPublished(DATE)) notFound();
+  return {
   title: { absolute: "How to Write a Case for Support | Catapult" },
   description: DESCRIPTION,
   keywords: [
@@ -54,7 +60,8 @@ export const metadata = {
     description: DESCRIPTION,
     images: [`${SITE_URL}${IMG}/hero.jpg`],
   },
-};
+  };
+}
 
 const FAQS = [
   {
@@ -112,6 +119,7 @@ const jsonLd = {
 };
 
 export default function CaseForSupportGuide() {
+  if (!isPostPublished(DATE)) notFound();
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />

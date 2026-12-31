@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+import { isPostPublished } from "@/lib/post-publish";
 import { PageHero } from "@/components/page-hero";
 import { CtaBand } from "@/components/cta-band";
 import { ShareButtons } from "@/components/share-buttons";
@@ -24,9 +26,13 @@ const SUBTITLE = "Cost categories, timing, and what belongs in the plan";
 const DESCRIPTION =
   "How to budget a capital campaign: feasibility study, counsel, staff, materials, events, donor software, and stewardship, timed across the campaign phases.";
 const DATE = "2027-02-10";
+
+export const revalidate = 3600;
 const AUTHOR = "Anthony R. Alonso";
 
-export const metadata = {
+export function generateMetadata() {
+  if (!isPostPublished(DATE)) notFound();
+  return {
   title: { absolute: "How to Budget a Capital Campaign | Catapult" },
   description: DESCRIPTION,
   keywords: [
@@ -54,7 +60,8 @@ export const metadata = {
     description: DESCRIPTION,
     images: [`${SITE_URL}${IMG}/hero.jpg`],
   },
-};
+  };
+}
 
 const FAQS = [
   {
@@ -112,6 +119,7 @@ const jsonLd = {
 };
 
 export default function CampaignBudgetGuide() {
+  if (!isPostPublished(DATE)) notFound();
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />

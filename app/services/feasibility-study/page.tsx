@@ -10,6 +10,8 @@ import { TestimonialQuote } from "@/components/testimonial-quote";
 import Link from "next/link";
 import { socialTags } from "@/lib/seo";
 
+export const revalidate = 3600;
+
 const SITE_URL = "https://www.catapultfr.com";
 
 const PAGE_TITLE = "Feasibility Study Cost & Campaign Study | Catapult";

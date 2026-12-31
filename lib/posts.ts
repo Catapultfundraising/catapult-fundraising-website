@@ -3,6 +3,8 @@
 // directly. Before this existed, no page outside /blog linked to a single
 // article, which left every post orphaned from the site's important pages.
 
+import { isPostPublished } from "./post-publish";
+
 export interface Post {
   slug: string;
   title: string;
@@ -529,20 +531,31 @@ export const POSTS: Post[] = [
 
 ];
 
-export function postsForService(service: string, limit = 3): Post[] {
-  return POSTS.filter((p) => p.services.includes(service)).slice(0, limit);
+export function publishedPosts(now?: Date): Post[] {
+  return POSTS.filter((post) => isPostPublished(post.date, now));
 }
 
-export function postsForPillar(pillar: string, limit = 3): Post[] {
-  return POSTS.filter((p) => p.pillars.includes(pillar)).slice(0, limit);
+export function publishedPost(slug: string, now?: Date): Post | undefined {
+  const post = POSTS.find((item) => item.slug === slug);
+  if (!post || !isPostPublished(post.date, now)) return undefined;
+  return post;
+}
+
+export function postsForService(service: string, limit = 3, now?: Date): Post[] {
+  return publishedPosts(now).filter((p) => p.services.includes(service)).slice(0, limit);
+}
+
+export function postsForPillar(pillar: string, limit = 3, now?: Date): Post[] {
+  return publishedPosts(now).filter((p) => p.pillars.includes(pillar)).slice(0, limit);
 }
 
 /**
- * Newest articles first, by publish date. Articles published the same day keep
- * their order in POSTS (newest additions go at the top of the list).
+ * Newest published articles first, by publish date. Articles published the same
+ * day keep their order in POSTS (newest additions go at the top of the list).
+ * Future-dated posts stay out until their publish time.
  */
-export function latestPosts(limit?: number): Post[] {
-  const sorted = POSTS.map((p, i) => ({ p, i }))
+export function latestPosts(limit?: number, now?: Date): Post[] {
+  const sorted = publishedPosts(now).map((p, i) => ({ p, i }))
     .sort((a, b) => b.p.date.localeCompare(a.p.date) || a.i - b.i)
     .map(({ p }) => p);
   return limit ? sorted.slice(0, limit) : sorted;
