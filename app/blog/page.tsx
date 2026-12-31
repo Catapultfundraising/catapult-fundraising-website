@@ -5,15 +5,17 @@ import { CtaBand } from "@/components/cta-band";
 import { ArrowRight } from "lucide-react";
 import { latestPosts } from "@/lib/posts";
 
+export const revalidate = 3600;
+
 const SITE_URL = "https://www.catapultfr.com";
 
-const PAGE_TITLE = "Fundraising Insights & Best Practices";
+const PAGE_TITLE = "School Campaign Planning & Donor Insights";
 const PAGE_DESCRIPTION =
-  "Practical guidance on capital campaigns, major gift asks, legacy giving, and donor engagement from Catapult Fundraising's consulting team.";
+  "Guides on school capital campaign planning, donor engagement, and legacy giving, including Henderson and Las Vegas nonprofit questions.";
 const OG_IMAGE = "https://galaxy-prod.tlcdn.com/gen/user_35qqBV71YqPhG02PJcVxttmFcLs/e656b128-f2e0-427e-a4c2-07e58fa6812e.png";
 
 export const metadata = {
-  title: PAGE_TITLE,
+  title: { absolute: "Campaign Planning Guides | Catapult" },
   description: PAGE_DESCRIPTION,
   keywords: [
     "nonprofit fundraising blog",
@@ -30,14 +32,14 @@ export const metadata = {
   alternates: { canonical: "/blog" },
   openGraph: {
     type: "website",
-    title: PAGE_TITLE,
+    title: "Campaign Planning Guides | Catapult",
     description: PAGE_DESCRIPTION,
     url: `${SITE_URL}/blog`,
     images: [{ url: OG_IMAGE, width: 1200, height: 630, alt: "Catapult Fundraising" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: PAGE_TITLE,
+    title: "Campaign Planning Guides | Catapult",
     description: PAGE_DESCRIPTION,
     images: [OG_IMAGE],
   },
@@ -120,6 +122,22 @@ export default function BlogIndexPage() {
               </div>
             </Link>
           ))}
+        </div>
+      </section>
+
+      <section className="border-t border-[rgb(var(--line))] bg-white py-12">
+        <div className="mx-auto max-w-5xl px-6 lg:px-10">
+          <h2 className="font-display text-3xl text-[rgb(var(--navy))]">Campaign Guides</h2>
+          <p className="mt-4 max-w-3xl text-lg leading-relaxed text-[rgb(var(--ink))]/70">
+            The monthly capital campaign guides now live in their own section.
+          </p>
+          <Link
+            href="/guides"
+            className="mt-6 inline-flex items-center gap-2 font-semibold text-[rgb(var(--navy))] underline decoration-[rgb(var(--brass))]/60 underline-offset-8 hover:text-[rgb(var(--brass))]"
+          >
+            Read the Campaign Guides
+            <ArrowRight className="h-4 w-4" />
+          </Link>
         </div>
       </section>
 

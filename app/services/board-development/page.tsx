@@ -6,6 +6,8 @@ import { Landmark } from "lucide-react";
 import { testimonialsFor } from "@/lib/testimonials";
 import { TestimonialQuote } from "@/components/testimonial-quote";
 
+export const revalidate = 3600;
+
 const SITE_URL = "https://www.catapultfr.com";
 
 const DESCRIPTION =

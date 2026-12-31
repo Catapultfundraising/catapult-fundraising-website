@@ -13,6 +13,8 @@
 // case study results (lib/case-studies.ts), and real published articles
 // (app/blog/*) -- nothing here is generic filler or invented capability.
 
+import { applyAnswerDepth } from "@/lib/answer-depth";
+
 export interface RelatedLink {
   label: string;
   href: string;
@@ -55,6 +57,7 @@ export interface Answer {
   // sees one clear primary page for the head term instead of rotating between
   // the answer, the service page, and related articles.
   primaryService?: { label: string; href: string; blurb: string };
+  faqs?: { question: string; answer: string }[];
 }
 
 export const PILLARS = [
@@ -75,10 +78,11 @@ export const ANSWERS: Answer[] = [
     slug: "what-is-a-capital-campaign",
     pillar: "Capital Campaigns",
     question: "What is a capital campaign?",
-    metaDescription: "A capital campaign is a structured, time-bound fundraising effort to raise a specific dollar goal, typically for a building project, endowment, or major",
+    metaTitle: "What Is a Capital Campaign? Definition",
+    metaDescription: "A capital campaign raises a set goal for a building, endowment, or program. Definition, phases, and how it differs from the annual fund.",
     answer: [
       "A capital campaign is a structured, time-bound fundraising effort to raise a specific dollar goal, typically for a building project, endowment, or major program, rather than ongoing operating support.",
-      "Catapult runs every capital campaign through five phases: a Feasibility Study to confirm the dollar goal, Campaign Planning to build the execution blueprint, a Quiet Phase to solicit major gifts from individuals, foundations, and corporations, Campaign Connect (the public or community phase) to reach the broader donor base by phone, and ongoing stewardship.",
+      "Catapult starts every capital campaign with a feasibility study to confirm the dollar goal. After the study is delivered, a campaign readiness phase follows only if the study recommends it. Campaign Planning, the Quiet Phase, Campaign Connect (the public phase), and stewardship come after that.",
       "Unlike an annual fund, which repeats every year for unrestricted operating support, a capital campaign has a defined start, a defined dollar goal, and a defined end.",
     ],
     related: [
@@ -174,7 +178,7 @@ export const ANSWERS: Answer[] = [
       { label: "Free Campaign Readiness Assessment", href: "/resources/campaign-readiness-assessment" },
       { label: "Free Gift Chart Calculator", href: "/resources/gift-chart-calculator" },
       { label: "Planning a Capital Campaign Gift Chart & Quiet Phase", href: "/blog/planning-a-capital-campaign-gift-chart-quiet-phase" },
-      { label: "Capital Campaign Timeline: Month-by-Month Planning Guide", href: "/blog/capital-campaign-timeline" },
+      { label: "Capital Campaign Timeline: Month-by-Month Planning Guide", href: "/guides/capital-campaign-timeline" },
     ],
   },
   {
@@ -191,8 +195,8 @@ export const ANSWERS: Answer[] = [
     ],
     pillar: "Capital Campaigns",
     question: "How do I know if my nonprofit is ready for a capital campaign?",
-    metaTitle: "Is my nonprofit ready for a capital campaign?",
-    metaDescription: "A feasibility study comes first. Its findings decide whether a readiness phase is needed. The free readiness assessment is a self-check, not a substitute.",
+    metaTitle: "Is My Nonprofit Ready for a Capital Campaign?",
+    metaDescription: "A feasibility study comes first for schools and colleges. Readiness follows only if the study recommends it. The free assessment is a self-check.",
     answer: [
       "A capital campaign feasibility study comes first. Catapult interviews board members, staff, and top prospects, and the findings decide whether a campaign readiness phase is needed to close gaps in the case, leadership, prospects, or board. The free campaign readiness assessment is a quick self-check you can take anytime. It does not replace the study.",
       "A few practical signals we look for: a board willing to give and ask first, a compelling and specific project (not just \"we need money\"), a donor file with at least a handful of prospects capable of leadership-level gifts, and organizational capacity to track pledges and steward donors for years, not months.",
@@ -282,7 +286,8 @@ export const ANSWERS: Answer[] = [
     slug: "how-long-does-a-capital-campaign-take",
     pillar: "Capital Campaigns",
     question: "How long does a capital campaign take?",
-    metaDescription: "A full Catapult capital campaign typically spans several years across its phases: a feasibility study, then 3-6 months of Campaign Planning, then a Quiet",
+    metaTitle: "Capital Campaign Timeline: How Long It Takes",
+    metaDescription: "A capital campaign timeline spans several years: study first, then planning, a 24 to 36 month quiet phase, the public phase, and stewardship.",
     answer: [
       "A full Catapult capital campaign typically spans several years across its phases: a feasibility study first, then a campaign readiness phase only if the study recommends it, then 3-6 months of Campaign Planning, then a Quiet Phase of 24-36 months to secure major gifts, followed by the public Campaign Connect phase to reach the broader donor base.",
       "The single biggest driver of timeline is the Quiet Phase, since major gift cultivation and solicitation can't be rushed without damaging the relationships the campaign depends on. Organizations that skip or compress this phase typically fall short of goal or burn out donor relationships they need for future campaigns.",
@@ -290,7 +295,7 @@ export const ANSWERS: Answer[] = [
     related: [
       { label: "Capital Campaign Consulting", href: "/services/capital-campaign" },
       { label: "How Much Does a Capital Campaign Cost?", href: "/blog/how-much-does-a-capital-campaign-cost" },
-      { label: "Capital Campaign Timeline: Month-by-Month Planning Guide", href: "/blog/capital-campaign-timeline" },
+      { label: "Capital Campaign Timeline: Month-by-Month Planning Guide", href: "/guides/capital-campaign-timeline" },
     ],
   },
   {
@@ -302,8 +307,8 @@ export const ANSWERS: Answer[] = [
     },
     pillar: "Capital Campaigns",
     question: "How much does a capital campaign consultant cost, and what does a consultant actually do?",
-    metaTitle: "How much does a capital campaign consultant cost?",
-    metaDescription: "Capital campaign consulting fees vary based on the campaign's dollar goal, timeline, and scope, whether an organization needs a feasibility study alone or",
+    metaTitle: "Capital Campaign Consultant Cost and Fees",
+    metaDescription: "Capital campaign consultant cost depends on goal, timeline, and scope, from a feasibility study alone to quiet-phase and public-phase counsel.",
     answer: [
       "Capital campaign consulting fees vary based on the campaign's dollar goal, timeline, and scope, whether an organization needs a feasibility study alone or full quiet-phase and public-phase management. Catapult builds a customized proposal after an initial conversation about goals and readiness rather than quoting a flat rate up front.",
       "What a consultant does across that engagement: runs the feasibility study and helps write the case statement, prioritizes and reviews prospect data, recruits and trains the Campaign Committee, provides the strategy and coaching behind major gift solicitations during the Quiet Phase, and, in Catapult's case, is the only national firm that also staffs the public-phase calling program with trained Engagement Officers rather than treating it as an afterthought handed to a separate vendor.",
@@ -366,8 +371,8 @@ export const ANSWERS: Answer[] = [
     },
     pillar: "Capital Campaigns",
     question: "How do you choose a capital campaign consulting firm?",
-    metaTitle: "How to Choose a Capital Campaign Consulting Firm",
-    metaDescription: "What to look for in capital campaign consulting firms: who does the work, how the study is run, how fees work, and who runs the public phase.",
+    metaTitle: "Capital Campaign Consulting Firms: How to Choose",
+    metaDescription: "How to choose capital campaign consultants: who does the work, how the feasibility study is run, how fees work, and who staffs the public phase.",
     answer: [
       "Choose a capital campaign consulting firm on four things: who will actually do the work, how they run the feasibility study, how they are paid, and what happens in the public phase. A strong pitch matters less than the named senior counsel who will sit in your committee meetings for the next three years.",
       "Ask every firm for references from campaigns similar to yours in size and sector, a sample feasibility report, and a clear description of what they do in each phase. Be wary of any firm paid a percentage of dollars raised, which the AFP Code of Ethical Standards prohibits.",
@@ -429,8 +434,8 @@ export const ANSWERS: Answer[] = [
     },
     pillar: "Feasibility Studies",
     question: "What is a capital campaign feasibility study, and who should conduct one?",
-    metaTitle: "What is a capital campaign feasibility study?",
-    metaDescription: "A feasibility study is the first phase of a Catapult capital campaign: a structured process of interviewing board members, staff, and top prospects to",
+    metaTitle: "Capital Campaign Feasibility Study: What It Is",
+    metaDescription: "A feasibility study interviews board, staff, and top prospects to test the goal before a college, school, theater, or symphony campaign.",
     answer: [
       "A feasibility study is the first phase of a Catapult capital campaign: a structured process of interviewing board members, staff, and top prospects to confirm (or rework) the campaign's dollar goal before it's announced, and to pressure-test the case for support.",
       "It should be conducted by an outside consultant rather than internal staff, because major donors and board members are far more candid with a neutral third party about concerns, giving capacity, and honest feedback on leadership than they would be face-to-face with the executive director asking for the gift.",
@@ -494,7 +499,8 @@ export const ANSWERS: Answer[] = [
     },
     pillar: "Feasibility Studies",
     question: "How much does a fundraising feasibility study cost?",
-    metaDescription: "Feasibility study cost varies with scope, but a well-run study generally ranges between $50,000 and $75,000, driven by interview volume, travel, and",
+    metaTitle: "Fundraising Feasibility Study Cost",
+    metaDescription: "Capital campaign feasibility study cost generally ranges from $50,000 to $75,000, driven by interviews, travel, and whether the study stands alone.",
     answer: [
       "Feasibility study cost varies with scope, but a well-run study generally ranges between $50,000 and $75,000. The drivers are the number of prospect and stakeholder interviews conducted, how much of that interviewing happens in person, the geographic spread of those interviews, and whether the study is standalone or bundled with the full campaign engagement.",
       "A study priced well under that range usually buys fewer interviews, a thinner report, or a more junior team, which is exactly how organizations end up with a goal their donor base cannot reach. A 30-interview study for a single-site nonprofit is also a very different scope than a national organization needing interviews across multiple regions or chapters, so Catapult prices each study after an initial conversation.",
@@ -632,8 +638,8 @@ export const ANSWERS: Answer[] = [
     slug: "what-is-the-quiet-phase-of-a-capital-campaign",
     pillar: "Capital Campaigns",
     question: "What is the quiet phase of a capital campaign, and when should you announce publicly?",
-    metaTitle: "What is the quiet phase of a capital campaign?",
-    metaDescription: "The quiet phase (sometimes called the silent phase) is the period, typically 24-36 months, when a campaign solicits major gifts from individuals",
+    metaTitle: "Quiet Phase and Silent Phase of a Campaign",
+    metaDescription: "The quiet phase, also called the silent phase, is when major gifts are solicited privately. The public phase starts after 70 to 80 percent is committed.",
     answer: [
       "The quiet phase (sometimes called the silent phase) is the period, typically 24-36 months, when a campaign solicits major gifts from individuals, foundations, and corporations privately, before any public announcement.",
       "The goal is to secure the majority of the campaign total quietly, so that by the time the campaign goes public, it can be announced already 70-80%+ funded, which builds momentum and social proof for the broader donor base rather than asking the public to fund an uncertain goal from zero.",
@@ -697,14 +703,15 @@ export const ANSWERS: Answer[] = [
       { label: "Capital Campaigns for Churches and Faith Communities", href: "/services/capital-campaign/churches" },
       { label: "Planning a Capital Campaign Gift Chart & Quiet Phase", href: "/blog/planning-a-capital-campaign-gift-chart-quiet-phase" },
       { label: "Capital Campaign Consulting", href: "/services/capital-campaign" },
-      { label: "Capital Campaign Timeline: Month-by-Month Planning Guide", href: "/blog/capital-campaign-timeline" },
+      { label: "Capital Campaign Timeline: Month-by-Month Planning Guide", href: "/guides/capital-campaign-timeline" },
     ],
   },
   {
     slug: "how-do-you-recruit-a-capital-campaign-committee",
     pillar: "Capital Campaigns",
     question: "How do you recruit a capital campaign committee?",
-    metaDescription: "Committee recruitment starts during the feasibility study, when interviews with board members and top prospects surface the natural candidates for",
+    metaTitle: "How to Recruit a Capital Campaign Committee",
+    metaDescription: "Recruit a capital campaign committee from people who will give and ask. Candidates surface in the feasibility study; training happens in planning.",
     answer: [
       "Committee recruitment starts during the feasibility study, when interviews with board members and top prospects surface the natural candidates for Campaign Chair, people the community already respects and who have (or will make) a leadership-level gift themselves.",
       "During Campaign Planning, Catapult formally recruits and trains the full Campaign Committee and Steering Committee, prioritizing people who bring three things: credibility with top prospects, willingness to make their own leading gift, and willingness to personally ask others.",
@@ -719,8 +726,8 @@ export const ANSWERS: Answer[] = [
     slug: "biggest-capital-campaign-mistakes",
     pillar: "Capital Campaigns",
     question: "What are the biggest capital campaign mistakes nonprofits make?",
-    metaTitle: "What are the biggest capital campaign mistakes?",
-    metaDescription: "The most common mistake is skipping or rushing the feasibility study and announcing a goal that hasn't been tested against real prospect capacity, which",
+    metaTitle: "Biggest Capital Campaign Mistakes to Avoid",
+    metaDescription: "The biggest capital campaign mistake is skipping the feasibility study and announcing an untested goal. Going public too early is a close second.",
     answer: [
       "The most common mistake is skipping or rushing the feasibility study and announcing a goal that hasn't been tested against real prospect capacity, which either leaves money on the table or sets the organization up to publicly fall short.",
       "A close second is going public too early, before the quiet phase has secured the majority of the goal, which removes the momentum a strong public announcement is supposed to create.",
@@ -735,8 +742,8 @@ export const ANSWERS: Answer[] = [
     slug: "capital-campaign-vs-annual-fund",
     pillar: "Capital Campaigns",
     question: "What is the difference between a capital campaign and an annual fund?",
-    metaTitle: "Capital campaign vs. annual fund: what is the difference?",
-    metaDescription: "A capital campaign is a time-bound effort to raise a specific dollar goal for a building project, endowment, or major program, typically running several",
+    metaTitle: "Capital Campaign vs Annual Fund and Endowment",
+    metaDescription: "What is an annual fund? It is yearly operating support. A capital campaign, including an endowment campaign, raises a set goal over a defined period.",
     answer: [
       "A capital campaign is a time-bound effort to raise a specific dollar goal for a building project, endowment, or major program, typically running several years through feasibility, quiet, and public phases.",
       "An annual fund is an ongoing yearly appeal for unrestricted operating support that repeats indefinitely rather than closing out at a fixed goal.",
@@ -822,7 +829,8 @@ export const ANSWERS: Answer[] = [
     slug: "how-do-you-build-a-major-gifts-program",
     pillar: "Major Gifts",
     question: "How do you build a major gifts program from scratch?",
-    metaDescription: "A major gifts program needs three things working together, not just a job description: a screened and prioritized prospect list, a structured cultivation",
+    metaTitle: "How to Start a Major Gifts Program",
+    metaDescription: "How to start a major gifts program: screen the list, cultivate before the ask, and steward after the gift. A job description alone is not a program.",
     answer: [
       "A major gifts program needs three things working together, not just a job description: a screened and prioritized prospect list, a structured cultivation sequence that builds the relationship before the ask, and a consistent stewardship cadence after the gift.",
       "Catapult's Donor Engagement program is built as exactly that structure for the tier of donors between annual fund and true major gift status: an 8-stage journey running from identification and prioritization, through a leadership introduction letter and qualification call, to the gift phase, fulfillment and reporting, and ongoing stewardship touchpoints.",
@@ -890,7 +898,8 @@ export const ANSWERS: Answer[] = [
     slug: "how-do-you-cultivate-major-donors",
     pillar: "Major Gifts",
     question: "How do you cultivate major donors before asking for a gift?",
-    metaDescription: "Cultivation means building genuine affinity before ever discussing a gift amount, and Catapult's Donor Engagement methodology treats that sequencing as",
+    metaTitle: "Donor Cultivation Plan for Major Donors",
+    metaDescription: "A donor cultivation plan builds affinity before any gift amount is discussed. Introduction, impact conversation, and qualification come before the ask.",
     answer: [
       "Cultivation means building genuine affinity before ever discussing a gift amount, and Catapult's Donor Engagement methodology treats that sequencing as non-negotiable: a personalized letter of introduction from leadership comes first, followed by an area-of-impact conversation and qualification call, and only then a pre-call letter that previews the ask.",
       "The relationship-first discipline matters because donors who feel cultivated rather than solicited give larger gifts and stay engaged longer. It's the same principle behind Legacy Call's planned-giving process, where a Stewardship Officer's qualifying conversation always comes before any referral to a Gift Planning Specialist for the actual gift discussion.",
@@ -904,7 +913,8 @@ export const ANSWERS: Answer[] = [
     slug: "how-do-you-ask-for-a-major-gift",
     pillar: "Major Gifts",
     question: "How do you ask for a major gift?",
-    metaDescription: "A major gift ask should never be the first conversation with a prospect, it's the culmination of a cultivation sequence that has already established a",
+    metaTitle: "How to Ask for a Major Gift",
+    metaDescription: "How to ask for a major gift: cultivate first, thank past support, name a purpose, and ask for a researched amount. The ask is not the first conversation.",
     answer: [
       "A major gift ask should never be the first conversation with a prospect, it's the culmination of a cultivation sequence that has already established a personal relationship, a clear case for support, and a specific, well-researched ask amount tied to that donor's known capacity and giving history.",
       "Catapult builds ask amounts from prospect research and giving history rather than a flat, round-number request across the board, whether that's an Engagement Officer working from five-year giving history in an AF Connect program, or a Gift Planning Specialist discussing a specific planned gift structure with a qualified Legacy Call prospect.",
@@ -975,8 +985,8 @@ export const ANSWERS: Answer[] = [
     slug: "major-gift-officer-vs-donor-engagement-program",
     pillar: "Major Gifts",
     question: "What's the difference between a major gift officer and a donor engagement program?",
-    metaTitle: "Major gift officer vs. donor engagement program",
-    metaDescription: "A major gift officer typically manages a portfolio of donors who are already identified as major gift prospects, cultivating and soliciting a relatively",
+    metaTitle: "Major Gift Officer Evaluation vs Engagement",
+    metaDescription: "A major gift officer manages identified prospects. Donor engagement cultivates mid-level donors and feeds that portfolio. Evaluate both on pipeline.",
     answer: [
       "A major gift officer typically manages a portfolio of donors who are already identified as major gift prospects, cultivating and soliciting a relatively small, known list one relationship at a time.",
       "Catapult's Donor Engagement program works one tier below that: it identifies and cultivates mid-level donors, too significant for a form letter but not yet assigned to a major gift portfolio, at a scale a single officer's calendar can't reach on their own.",
@@ -1060,7 +1070,8 @@ export const ANSWERS: Answer[] = [
     slug: "how-do-you-reactivate-lapsed-donors",
     pillar: "Donor Acquisition & Retention",
     question: "How do you reactivate lapsed donors?",
-    metaDescription: "Lapsed donor reactivation works best as a distinct, segmented campaign rather than folding lapsed donors into a standard annual appeal.",
+    metaTitle: "Lapsed Donor Reactivation Calls",
+    metaDescription: "Lapsed donor reactivation works as its own segment: thank the last gift, then invite the donor back. Do not fold lapsed names into the standard appeal.",
     answer: [
       "Lapsed donor reactivation works best as a distinct, segmented campaign rather than folding lapsed donors into a standard annual appeal. Catapult's Donor Engagement methodology builds a specific \"Reactivate\" segment, typically donors whose most recent gift was a meaningful amount but given many months or years ago, and reaches them with a personalized, multi-touch sequence: a preferred-channel message, a genuine thank-you call for their past support, and a personal invitation to re-engage.",
       "In a documented case for a faith-based organization, that Reactivate segment alone achieved a 32% higher response rate than the organization's historical benchmark, without discounting the ask or resorting to generic \"we miss you\" messaging.",
@@ -1155,7 +1166,8 @@ export const ANSWERS: Answer[] = [
     slug: "how-do-you-identify-planned-giving-prospects",
     pillar: "Planned Giving",
     question: "How do you identify planned giving prospects?",
-    metaDescription: "The strongest planned giving prospects are almost never the organization's largest annual donors, they're the most loyal ones: donors who have given",
+    metaTitle: "Identifying Planned Giving Prospects",
+    metaDescription: "Identify planned giving prospects by loyalty. Long-tenured donors, often at modest levels, outrank the largest annual gifts as legacy prospects.",
     answer: [
       "The strongest planned giving prospects are almost never the organization's largest annual donors, they're the most loyal ones: donors who have given consistently, often at modest levels, for a decade or more. That consistency is a stronger signal of legacy-gift readiness than gift size alone, since it reflects genuine, sustained affinity for the mission.",
       "Catapult's Legacy Call program identifies these prospects through proprietary donor-data analysis of the existing file, then confirms real interest through live Tier 1 qualifying calls rather than guessing from giving history alone. That two-step process (data analysis, then a real conversation) is what separates a legitimate prospect list from a mailing list.",
@@ -1204,7 +1216,8 @@ export const ANSWERS: Answer[] = [
 ];
 
 export function getAnswerBySlug(slug: string): Answer | undefined {
-  return ANSWERS.find((a) => a.slug === slug);
+  const answer = ANSWERS.find((a) => a.slug === slug);
+  return answer ? applyAnswerDepth(answer) : undefined;
 }
 
 export function answersByPillar(): Record<string, Answer[]> {
@@ -1212,7 +1225,7 @@ export function answersByPillar(): Record<string, Answer[]> {
   for (const pillar of PILLARS) grouped[pillar] = [];
   for (const a of ANSWERS) {
     if (!grouped[a.pillar]) grouped[a.pillar] = [];
-    grouped[a.pillar].push(a);
+    grouped[a.pillar].push(applyAnswerDepth(a));
   }
   return grouped;
 }

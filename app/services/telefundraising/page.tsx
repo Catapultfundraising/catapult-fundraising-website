@@ -12,9 +12,9 @@ import { socialTags } from "@/lib/seo";
 const SITE_URL = "https://www.catapultfr.com";
 
 export const metadata = {
-  title: { absolute: "Telefundraising & Phonathon Programs | Catapult" },
+  title: { absolute: "Fundraising Phonathon & Telefundraising | Catapult" },
   description:
-    "Telefundraising done the right way: experienced callers, personalized asks and pre-call letters that renew, upgrade and win back annual fund donors.",
+    "Fundraising phonathon and telefundraising programs with experienced callers, personalized asks, and pre-call letters that renew and win back donors.",
   keywords: [
     "telefundraising",
     "phonathon",
@@ -40,8 +40,8 @@ export const metadata = {
   ],
   alternates: { canonical: "/services/telefundraising" },
   ...socialTags({
-    title: "Telefundraising & Phonathon Programs | Catapult",
-    description: "Telefundraising done the right way: experienced callers, personalized asks and pre-call letters that renew, upgrade and win back annual fund donors.",
+    title: "Fundraising Phonathon & Telefundraising | Catapult",
+    description: "Fundraising phonathon and telefundraising programs with experienced callers, personalized asks, and pre-call letters that renew and win back donors.",
     path: "/services/telefundraising",
   }),
 };

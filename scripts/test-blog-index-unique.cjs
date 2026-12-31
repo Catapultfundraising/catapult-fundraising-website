@@ -1,10 +1,18 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const ts = require('typescript');
-const source = fs.readFileSync('lib/posts.ts', 'utf8');
-const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
-const mod = { exports: {} };
-new Function('exports', 'require', 'module', compiled)(mod.exports, require, mod);
+function loadTs(file) {
+  const source = fs.readFileSync(file, 'utf8');
+  const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+  const loaded = { exports: {} };
+  const localRequire = (id) => {
+    if (id === './post-publish') return loadTs('lib/post-publish.ts');
+    return require(id);
+  };
+  new Function('exports', 'require', 'module', compiled)(loaded.exports, localRequire, loaded);
+  return loaded.exports;
+}
+const mod = { exports: loadTs('lib/posts.ts') };
 const { POSTS, latestPosts, postsForService, postsForPillar } = mod.exports;
 function unique(rows, label) {
   const slugs = rows.map(p => p.slug);

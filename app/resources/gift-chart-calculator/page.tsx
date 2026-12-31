@@ -5,9 +5,9 @@ import Link from "next/link";
 
 const SITE_URL = "https://www.catapultfr.com";
 
-const PAGE_TITLE = "Free Capital Campaign Gift Chart Calculator";
+const PAGE_TITLE = "Gift Chart Calculator & Gift Pyramid | Catapult";
 const PAGE_DESCRIPTION =
-  "Enter your campaign goal and get a suggested gift chart: gifts needed at each level, prospects to identify, and how much the top gifts carry.";
+  "Free gift range chart calculator and gift pyramid. Enter a campaign goal to see gifts needed at each level and the prospects to identify.";
 const PAGE_URL = `${SITE_URL}/resources/gift-chart-calculator`;
 const OG_IMAGE = "https://galaxy-prod.tlcdn.com/gen/user_35qqBV71YqPhG02PJcVxttmFcLs/e656b128-f2e0-427e-a4c2-07e58fa6812e.png";
 

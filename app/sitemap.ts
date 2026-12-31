@@ -3,6 +3,8 @@ import { POSTS } from "@/lib/posts";
 import { publicRoutes } from "@/lib/public-routes";
 import { SITE_URL } from "@/lib/seo";
 
+export const revalidate = 3600;
+
 const HIGH_PRIORITY_WEEKLY = new Set([
   "/services/capital-campaign",
   "/services/feasibility-study",
@@ -126,7 +128,10 @@ const ROUTE_LAST_MODIFIED: Record<string, string> = {
   "/locations/las-vegas-henderson-nv": "2026-12-30",
   "/locations/new-jersey": "2026-12-30",
   "/locations/corpus-christi-south-texas": "2026-12-30",
-  "/blog/capital-campaign-timeline": "2026-12-30",
+  "/guides": "2026-12-31",
+  "/guides/capital-campaign-timeline": "2026-12-31",
+  "/guides/capital-campaign-case-for-support": "2027-01-13",
+  "/guides/capital-campaign-budget": "2027-02-10",
 };
 
 // Legacy fallback for answers without a route-specific last-edited date.

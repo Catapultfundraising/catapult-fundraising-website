@@ -13,7 +13,7 @@ const DESCRIPTION =
   "Gwen Paxon on building an annual fund around relationships: clean data, real segmentation, lapsed donors, recurring gifts, pledge follow-through, stewardship, and a path to major and planned gifts.";
 
 export const metadata = {
-  title: { absolute: "The Annual Fund and Donor Relationships | Catapult" },
+  title: { absolute: "Annual Giving, LYBUNT, and Donor Ties | Catapult" },
   description:
     "How to run an annual fund that builds relationships: donor data, segmentation, lapsed donors, recurring gifts, stewardship, and upgrade signals.",
   keywords: [

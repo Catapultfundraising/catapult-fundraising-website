@@ -3,7 +3,7 @@ const fs=require('node:fs');
 const sharp=require('sharp');
 (async()=>{
  const names=['phase-sequence','month-bars','feasibility-timing','readiness-only','planning-checklist','quiet-public','public-phase','stewardship'];
- const page=fs.readFileSync('app/blog/capital-campaign-timeline/page.tsx','utf8');
+ const page=fs.readFileSync('app/guides/capital-campaign-timeline/page.tsx','utf8');
  for(const n of names){
   assert(page.includes(`src="${n}-v2.webp"`),`Missing new graphic: ${n}`);
   assert(!page.includes(`src="${n}.webp"`),`Stale graphic: ${n}`);

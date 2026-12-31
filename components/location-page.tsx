@@ -131,7 +131,7 @@ export function LocationPage({ location }: { location: LocationPageData }) {
           ))}
         </div>
         <p className="mt-8 text-lg leading-relaxed text-[rgb(var(--ink))]/75">
-          Across all markets, Catapult clients have raised more than $2 billion. See the{" "}
+          Across all markets, Catapult clients have more than $2 billion raised over the last ten years, and $400M+ in active campaigns. See the{" "}
           <Link href="/results" className="font-semibold text-[rgb(var(--navy))] underline decoration-[rgb(var(--brass))]/60 underline-offset-4">
             results overview
           </Link>{" "}
@@ -227,7 +227,7 @@ export function LocationPage({ location }: { location: LocationPageData }) {
             { href: "/resources/gift-chart-calculator", label: "Gift Chart Calculator" },
             { href: "/resources/donor-loyalty-assessment", label: "Donor Loyalty Assessment" },
             { href: "/resources", label: "All free tools" },
-            { href: "/blog/capital-campaign-timeline", label: "Capital campaign timeline guide" },
+            { href: "/guides/capital-campaign-timeline", label: "Capital campaign timeline guide" },
           ].map((item) => (
             <li key={item.href}>
               <Link

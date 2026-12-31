@@ -7,8 +7,8 @@ import { TESTIMONIALS } from "@/lib/testimonials";
 
 const SITE_URL = "https://www.catapultfr.com";
 const PATH = "/rnl-calling-program-alternative";
-const TITLE = "RNL Calling Program Alternative | Catapult Fundraising";
-const DESCRIPTION = "Looking for an alternative to RNL for university fundraising calls? Explore Catapult's experienced callers, higher-ed results and transition planning.";
+const TITLE = "Ruffalo Noel Levitz Alternative | Catapult";
+const DESCRIPTION = "Looking for a Ruffalo Noel Levitz alternative or RNL alternative for university calls? See Catapult's callers, higher-ed results, and transition plan.";
 const BOOKING_URL = "https://go.catapultfr.com/meetings/anthonya";
 const CTA = "Discuss Your Calling Program Transition";
 const HERO = "/blog/is-the-phonathon-dead/hero-caller.png";

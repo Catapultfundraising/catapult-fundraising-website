@@ -39,6 +39,7 @@ export const FREE_TOOLS_LINKS = [
 
 export const INSIGHTS_LINKS = [
   { href: "/webinars", label: "2027 Webinars" },
+  { href: "/guides", label: "Campaign Guides" },
   { href: "/blog", label: "Articles" },
   { href: "/insights/case-studies", label: "Case Studies" },
   { href: "/resources", label: "Free Fundraising Tools" },
@@ -59,6 +60,9 @@ export const NAV_LINKS = [
   { href: "/about", label: "About" },
   { href: "/our-team", label: "Our Team" },
 ];
+
+export const FIRM_RAISED_TEN_YEARS = "more than $2 billion raised over the last ten years";
+export const FIRM_ACTIVE_CAMPAIGNS = "$400M+ in active campaigns";
 
 export const FIRM_PHONE = "(702) 508-0101";
 export const FIRM_PHONE_HREF = "+17025080101";

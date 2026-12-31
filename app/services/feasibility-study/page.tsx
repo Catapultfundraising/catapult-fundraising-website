@@ -10,14 +10,16 @@ import { TestimonialQuote } from "@/components/testimonial-quote";
 import Link from "next/link";
 import { socialTags } from "@/lib/seo";
 
+export const revalidate = 3600;
+
 const SITE_URL = "https://www.catapultfr.com";
 
-const PAGE_TITLE = "Capital Campaign Feasibility Study";
+const PAGE_TITLE = "Feasibility Study Cost & Campaign Study | Catapult";
 const PAGE_DESCRIPTION =
-  "Capital campaign feasibility study: confidential interviews that test your goal, case for support, and prospect capacity before you go public.";
+  "Capital campaign feasibility study cost and process for museums, orchestras, opera, and other nonprofits. Interviews test the goal before launch.";
 
 export const metadata = {
-  title: PAGE_TITLE,
+  title: { absolute: PAGE_TITLE },
   description: PAGE_DESCRIPTION,
   keywords: [
     "feasibility study",
@@ -311,6 +313,7 @@ export default function FeasibilityStudyPage() {
         heading="Reading before you commission a study."
         postSlugs={[
           "capital-campaign-timeline",
+          "capital-campaign-case-for-support",
           "why-a-feasibility-study-matters-before-a-capital-campaign",
           "how-much-does-a-capital-campaign-cost",
           "planning-a-capital-campaign-gift-chart-quiet-phase",

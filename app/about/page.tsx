@@ -12,9 +12,9 @@ const SITE_URL = "https://www.catapultfr.com";
 export const metadata = {
   // `absolute` skips the root layout's " | Catapult Fundraising" suffix,
   // which pushed this title to 68 characters in search results.
-  title: { absolute: "About Catapult Fundraising | 30+ Years of Campaigns" },
+  title: { absolute: "Henderson NV Fundraising Consultants | Catapult" },
   description:
-    "Catapult Fundraising is the nation's full-service fundraising firm, built on 30+ years of capital campaign and donor engagement experience.",
+    "Catapult Fundraising is headquartered in Henderson, NV. Capital campaign, donor engagement, and legacy giving consultants serving the Las Vegas Valley.",
   keywords: [
     "nonprofit fundraising consultant",
     "capital campaign consulting firm",
@@ -25,8 +25,8 @@ export const metadata = {
   ],
   alternates: { canonical: "/about" },
   ...socialTags({
-    title: "About Catapult Fundraising | 30+ Years of Campaigns",
-    description: "Catapult Fundraising is the nation's full-service fundraising firm, built on 30+ years of capital campaign and donor engagement experience.",
+    title: "Henderson NV Fundraising Consultants | Catapult",
+    description: "Catapult Fundraising is headquartered in Henderson, NV. Capital campaign, donor engagement, and legacy giving consultants serving the Las Vegas Valley.",
     path: "/about",
   }),
 };
@@ -175,7 +175,11 @@ export default function AboutPage() {
             <Link href="/locations/corpus-christi-south-texas" className="font-semibold text-[rgb(var(--navy))] underline decoration-[rgb(var(--brass))]/60 underline-offset-4 hover:text-[rgb(var(--brass))]">
               Texas
             </Link>
-            , and our clients span the country, from faith-based
+            . For Henderson and Las Vegas organizations, the{" "}
+            <Link href="/locations/las-vegas-henderson-nv" className="font-semibold text-[rgb(var(--navy))] underline decoration-[rgb(var(--brass))]/60 underline-offset-4 hover:text-[rgb(var(--brass))]">
+              Las Vegas and Henderson location page
+            </Link>{" "}
+            covers capital campaign services, mid-level donor engagement, telefundraising, and legacy giving from the headquarters office. Our clients span the country, from faith-based
             organizations and higher education institutions to healthcare foundations,
             arts and culture nonprofits, human services agencies, and youth development
             programs. Being full-service means we cover the entire donor lifecycle:

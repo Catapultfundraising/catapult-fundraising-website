@@ -9,8 +9,8 @@ import { socialTags } from "@/lib/seo";
 const SITE_URL = "https://www.catapultfr.com";
 
 export const metadata = {
-  "title": "School & University Capital Campaigns",
-  "description": "How alumni and education donors behave in a capital campaign: wealth versus real giving, dual goals, alumni file hygiene, and leadership timing.",
+  "title": { "absolute": "College Campaign Feasibility Study | Catapult" },
+  "description": "College and school capital campaign feasibility studies and planning. Test the goal with alumni and donors before a university campaign is announced.",
   "keywords": [
     "university capital campaign consultant",
     "higher education capital campaign",
@@ -31,8 +31,8 @@ export const metadata = {
     "canonical": "/services/capital-campaign/education"
   },
   ...socialTags({
-    title: "School & University Capital Campaigns",
-    description: "How alumni and education donors behave in a capital campaign: wealth versus real giving, dual goals, alumni file hygiene, and leadership timing.",
+    title: "College Campaign Feasibility Study | Catapult",
+    description: "College and school capital campaign feasibility studies and planning. Test the goal with alumni and donors before a university campaign is announced.",
     path: "/services/capital-campaign/education",
   }),
 };

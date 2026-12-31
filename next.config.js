@@ -23,6 +23,7 @@ const nextConfig = {
     "/api/business-card-pdf": ["./node_modules/pdfkit/js/standard-fonts/**/*"],
   },
   images: {
+    formats: ["image/avif", "image/webp"],
     remotePatterns: [
       {
         protocol: "https",
@@ -45,6 +46,11 @@ const nextConfig = {
       {
         source: "/resources/cga-webinar",
         destination: "/blog/charitable-gift-annuities-loyal-donors",
+        permanent: true,
+      },
+      {
+        source: "/blog/capital-campaign-timeline",
+        destination: "/guides/capital-campaign-timeline",
         permanent: true,
       },
       // Referral tracking link (code-only; key kept internally)

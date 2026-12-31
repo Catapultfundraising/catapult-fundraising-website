@@ -9,14 +9,16 @@ import { QaLinksSection } from "@/components/qa-links-section";
 import { RelatedReading } from "@/components/related-reading";
 import { CtaBand } from "@/components/cta-band";
 
+export const revalidate = 3600;
+
 const SITE_URL = "https://www.catapultfr.com";
 
 export const metadata = {
   // Kept under ~60 characters so Google shows the whole title rather than
   // truncating it mid-phrase; the full positioning line lives in the H1.
-  title: { absolute: "Capital Campaign & Fundraising Consultants | Catapult" },
+  title: { absolute: "Capital Campaign Consultants & Firms | Catapult" },
   description:
-    "Catapult Fundraising is a national, full-service firm with 30+ years in capital campaigns, annual fund calling, donor engagement, and legacy giving.",
+    "Capital campaign consultants for nonprofits, including Henderson and Las Vegas. Feasibility studies, campaign counsel, and legacy giving from one firm.",
   keywords: [
     "national capital campaign consulting firm",
     "full-service fundraising consultant",
@@ -111,7 +113,7 @@ export default function HomePage() {
             For 30 years, Catapult Fundraising has partnered with
             nonprofits nationwide, running capital campaigns, annual fund calling, mid-level
             donor engagement, and legacy giving programs that have helped our clients raise
-            more than $2 billion. Headquartered in Henderson, Nevada, with
+            more than $2 billion over the last ten years, with $400M+ in active campaigns. Headquartered in Henderson, Nevada, with
             offices in New Jersey and Texas, Catapult is a national, full-service firm: the
             only team that plans a campaign and then staffs, calls, and manages every phase
             of it, rather than handing clients off between separate vendors.

@@ -2,6 +2,9 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { ANSWERS } from "@/lib/answers";
 import { CASE_STUDIES } from "@/lib/case-studies";
+import { POSTS } from "./posts";
+import { GUIDE_SLUGS, publishedGuides } from "./guides";
+import { isPostPublished } from "./post-publish";
 
 /** Hidden on purpose: keep the route, but never list or link it. */
 export const HIDDEN_BLOG_SLUGS = new Set(["catapult-vs-fundraising-consultants"]);
@@ -32,18 +35,27 @@ export const STATIC_PUBLIC_ROUTES = [
   "/webinars",
   "/insights/case-studies",
   "/blog",
+  "/guides",
   "/answers",
   "/locations/las-vegas-henderson-nv",
   "/locations/new-jersey",
   "/locations/corpus-christi-south-texas",
 ] as const;
 
-export function blogRoutes(): string[] {
+export function blogRoutes(now?: Date): string[] {
   const dir = join(process.cwd(), "app/blog");
   return readdirSync(dir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && !HIDDEN_BLOG_SLUGS.has(entry.name))
+    .filter((entry) => {
+      if (!entry.isDirectory() || HIDDEN_BLOG_SLUGS.has(entry.name) || GUIDE_SLUGS.has(entry.name)) return false;
+      const post = POSTS.find((item) => item.slug === entry.name);
+      return !post || isPostPublished(post.date, now);
+    })
     .map((entry) => `/blog/${entry.name}`)
     .sort();
+}
+
+export function guideRoutes(now?: Date): string[] {
+  return publishedGuides(now).map((guide) => `/guides/${guide.slug}`);
 }
 
 export function publicRoutes(): string[] {
@@ -51,6 +63,7 @@ export function publicRoutes(): string[] {
     ...STATIC_PUBLIC_ROUTES,
     ...CASE_STUDIES.map((cs) => `/insights/case-studies/${cs.slug}`),
     ...blogRoutes(),
+    ...guideRoutes(),
     ...ANSWERS.map((answer) => `/answers/${answer.slug}`),
   ];
 }
