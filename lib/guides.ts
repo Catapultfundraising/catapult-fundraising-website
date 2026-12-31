@@ -42,7 +42,7 @@ export const GUIDES: Guide[] = [
     date: "2026-12-30",
     dateLabel: "December 30, 2026",
     readTime: "10 min read",
-    image: "/guides/capital-campaign-timeline/hero.jpg",
+    image: "/blog/capital-campaign-timeline/hero.jpg",
     alt: "A planning table with a blank wall calendar, a gift-chart worksheet, a pencil, and a coffee cup",
   },
 ];
