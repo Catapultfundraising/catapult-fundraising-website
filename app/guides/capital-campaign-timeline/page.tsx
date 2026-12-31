@@ -3,6 +3,7 @@ import { PageHero } from "@/components/page-hero";
 import { CtaBand } from "@/components/cta-band";
 import { ShareButtons } from "@/components/share-buttons";
 import { RelatedReading } from "@/components/related-reading";
+import { GuideNextMonth } from "@/components/guide-next";
 import {
   BlogArticleByline,
   BlogArticleChecklist,
@@ -24,7 +25,7 @@ const SUBTITLE = "Feasibility study first, then the phases that follow";
 const DESCRIPTION =
   "A practical capital campaign timeline: feasibility study first, then readiness only if the study recommends it, then planning, the quiet phase, and stewardship.";
 const DATE = "2026-12-30";
-const AUTHOR = "Anthony R. Alonso";
+const AUTHOR = "Catapult Fundraising";
 
 export const metadata = {
   title: { absolute: "Capital Campaign Timeline Planning Guide | Catapult" },
@@ -90,14 +91,8 @@ const jsonLd = {
       datePublished: DATE,
       dateModified: DATE,
       image: `${SITE_URL}${IMG}/hero.jpg`,
-      author: {
-        "@type": "Person",
-        name: AUTHOR,
-        jobTitle: "President & CEO",
-        url: `${SITE_URL}/our-team`,
-        worksFor: { "@id": `${SITE_URL}/#organization` },
-      },
-      publisher: { "@id": `${SITE_URL}/#organization` },
+      author: { "@type": "Organization", name: "Catapult Fundraising", "@id": `${SITE_URL}/#organization` },
+      publisher: { "@type": "Organization", name: "Catapult Fundraising", "@id": `${SITE_URL}/#organization` },
       mainEntityOfPage: `${SITE_URL}/guides/${SLUG}`,
     },
     {
@@ -153,11 +148,11 @@ export default function CapitalCampaignTimelinePost() {
       <PageHero eyebrow="Campaign Guides" title={HEADLINE} description={SUBTITLE} />
       <article className="mx-auto max-w-4xl px-6 py-14 lg:px-10 lg:py-16">
         <ShareButtons url={`/guides/${SLUG}`} title={HEADLINE} />
-        <BlogArticleByline date={DATE} dateLabel="December 30, 2026" readTime="10 min read" />
+        <BlogArticleByline date={DATE} dateLabel="December 30, 2026" readTime="10 min read" authorLine="BY CATAPULT FUNDRAISING" role="" />
         <BlogArticleHero src={`${IMG}/hero.jpg`} alt="A planning table with a blank wall calendar, a gift-chart worksheet, a pencil, and a coffee cup" />
-        <P>Boards often ask for a capital campaign timeline before they have agreed on the project, the prospect list, or even whether the goal is real. I understand the impulse. Construction calendars, board terms, and fiscal years all push people to put dates on a wall. A date is not a plan. The useful timeline is the sequence of capital campaign phases, with enough room in each phase for the conversations that cannot be rushed.</P>
+        <P>Boards often ask for a capital campaign timeline before they have agreed on the project, the prospect list, or even whether the goal is real. We understand the impulse. Construction calendars, board terms, and fiscal years all push people to put dates on a wall. A date is not a plan. The useful timeline is the sequence of capital campaign phases, with enough room in each phase for the conversations that cannot be rushed.</P>
         <P>The feasibility study comes first. After the study is delivered, its findings decide whether a campaign readiness phase is needed at all. If it is, that phase closes the gaps the study found. Campaign planning, the quiet phase, the public phase, and stewardship follow. If you want the short version of how those phases work, start with <Link href="/answers/how-do-you-plan-and-conduct-a-capital-campaign" className="font-semibold text-[rgb(var(--navy))] underline decoration-[rgb(var(--brass))]/60 underline-offset-4">how to plan and conduct a capital campaign</Link>. If you want the duration question on its own, see <Link href="/answers/how-long-does-a-capital-campaign-take" className="font-semibold text-[rgb(var(--navy))] underline decoration-[rgb(var(--brass))]/60 underline-offset-4">how long a capital campaign takes</Link>. This guide puts those answers on a calendar a board can actually use.</P>
-        <P>I am not going to invent a tidy 18-month campaign. A full Catapult campaign typically spans several years. The single biggest driver is the quiet phase, because major gift cultivation cannot be compressed without damaging the relationships the campaign depends on. Organizations that skip or shorten that phase typically fall short of the goal or wear out donors they will need again.</P>
+        <P>We are not going to invent a tidy 18-month campaign. A full Catapult campaign typically spans several years. The single biggest driver is the quiet phase, because major gift cultivation cannot be compressed without damaging the relationships the campaign depends on. Organizations that skip or shorten that phase typically fall short of the goal or wear out donors they will need again.</P>
         <Q>The feasibility study comes first. Readiness is not a step in front of it.</Q>
         <BlogArticleClear />
 
@@ -297,12 +292,12 @@ export default function CapitalCampaignTimelinePost() {
         <BlogArticleClear />
 
         <H2>Where timelines slip</H2>
-        <P>The slips I see most often are not mysterious. A goal is announced before it is tested. Planning is compressed, so volunteers ask without a chart or training. Outside solicitations start before the board has given. The quiet phase is cut short because someone wants a public launch to create momentum. The public phase is treated as leftover work. Any one of those choices can add months later, usually in the most expensive place: stalled leadership gifts and a public that has already been asked to believe a number the insiders have not funded.</P>
+        <P>The slips we see most often are not mysterious. A goal is announced before it is tested. Planning is compressed, so volunteers ask without a chart or training. Outside solicitations start before the board has given. The quiet phase is cut short because someone wants a public launch to create momentum. The public phase is treated as leftover work. Any one of those choices can add months later, usually in the most expensive place: stalled leadership gifts and a public that has already been asked to believe a number the insiders have not funded.</P>
         <P>A slower start is often the faster campaign. The study and the planning months are what make the quiet phase honest. The quiet phase is what makes the public announcement credible. Stewardship is what makes the next campaign possible.</P>
         <BlogArticleClear />
 
         <H2>A free January webinar and a readiness check</H2>
-        <P>If your board is looking at a 2027 campaign, start with the goal question before you lock a calendar. On Wednesday, January 20, 2027, from 11:30 to 12:30 PT, I am leading a free webinar, <Link href="/webinars" className="font-semibold text-[rgb(var(--navy))] underline decoration-[rgb(var(--brass))]/60 underline-offset-4">Before You Launch: Is Your Capital Campaign Goal Achievable?</Link>. The 2027 webinars are free, and each is CFRE-approved for 1 point. The free <Link href="/resources/campaign-readiness-assessment" className="font-semibold text-[rgb(var(--navy))] underline decoration-[rgb(var(--brass))]/60 underline-offset-4">Campaign Readiness Assessment</Link> is a quick self-check you can take anytime. It does not replace the feasibility study.</P>
+        <P>If your board is looking at a 2027 campaign, start with the goal question before you lock a calendar. On Wednesday, January 20, 2027, from 11:30 to 12:30 PT, we are leading a free webinar, <Link href="/webinars" className="font-semibold text-[rgb(var(--navy))] underline decoration-[rgb(var(--brass))]/60 underline-offset-4">Before You Launch: Is Your Capital Campaign Goal Achievable?</Link>. The 2027 webinars are free, and each is CFRE-approved for 1 point. The free <Link href="/resources/campaign-readiness-assessment" className="font-semibold text-[rgb(var(--navy))] underline decoration-[rgb(var(--brass))]/60 underline-offset-4">Campaign Readiness Assessment</Link> is a quick self-check you can take anytime. It does not replace the feasibility study.</P>
         <aside className="mt-6 rounded-2xl border border-[rgb(var(--line))] border-l-4 border-l-[rgb(var(--brass))] bg-white p-6">
           <p className="text-lg leading-relaxed text-[rgb(var(--ink))]/70">A quick self-check you can take anytime. The report card scores seven areas and names the biggest risk to the campaign you are considering. It is not the readiness phase, and it does not replace a feasibility study.</p>
           <p className="mt-4"><Link href="/resources/campaign-readiness-assessment" className="font-semibold text-[rgb(var(--navy))] underline underline-offset-4">Open the Campaign Readiness Assessment</Link></p>
@@ -311,6 +306,7 @@ export default function CapitalCampaignTimelinePost() {
 
         <BlogArticleFaqs heading="Questions about the capital campaign timeline" faqs={FAQS} />
         <BlogArticleConversation
+          meetingLabel="Book a conversation"
           heading="Talk through your campaign calendar"
           body="Tell us the project, the goal you are considering, and the dates your board is working toward. We will help you see which phase you are actually in."
         />
@@ -329,6 +325,7 @@ export default function CapitalCampaignTimelinePost() {
           "is-my-nonprofit-ready-for-a-capital-campaign",
         ]}
       />
+      <GuideNextMonth currentSlug={SLUG} />
       <CtaBand />
     </>
   );

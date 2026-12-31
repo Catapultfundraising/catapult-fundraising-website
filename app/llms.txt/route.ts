@@ -55,7 +55,7 @@ Catapult serves faith-based organizations, higher education institutions, health
 
 - [All Insights](${SITE_URL}/insights): Articles and case studies on capital campaigns and donor engagement.
 - [Articles](${SITE_URL}/blog): Long-form guidance on fundraising strategy, gift charts, donor loyalty, and solicitation best practices.
-- [Campaign Guides](${SITE_URL}/guides): A monthly series of capital campaign guides from Anthony R. Alonso.
+- [Campaign Guides](${SITE_URL}/guides): A monthly series of capital campaign guides from the Catapult Fundraising team.
 - [Capital campaign timeline](${SITE_URL}/guides/capital-campaign-timeline): A month-by-month planning guide. The feasibility study comes first. A campaign readiness phase follows only if the study recommends it, then planning, the quiet phase, the public phase, and stewardship.
 ${isPostPublished("2027-01-13") ? `- [How to Write a Capital Campaign Case for Support](${SITE_URL}/guides/capital-campaign-case-for-support): A case for support is the argument behind the campaign. The feasibility study tests that draft before it is put in front of donors.\n` : ""}${isPostPublished("2027-02-10") ? `- [How to Budget a Capital Campaign](${SITE_URL}/guides/capital-campaign-budget): A capital campaign needs its own operating budget, separate from the project. The feasibility study is the first expense to consider.\n` : ""}
 - [Case Studies](${SITE_URL}/insights/case-studies): Client program results by sector.

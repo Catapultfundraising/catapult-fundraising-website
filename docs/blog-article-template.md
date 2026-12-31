@@ -8,6 +8,7 @@ The reference layout is `/guides/capital-campaign-timeline`. New monthly campaig
 - In-body visuals are branded infographic cards or diagrams, not extra photos.
 - Headings use Fraunces (`font-display`) in navy. Body copy is `text-lg` at 70% ink.
 - Keep the feasibility-first sequence: the capital campaign feasibility study comes first. Campaign readiness work happens only after the study is delivered, and only if the study recommends it. The free Campaign Readiness Assessment is a self-check, not the readiness phase.
+- Campaign Guides are company voice. The author is Catapult Fundraising. Blog posts may stay personal.
 
 ## Create a new post
 
