@@ -2,6 +2,8 @@
 
 Campaign Guides is the monthly series of long-form capital campaign guides. The index is `/guides`. Each guide uses the shared article template in `components/blog-article.tsx`.
 
+The homepage shows the same coming-next guide, with a link to the newest published guide and to `/guides`. It never links to a gated guide.
+
 Guides are company voice: what Catapult tells clients. Do not write them as “I” or as a personal piece from Anthony R. Alonso. The byline and author are Catapult Fundraising, with no person’s name or title. In JSON-LD, author and publisher are the Organization Catapult Fundraising. Blog posts may stay personal.
 
 The current guides are:

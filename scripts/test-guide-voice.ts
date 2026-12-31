@@ -28,6 +28,9 @@ assert.equal(
 assert.equal(guideIsLive(budgetNext!, new Date("2027-03-10T08:00:00.000Z")), false);
 
 assert.equal(comingNextGuide(beforeCase)?.slug, "capital-campaign-case-for-support");
+assert.match(readFileSync("app/page.tsx", "utf8"), /HomeGuidesComingNext/);
+assert.match(readFileSync("components/guide-next.tsx", "utf8"), /comingNextGuide/);
+assert.equal(readFileSync("app/page.tsx", "utf8").includes("/guides/capital-campaign-case-for-support"), false);
 assert.equal(comingNextGuide(caseLive)?.slug, "capital-campaign-budget");
 assert.equal(comingNextGuide(budgetLive)?.slug, "capital-campaign-gift-range-chart");
 

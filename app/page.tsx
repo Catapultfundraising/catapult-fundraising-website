@@ -7,6 +7,7 @@ import { SectorsServed } from "@/components/sectors-served";
 import { ScrollingQuoteBanner } from "@/components/scrolling-quote-banner";
 import { QaLinksSection } from "@/components/qa-links-section";
 import { RelatedReading } from "@/components/related-reading";
+import { HomeGuidesComingNext } from "@/components/guide-next";
 import { CtaBand } from "@/components/cta-band";
 
 export const revalidate = 3600;
@@ -147,6 +148,8 @@ export default function HomePage() {
         intro="Straightforward answers about who we are and how we work, with links to the pages that go deeper on each topic."
         items={HOME_FAQS}
       />
+
+      <HomeGuidesComingNext />
 
       <RelatedReading
         heading="Guidance from the team that runs the campaigns."
