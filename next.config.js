@@ -41,8 +41,28 @@ const nextConfig = {
       },
     ];
   },
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        // Host-based rather than VERCEL_ENV: production deployment aliases
+        // are duplicates too. Do not block crawling in robots.txt, since
+        // crawlers need to read this noindex header to remove indexed URLs.
+        has: [{ type: "host", value: ".+\\.vercel\\.app" }],
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" }],
+      },
+    ];
+  },
   async redirects() {
     return [
+      // Only the public duplicate production hostname redirects. Branch and
+      // immutable deployment URLs must keep serving their own preview routes.
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "catapult-fundraising-website\\.vercel\\.app" }],
+        destination: "https://www.catapultfr.com/:path*",
+        permanent: true,
+      },
       {
         source: "/resources/cga-webinar",
         destination: "/blog/charitable-gift-annuities-loyal-donors",
